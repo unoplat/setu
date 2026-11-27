@@ -54,6 +54,7 @@ INLINE_IMAGE_FIELDS = {
 	"Task": ("description",),
 	"Envision Module": ("description",),
 	"Envision Link": ("description",),
+	"Envision Todo": ("description",),
 }
 
 INLINE_IMAGE_MARK = "envision_inline_image"
@@ -124,7 +125,7 @@ def _is_envision_record(doctype: str | None, name: str | None) -> bool:
 	DocType, an Envision-enabled Project, or a Task in one."""
 	if not doctype or not name or doctype not in INLINE_IMAGE_FIELDS:
 		return False
-	if doctype in ("Envision Module", "Envision Link"):
+	if doctype in ("Envision Module", "Envision Link", "Envision Todo"):
 		return True
 	if not frappe.get_meta("Project").has_field("envision_enabled"):
 		return False
