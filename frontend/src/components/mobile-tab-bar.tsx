@@ -1,5 +1,11 @@
 import { Link, useMatchRoute } from "@tanstack/react-router"
-import { BellIcon, FolderIcon, SearchIcon, SquareCheckIcon } from "lucide-react"
+import {
+  BellIcon,
+  CircleCheckIcon,
+  FolderIcon,
+  SearchIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
 import { openPalette } from "@/components/search/store"
 import {
@@ -55,6 +61,12 @@ export function MobileTabBar() {
           <BottomNavButton render={<Link to="/my-tasks" />}>
             <SquareCheckIcon />
             <span>My tasks</span>
+          </BottomNavButton>
+        </BottomNavItem>
+        <BottomNavItem>
+          <BottomNavButton render={<Link to="/todos" />}>
+            <CircleCheckIcon />
+            <span>Todos</span>
           </BottomNavButton>
         </BottomNavItem>
         <BottomNavItem>

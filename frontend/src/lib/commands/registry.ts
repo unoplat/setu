@@ -29,6 +29,7 @@ export type CommandScope =
   | "create-task"
   | "task"
   | "task-comment"
+  | "todo"
   | "subtask-row"
   | "confirm"
   | "shortcut-recorder"
@@ -51,6 +52,7 @@ export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   "create-task": { label: "Create task panel", modal: true },
   task: { label: "Task", modal: false },
   "task-comment": { label: "Task comment box", modal: false },
+  todo: { label: "Todo", modal: false },
   // The Subtasks table's inline add, while it has focus: ⌘⇧↵ there opens the
   // full panel instead of expanding the description.
   "subtask-row": { label: "Adding a subtask", modal: false },
@@ -88,6 +90,7 @@ export type CommandGroup =
   | "Link"
   | "Create task"
   | "Task"
+  | "Todo"
   | "General"
 
 export const COMMAND_GROUPS: readonly CommandGroup[] = [
@@ -103,6 +106,7 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
   "Link",
   "Create task",
   "Task",
+  "Todo",
   "General",
 ]
 
@@ -153,6 +157,14 @@ export const COMMANDS = {
     group: "Navigation",
     scope: "global",
     defaultBinding: sequence("G", "T"),
+    inPalette: true,
+  },
+  "nav.todos": {
+    title: "Go to My todos",
+    description: "Open your personal todo list.",
+    group: "Navigation",
+    scope: "global",
+    defaultBinding: sequence("G", "D"),
     inPalette: true,
   },
   "nav.inbox": {
@@ -433,6 +445,29 @@ export const COMMANDS = {
     description: "Post the comment you are writing on a task.",
     group: "Task",
     scope: "task-comment",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
+  },
+  "todo.toggleDescription": {
+    title: "Expand or collapse description",
+    description:
+      "Switch the todo description between the field and the full editor.",
+    group: "Todo",
+    scope: "todo",
+    defaultBinding: hotkey("Mod+Shift+Enter"),
+  },
+  "todo.collapseDescription": {
+    title: "Return to the todo",
+    description: "Leave the full description editor, keeping the edits.",
+    group: "Todo",
+    scope: "todo",
+    defaultBinding: hotkey("Escape"),
+  },
+  "todo.save": {
+    title: "Save now",
+    description: "Save the todo's description, and any other edit, right away.",
+    group: "Todo",
+    scope: "todo",
     defaultBinding: hotkey("Mod+Enter"),
     ignoreInputs: false,
   },

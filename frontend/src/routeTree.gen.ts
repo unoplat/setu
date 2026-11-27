@@ -15,6 +15,7 @@ import { Route as AuthenticatedShellIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedShellInboxRouteImport } from './routes/_authenticated/_shell/inbox'
 import { Route as AuthenticatedShellMyTasksRouteImport } from './routes/_authenticated/_shell/my-tasks'
 import { Route as AuthenticatedShellSettingsRouteImport } from './routes/_authenticated/_shell/settings'
+import { Route as AuthenticatedShellTodosRouteImport } from './routes/_authenticated/_shell/todos'
 import { Route as AuthenticatedShellMyTasksIndexRouteImport } from './routes/_authenticated/_shell/my-tasks.index'
 import { Route as AuthenticatedShellProjectsNameRouteImport } from './routes/_authenticated/_shell/projects.$name'
 import { Route as AuthenticatedShellMyTasksViewsViewRouteImport } from './routes/_authenticated/_shell/my-tasks.views.$view'
@@ -59,6 +60,11 @@ const AuthenticatedShellSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedShellRoute,
   } as any)
+const AuthenticatedShellTodosRoute = AuthenticatedShellTodosRouteImport.update({
+  id: '/todos',
+  path: '/todos',
+  getParentRoute: () => AuthenticatedShellRoute,
+} as any)
 const AuthenticatedShellMyTasksIndexRoute =
   AuthenticatedShellMyTasksIndexRouteImport.update({
     id: '/',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof AuthenticatedShellInboxRoute
   '/my-tasks': typeof AuthenticatedShellMyTasksRouteWithChildren
   '/settings': typeof AuthenticatedShellSettingsRoute
+  '/todos': typeof AuthenticatedShellTodosRoute
   '/projects/$name': typeof AuthenticatedShellProjectsNameRouteWithChildren
   '/my-tasks/': typeof AuthenticatedShellMyTasksIndexRoute
   '/my-tasks/views/$view': typeof AuthenticatedShellMyTasksViewsViewRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedShellIndexRoute
   '/inbox': typeof AuthenticatedShellInboxRoute
   '/settings': typeof AuthenticatedShellSettingsRoute
+  '/todos': typeof AuthenticatedShellTodosRoute
   '/my-tasks': typeof AuthenticatedShellMyTasksIndexRoute
   '/my-tasks/views/$view': typeof AuthenticatedShellMyTasksViewsViewRoute
   '/projects/$name/settings': typeof AuthenticatedShellProjectsNameSettingsRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/_shell/inbox': typeof AuthenticatedShellInboxRoute
   '/_authenticated/_shell/my-tasks': typeof AuthenticatedShellMyTasksRouteWithChildren
   '/_authenticated/_shell/settings': typeof AuthenticatedShellSettingsRoute
+  '/_authenticated/_shell/todos': typeof AuthenticatedShellTodosRoute
   '/_authenticated/_shell/': typeof AuthenticatedShellIndexRoute
   '/_authenticated/_shell/projects/$name': typeof AuthenticatedShellProjectsNameRouteWithChildren
   '/_authenticated/_shell/my-tasks/': typeof AuthenticatedShellMyTasksIndexRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/my-tasks'
     | '/settings'
+    | '/todos'
     | '/projects/$name'
     | '/my-tasks/'
     | '/my-tasks/views/$view'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/'
     | '/inbox'
     | '/settings'
+    | '/todos'
     | '/my-tasks'
     | '/my-tasks/views/$view'
     | '/projects/$name/settings'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_shell/inbox'
     | '/_authenticated/_shell/my-tasks'
     | '/_authenticated/_shell/settings'
+    | '/_authenticated/_shell/todos'
     | '/_authenticated/_shell/'
     | '/_authenticated/_shell/projects/$name'
     | '/_authenticated/_shell/my-tasks/'
@@ -302,6 +314,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedShellSettingsRouteImport
+      parentRoute: typeof AuthenticatedShellRoute
+    }
+    '/_authenticated/_shell/todos': {
+      id: '/_authenticated/_shell/todos'
+      path: '/todos'
+      fullPath: '/todos'
+      preLoaderRoute: typeof AuthenticatedShellTodosRouteImport
       parentRoute: typeof AuthenticatedShellRoute
     }
     '/_authenticated/_shell/my-tasks/': {
@@ -461,6 +480,7 @@ interface AuthenticatedShellRouteChildren {
   AuthenticatedShellInboxRoute: typeof AuthenticatedShellInboxRoute
   AuthenticatedShellMyTasksRoute: typeof AuthenticatedShellMyTasksRouteWithChildren
   AuthenticatedShellSettingsRoute: typeof AuthenticatedShellSettingsRoute
+  AuthenticatedShellTodosRoute: typeof AuthenticatedShellTodosRoute
   AuthenticatedShellIndexRoute: typeof AuthenticatedShellIndexRoute
   AuthenticatedShellProjectsNameRoute: typeof AuthenticatedShellProjectsNameRouteWithChildren
 }
@@ -469,6 +489,7 @@ const AuthenticatedShellRouteChildren: AuthenticatedShellRouteChildren = {
   AuthenticatedShellInboxRoute: AuthenticatedShellInboxRoute,
   AuthenticatedShellMyTasksRoute: AuthenticatedShellMyTasksRouteWithChildren,
   AuthenticatedShellSettingsRoute: AuthenticatedShellSettingsRoute,
+  AuthenticatedShellTodosRoute: AuthenticatedShellTodosRoute,
   AuthenticatedShellIndexRoute: AuthenticatedShellIndexRoute,
   AuthenticatedShellProjectsNameRoute:
     AuthenticatedShellProjectsNameRouteWithChildren,

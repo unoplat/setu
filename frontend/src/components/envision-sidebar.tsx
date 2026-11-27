@@ -1,6 +1,11 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
-import { BellIcon, SettingsIcon, SquareCheckIcon } from "lucide-react"
+import {
+  BellIcon,
+  CircleCheckIcon,
+  SettingsIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
 import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
@@ -25,6 +30,7 @@ import {
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
 import { useProjects } from "@/lib/projects"
+import { useOpenTodoCount } from "@/lib/todos"
 
 // Paper: "Projects Sidebar — Empty" (00 — Empty Projects), built on the
 // shadcn sidebar-07 block (collapses to icons).
@@ -39,6 +45,12 @@ const NAV: readonly NavItem[] = [
     icon: <SquareCheckIcon />,
     command: "nav.myTasks",
     sub: <NavMyTasksViews />,
+  },
+  {
+    title: "My todos",
+    to: "/todos",
+    icon: <CircleCheckIcon />,
+    command: "nav.todos",
   },
   { title: "Inbox", to: "/inbox", icon: <BellIcon />, command: "nav.inbox" },
   {
@@ -64,18 +76,30 @@ const UNREAD_INBOX_ICON = (
   </span>
 )
 
-/** NAV with the Inbox's unread count; the other items as they are. */
-function withUnread(unread: number): readonly NavItem[] {
-  if (unread <= 0) return NAV
-  return NAV.map((item) =>
-    item.command === "nav.inbox"
-      ? {
-          ...item,
-          icon: UNREAD_INBOX_ICON,
-          badge: <UnreadBadge count={unread} />,
-        }
-      : item
-  )
+/** NAV with the Inbox's unread count and My todos' open count. */
+function withBadges(unread: number, openTodos: number): readonly NavItem[] {
+  if (unread <= 0 && openTodos <= 0) return NAV
+  return NAV.map((item) => {
+    if (item.command === "nav.inbox" && unread > 0) {
+      return {
+        ...item,
+        icon: UNREAD_INBOX_ICON,
+        badge: <UnreadBadge count={unread} />,
+      }
+    }
+    if (item.command === "nav.todos" && openTodos > 0) {
+      return {
+        ...item,
+        badge: (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            <span aria-hidden="true">{openTodos}</span>
+            <span className="sr-only">{openTodos} open</span>
+          </span>
+        ),
+      }
+    }
+    return item
+  })
 }
 
 /**
@@ -114,6 +138,7 @@ export function EnvisionSidebar({
 }: React.ComponentProps<typeof Sidebar>) {
   const { data: projects } = useProjects()
   const { data: counts } = useInboxCounts()
+  const openTodos = useOpenTodoCount()
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
@@ -137,7 +162,7 @@ export function EnvisionSidebar({
         <NavSearch />
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
-        <NavMain items={withUnread(counts?.message.unread ?? 0)} />
+        <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
       <SidebarFooter onClick={closeOnLinkTap}>
