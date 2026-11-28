@@ -1,26 +1,61 @@
 import * as React from "react"
-import { addDays, nextMonday, parseISO } from "date-fns"
+import {
+  addDays,
+  differenceInCalendarDays,
+  nextMonday,
+  parseISO,
+} from "date-fns"
 import type { DateRange } from "react-day-picker"
 
+import {
+  TodoDateSlotButton,
+  TodoRangeCalendar,
+} from "@/components/app-ui/todo-controls"
 import { fromIsoDay, toIsoDay } from "@/components/milestones/form"
-import { Calendar } from "@/components/ui/calendar"
+import { Button } from "@/components/ui/button"
+import {
+  Drawer,
+  DrawerContent,
+  DrawerFooter,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { formatWeekdayDay } from "@/lib/todos"
-import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { formatShortDay } from "@/lib/milestones"
+import { formatCompactRange, formatWeekdayDay } from "@/lib/todos"
 
 type DateSlot = "start" | "end"
 
+function formatConfirmLabel(
+  draftStart: string,
+  draftEnd: string,
+  hadDates: boolean
+): string {
+  if (!draftEnd) {
+    return hadDates ? "Clear dates" : "Done"
+  }
+  if (draftStart && draftStart !== draftEnd) {
+    return `Set ${formatCompactRange(draftStart, draftEnd)}`
+  }
+  const days = differenceInCalendarDays(parseISO(draftEnd), new Date())
+  if (days === 0) return "Set Today"
+  if (days === 1) return "Set Tomorrow"
+  return `Set ${formatShortDay(draftEnd)}`
+}
+
 /**
- * Range date picker shared by the Quick Add bar and the Todo detail panel.
+ * Range date picker shared by Quick Add, the mobile New todo drawer, and the
+ * Todo detail view.
  *
- * Picking a single day sets only `end_date` (no start date); picking a second
- * day in the same opening extends it into a `start_date → end_date` range.
- * Clicking either Start or End header card targets that bound directly, while
- * preserving the server rule that `start_date` always requires `end_date >= start_date`.
+ * Renders inside a Popover on desktop and a bottom Drawer on phones. Picking a
+ * single day sets only `end_date`; picking a second day in the same opening
+ * extends it into a `start_date → end_date` range. Clicking Start or End
+ * targets that bound directly while keeping `end_date >= start_date`.
  */
 export function TodoDateRangePicker({
   startDate,
@@ -39,12 +74,13 @@ export function TodoDateRangePicker({
   onChange: (next: { start_date: string; end_date: string }) => void
   /** Trigger element rendered via Base UI's `render` prop. */
   trigger: React.ReactElement
-  /** Which header box starts highlighted when the popover opens. */
+  /** Which header tile starts highlighted when the picker opens. */
   initialSlot?: DateSlot
   align?: "start" | "center" | "end"
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const isMobile = useIsMobile()
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
   const open = controlledOpen ?? uncontrolledOpen
 
@@ -53,11 +89,19 @@ export function TodoDateRangePicker({
   const [month, setMonth] = React.useState<Date>(
     () => fromIsoDay(startDate || endDate) ?? new Date()
   )
+  // On phones the drawer stages edits until the user taps "Set <range>".
+  const [draftStart, setDraftStart] = React.useState(startDate)
+  const [draftEnd, setDraftEnd] = React.useState(endDate)
+
+  const currentStart = isMobile ? draftStart : startDate
+  const currentEnd = isMobile ? draftEnd : endDate
 
   function setOpen(next: boolean) {
     if (next) {
       setActiveSlot(initialSlot)
       setSessionFirst(null)
+      setDraftStart(startDate)
+      setDraftEnd(endDate)
       setMonth(fromIsoDay(startDate || endDate) ?? new Date())
     }
     if (controlledOpen === undefined) {
@@ -66,79 +110,205 @@ export function TodoDateRangePicker({
     controlledOnOpenChange?.(next)
   }
 
-  const selected = React.useMemo<DateRange | undefined>(() => {
-    if (startDate && endDate) {
-      return { from: parseISO(startDate), to: parseISO(endDate) }
+  function updateRange(next: { start_date: string; end_date: string }) {
+    if (isMobile) {
+      setDraftStart(next.start_date)
+      setDraftEnd(next.end_date)
+    } else {
+      onChange(next)
     }
-    if (endDate) {
-      const day = parseISO(endDate)
+  }
+
+  const selected = React.useMemo<DateRange | undefined>(() => {
+    if (currentStart && currentEnd) {
+      return { from: parseISO(currentStart), to: parseISO(currentEnd) }
+    }
+    if (currentEnd) {
+      const day = parseISO(currentEnd)
       return { from: day, to: day }
     }
     return undefined
-  }, [startDate, endDate])
+  }, [currentStart, currentEnd])
 
   function handleDayClick(day: Date) {
     const iso = toIsoDay(day)
 
     if (activeSlot === "start") {
-      if (endDate && iso < endDate) {
-        onChange({ start_date: iso, end_date: endDate })
+      if (currentEnd && iso < currentEnd) {
+        updateRange({ start_date: iso, end_date: currentEnd })
         setSessionFirst(null)
         setActiveSlot("end")
         return
       }
-      if (endDate && iso === endDate) {
-        onChange({ start_date: "", end_date: iso })
+      if (currentEnd && iso === currentEnd) {
+        updateRange({ start_date: "", end_date: iso })
         setSessionFirst(null)
         setActiveSlot("end")
         return
       }
-      // No end date yet, or clicked past end: start fresh with single end date
-      // so the next click can complete the range without breaking start <= end.
-      onChange({ start_date: "", end_date: iso })
+      updateRange({ start_date: "", end_date: iso })
       setSessionFirst(iso)
       setActiveSlot("end")
       return
     }
 
-    // Active slot is "end".
     if (sessionFirst) {
       if (iso === sessionFirst) {
-        onChange({ start_date: "", end_date: iso })
+        updateRange({ start_date: "", end_date: iso })
       } else if (iso > sessionFirst) {
-        onChange({ start_date: sessionFirst, end_date: iso })
+        updateRange({ start_date: sessionFirst, end_date: iso })
       } else {
-        onChange({ start_date: iso, end_date: sessionFirst })
+        updateRange({ start_date: iso, end_date: sessionFirst })
       }
       setSessionFirst(null)
       return
     }
 
-    if (startDate && initialSlot === "end" && iso >= startDate) {
-      if (iso === startDate) {
-        onChange({ start_date: "", end_date: iso })
+    if (currentStart && initialSlot === "end" && iso >= currentStart) {
+      if (iso === currentStart) {
+        updateRange({ start_date: "", end_date: iso })
       } else {
-        onChange({ start_date: startDate, end_date: iso })
+        updateRange({ start_date: currentStart, end_date: iso })
       }
       return
     }
 
-    // Single click sets just the end date; a second click in the same opening
-    // extends it into a range.
-    onChange({ start_date: "", end_date: iso })
+    updateRange({ start_date: "", end_date: iso })
     setSessionFirst(iso)
   }
 
   function applyShortcut(iso: string) {
-    onChange({ start_date: "", end_date: iso })
     setSessionFirst(null)
-    setOpen(false)
+    setMonth(parseISO(iso))
+    if (isMobile) {
+      setDraftStart("")
+      setDraftEnd(iso)
+    } else {
+      onChange({ start_date: "", end_date: iso })
+      setOpen(false)
+    }
   }
 
   function handleClear() {
-    onChange({ start_date: "", end_date: "" })
     setSessionFirst(null)
+    setDraftStart("")
+    setDraftEnd("")
+    onChange({ start_date: "", end_date: "" })
     setOpen(false)
+  }
+
+  function handleConfirm() {
+    onChange({ start_date: draftStart, end_date: draftEnd })
+    setOpen(false)
+  }
+
+  const slotTiles = (
+    <div className="grid grid-cols-2 gap-2">
+      <TodoDateSlotButton
+        label="Start"
+        value={currentStart ? formatWeekdayDay(currentStart) : "Optional"}
+        hasValue={Boolean(currentStart)}
+        active={activeSlot === "start"}
+        onClick={() => {
+          setActiveSlot("start")
+          setSessionFirst(null)
+        }}
+      />
+      <TodoDateSlotButton
+        label="End"
+        value={currentEnd ? formatWeekdayDay(currentEnd) : "No date"}
+        hasValue={Boolean(currentEnd)}
+        active={activeSlot === "end"}
+        onClick={() => {
+          setActiveSlot("end")
+          setSessionFirst(null)
+        }}
+      />
+    </div>
+  )
+
+  const shortcutSize = isMobile ? "sm" : "xs"
+  const shortcutButtons = (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        size={shortcutSize}
+        onClick={() => applyShortcut(toIsoDay(new Date()))}
+      >
+        Today
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size={shortcutSize}
+        onClick={() => applyShortcut(toIsoDay(addDays(new Date(), 1)))}
+      >
+        Tomorrow
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size={shortcutSize}
+        onClick={() => applyShortcut(toIsoDay(nextMonday(new Date())))}
+      >
+        Next week
+      </Button>
+    </>
+  )
+
+  if (isMobile) {
+    const confirmLabel = formatConfirmLabel(
+      draftStart,
+      draftEnd,
+      Boolean(startDate || endDate)
+    )
+    return (
+      <Drawer open={open} onOpenChange={setOpen} showSwipeHandle>
+        <DrawerTrigger render={trigger} />
+        <DrawerContent>
+          <div className="flex shrink-0 items-center justify-between px-5 pt-2 pb-3">
+            <DrawerTitle>Dates</DrawerTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleClear}
+              disabled={!draftStart && !draftEnd && !startDate && !endDate}
+            >
+              Clear
+            </Button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-5 pb-4">
+            {slotTiles}
+            <div className="flex flex-wrap items-center gap-2">
+              {shortcutButtons}
+            </div>
+            <TodoRangeCalendar
+              mobile
+              mode="range"
+              weekStartsOn={1}
+              month={month}
+              onMonthChange={setMonth}
+              selected={selected}
+              onDayClick={handleDayClick}
+            />
+          </div>
+          <div className="mt-auto pt-2 pb-safe-bottom">
+            <DrawerFooter>
+              <Button
+                type="button"
+                size="touch"
+                className="w-full"
+                onClick={handleConfirm}
+              >
+                {confirmLabel}
+              </Button>
+            </DrawerFooter>
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
   }
 
   return (
@@ -151,56 +321,9 @@ export function TodoDateRangePicker({
             if (event.key === "Escape") event.stopPropagation()
           }}
         >
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSlot("start")
-                setSessionFirst(null)
-              }}
-              className={cn(
-                "flex flex-col items-start rounded-xl border bg-background px-3 py-2 text-start transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
-                activeSlot === "start"
-                  ? "border-primary ring-2 ring-primary/15"
-                  : "border-border hover:border-foreground/20"
-              )}
-            >
-              <span className="text-meta text-muted-foreground">Start</span>
-              <span
-                className={cn(
-                  "text-compact font-medium",
-                  startDate ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {startDate ? formatWeekdayDay(startDate) : "Optional"}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSlot("end")
-                setSessionFirst(null)
-              }}
-              className={cn(
-                "flex flex-col items-start rounded-xl border bg-background px-3 py-2 text-start transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
-                activeSlot === "end"
-                  ? "border-primary ring-2 ring-primary/15"
-                  : "border-border hover:border-foreground/20"
-              )}
-            >
-              <span className="text-meta text-muted-foreground">End</span>
-              <span
-                className={cn(
-                  "text-compact font-medium",
-                  endDate ? "text-foreground" : "text-muted-foreground"
-                )}
-              >
-                {endDate ? formatWeekdayDay(endDate) : "No date"}
-              </span>
-            </button>
-          </div>
+          {slotTiles}
 
-          <Calendar
+          <TodoRangeCalendar
             mode="range"
             weekStartsOn={1}
             month={month}
@@ -210,35 +333,17 @@ export function TodoDateRangePicker({
           />
 
           <div className="flex items-center gap-1.5 border-t pt-3">
-            <button
+            {shortcutButtons}
+            <Button
               type="button"
-              onClick={() => applyShortcut(toIsoDay(new Date()))}
-              className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-muted"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => applyShortcut(toIsoDay(addDays(new Date(), 1)))}
-              className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-muted"
-            >
-              Tomorrow
-            </button>
-            <button
-              type="button"
-              onClick={() => applyShortcut(toIsoDay(nextMonday(new Date())))}
-              className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground transition-colors hover:bg-muted"
-            >
-              Next week
-            </button>
-            <button
-              type="button"
+              variant="ghost"
+              size="xs"
               onClick={handleClear}
               disabled={!startDate && !endDate}
-              className="ms-auto rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+              className="ms-auto"
             >
               Clear
-            </button>
+            </Button>
           </div>
         </div>
       </PopoverContent>

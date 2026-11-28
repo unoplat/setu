@@ -1,9 +1,10 @@
 import * as React from "react"
-import { formatForDisplay } from "@tanstack/react-hotkeys"
 import type { FrappeError } from "frappe-react-sdk"
 import { CalendarIcon, LoaderCircleIcon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { TodoDateChipButton } from "@/components/app-ui/todo-controls"
+import { HotkeyText } from "@/components/hotkey-hint"
 import { Button } from "@/components/ui/button"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
@@ -17,15 +18,18 @@ import { cn } from "@/lib/utils"
 import { TodoDateRangePicker } from "./todo-date-picker"
 
 /**
- * Inline quick-add composer at the top of My todos.
+ * Desktop inline quick-add composer at the top of My todos. Hidden on phones,
+ * where `TodoMobileComposer` provides a FAB and bottom drawer instead.
  *
  * At rest it is a single row ("Add a todo, press Enter to save" + date chip).
  * Focusing expands it to include an optional description line, the date range
  * chip, "Esc to cancel", and the "Add todo" button with the Mod+Enter hint.
  */
 export function TodoQuickAdd({
+  inputRef,
   onCreated,
 }: {
+  inputRef?: React.RefObject<HTMLInputElement | null>
   onCreated?: (todo: Todo) => void
 }) {
   const createTodo = useCreateTodo()
@@ -38,9 +42,9 @@ export function TodoQuickAdd({
   const [submitting, setSubmitting] = React.useState(false)
 
   const containerRef = React.useRef<HTMLFormElement>(null)
-  const titleRef = React.useRef<HTMLInputElement>(null)
+  const localTitleRef = React.useRef<HTMLInputElement>(null)
+  const titleRef = inputRef ?? localTitleRef
 
-  const modEnterHint = React.useMemo(() => formatForDisplay("Mod+Enter"), [])
   const hasDates = Boolean(endDate)
   const canSubmit = Boolean(title.trim()) && !submitting
 
@@ -107,19 +111,14 @@ export function TodoQuickAdd({
   }
 
   const dateChip = (
-    <button
-      type="button"
+    <TodoDateChipButton
+      active={hasDates}
+      size="xs"
       onClick={() => setExpanded(true)}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
-        hasDates
-          ? "border-primary/25 bg-primary/10 text-primary hover:bg-primary/15"
-          : "border-transparent bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
-      )}
     >
-      <CalendarIcon className="size-3.5 shrink-0" />
+      <CalendarIcon />
       <span>{formatQuickAddDates(startDate, endDate)}</span>
-    </button>
+    </TodoDateChipButton>
   )
 
   return (
@@ -133,7 +132,7 @@ export function TodoQuickAdd({
         void submit()
       }}
       className={cn(
-        "rounded-xl border bg-background transition-colors",
+        "rounded-xl border bg-background transition-colors max-md:hidden",
         expanded
           ? "border-ring/60 p-3.5 ring-3 ring-ring/10"
           : "border-border px-3.5 py-2 hover:border-foreground/20"
@@ -223,9 +222,10 @@ export function TodoQuickAdd({
                   <LoaderCircleIcon className="animate-spin" />
                 ) : null}
                 Add todo
-                <span className="text-xs font-normal opacity-75">
-                  {modEnterHint}
-                </span>
+                <HotkeyText
+                  command="todo.save"
+                  className="text-xs font-normal opacity-75"
+                />
               </Button>
             </div>
           </div>

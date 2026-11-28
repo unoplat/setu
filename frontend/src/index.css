@@ -429,6 +429,15 @@ body > .react-renderer:has(> [data-richtext-portal]) {
 @utility pe-safe-right {
 	padding-inline-end: env(safe-area-inset-right);
 }
+/* Floating action button clearance above the phone's tab bar. */
+@utility bottom-above-tab-bar {
+	bottom: calc(var(--tab-bar-h, env(safe-area-inset-bottom)) + 1rem);
+}
+/* Full-width 44px-cell calendar layout inside phone date drawers. */
+@utility calendar-touch {
+	width: 100%;
+	--cell-size: --spacing(11);
+}
 /* A Status ring's stroke (components/app-ui/status-dot.tsx). */
 @utility border-dot {
 	border-style: solid;
