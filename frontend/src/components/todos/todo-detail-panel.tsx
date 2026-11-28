@@ -1,10 +1,12 @@
 import * as React from "react"
 import { useSelector, useStore } from "@tanstack/react-form"
+import { Link } from "@tanstack/react-router"
 import { useSWRConfig } from "frappe-react-sdk"
 import {
   ArrowRightIcon,
   CalendarIcon,
-  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   EllipsisIcon,
   LockIcon,
   Trash2Icon,
@@ -12,6 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { TodoDatesRowButton, TodoTick } from "@/components/app-ui/todo-controls"
 import {
   ConfirmDialog,
   ConfirmFooter,
@@ -32,6 +35,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useAutosaveForm, type ConflictChoice } from "@/lib/autosave"
 import { useCommand, useScope } from "@/lib/commands"
 import { frappeExceptionType } from "@/lib/frappe-error"
@@ -73,11 +81,20 @@ function prepareTodo(values: TodoFormValues): TodoFormValues {
   }
 }
 
+function formatMobileDatesRow(startDate: string, endDate: string): string {
+  if (!endDate) return "Add dates"
+  if (startDate && startDate !== endDate) {
+    return `${formatWeekdayDay(startDate)} → ${formatWeekdayDay(endDate)}`
+  }
+  return formatWeekdayDay(endDate)
+}
+
 export type TodoGuardFn = (proceed: () => void) => boolean
 
 /**
- * Right-hand detail panel for a single personal todo (rendered inline on
- * desktop and inside a Sheet on narrower viewports).
+ * Shared detail view for a single personal todo: rendered in the docked
+ * right-hand panel on desktop (`mode="panel"`) and as a full page on phones
+ * (`mode="page"`).
  *
  * Title and dates autosave on their own; description uses `DescriptionField`
  * with manual Save / Discard, full-screen Expand, `modified` conflict
@@ -85,18 +102,23 @@ export type TodoGuardFn = (proceed: () => void) => boolean
  */
 export function TodoDetailPanel({
   todo: listTodo,
+  mode = "panel",
   onClose,
   onToggleDone,
   onDeleted,
   guardRef,
 }: {
   todo: Todo
-  onClose: () => void
+  /** "panel" for desktop split view; "page" for the full-page phone route. */
+  mode?: "panel" | "page"
+  onClose?: () => void
   onToggleDone: (todo: Todo) => void
   onDeleted: (name: string) => void
-  /** Registered so switching rows or closing checks unsaved description edits. */
-  guardRef: React.MutableRefObject<TodoGuardFn | null>
+  /** Registered on desktop `/todos` so switching rows or closing checks unsaved edits. */
+  guardRef?: React.MutableRefObject<TodoGuardFn | null>
 }) {
+  const isPage = mode === "page"
+
   // Fetch single record too so focus revalidation catches edits from other tabs.
   const { data: fresh } = useTodo(listTodo.name)
   const todo = fresh?.message ?? listTodo
@@ -138,8 +160,6 @@ export function TodoDetailPanel({
         return todoValues(next)
       } catch (error) {
         if (frappeExceptionType(error) === "TimestampMismatchError") {
-          // Pull the server's newer copy so useAutosaveForm enters conflict
-          // mode and shows "Use theirs" / "Keep mine" in DescriptionField.
           void revalidate(todoKey(todo.name))
           void revalidate(TODOS_KEY)
         }
@@ -169,9 +189,10 @@ export function TodoDetailPanel({
   })
   useCommand("todo.save", () => void saveAll())
 
-  // Guard closing the panel or switching to another todo while description
-  // edits are unsaved or an autosave has failed/conflicted.
+  // Guard closing the panel or switching to another todo on the same route
+  // while description edits are unsaved or an autosave has failed/conflicted.
   React.useEffect(() => {
+    if (!guardRef) return
     guardRef.current = (proceed: () => void) => {
       const needsPrompt =
         manualPending ||
@@ -232,10 +253,74 @@ export function TodoDetailPanel({
         }
       : null)
 
+  const actionsMenu = (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  ref={menuTriggerRef}
+                  type="button"
+                  variant="ghost"
+                  size={isPage ? "icon-touch" : "icon-sm"}
+                  aria-label="Todo actions"
+                />
+              }
+            />
+          }
+        >
+          <EllipsisIcon />
+        </TooltipTrigger>
+        <TooltipContent>Todo actions</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => setDeleting(true)}
+        >
+          <Trash2Icon />
+          Delete todo…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  const metadataText = (
+    <span className="truncate">
+      Created {formatShortDay(todo.creation)} · Edited{" "}
+      <RelativeTime value={todo.modified} />
+    </span>
+  )
+
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5">
+      <header
+        className={cn(
+          "flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background",
+          isPage ? "sticky top-0 z-30 px-1" : "px-5"
+        )}
+      >
         <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          {isPage ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-touch"
+                    nativeButton={false}
+                    aria-label="Back to My todos"
+                    render={<Link to="/todos" />}
+                  />
+                }
+              >
+                <ChevronLeftIcon className="size-6" strokeWidth={1.75} />
+              </TooltipTrigger>
+              <TooltipContent>Back to My todos</TooltipContent>
+            </Tooltip>
+          ) : null}
           <LockIcon className="size-3.5 shrink-0" />
           <span className="shrink-0">Private todo</span>
           {status !== "idle" && status !== "saved" ? (
@@ -252,43 +337,34 @@ export function TodoDetailPanel({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  ref={menuTriggerRef}
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Todo actions"
-                />
-              }
-            >
-              <EllipsisIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => setDeleting(true)}
+          {actionsMenu}
+          {!isPage && onClose ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Close todo panel"
+                    onClick={onClose}
+                  />
+                }
               >
-                <Trash2Icon />
-                Delete todo…
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close todo panel"
-            onClick={onClose}
-          >
-            <XIcon />
-          </Button>
+                <XIcon />
+              </TooltipTrigger>
+              <TooltipContent>Close panel</TooltipContent>
+            </Tooltip>
+          ) : null}
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          isPage ? "px-5 py-5 pb-safe-bottom" : "px-6 py-6"
+        )}
+      >
         <form
           noValidate
           aria-label="Todo"
@@ -302,25 +378,14 @@ export function TodoDetailPanel({
           }}
         >
           <div className="flex items-start gap-3">
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={todo.is_done}
-              aria-label={
-                todo.is_done
-                  ? `Mark “${todo.title}” open`
-                  : `Mark “${todo.title}” done`
-              }
-              onClick={() => onToggleDone(todo)}
-              className={cn(
-                "mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30",
-                todo.is_done
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-muted-foreground/40 bg-background text-transparent hover:border-primary"
-              )}
-            >
-              <CheckIcon strokeWidth={2.5} className="size-3.5" />
-            </button>
+            <div className="pt-1">
+              <TodoTick
+                size="lg"
+                checked={todo.is_done}
+                title={todo.title}
+                onCheckedChange={() => onToggleDone(todo)}
+              />
+            </div>
 
             <form.Field
               name="title"
@@ -357,6 +422,7 @@ export function TodoDetailPanel({
                       aria-invalid={error ? true : undefined}
                       className={cn(
                         "-my-1 field-sizing-content w-full resize-none rounded-md bg-transparent px-2 py-1 text-xl/7 font-semibold tracking-tight transition-colors outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:ring-3 aria-invalid:ring-destructive/20",
+                        isPage && "text-2xl/8",
                         todo.is_done && "text-muted-foreground line-through"
                       )}
                     />
@@ -368,64 +434,18 @@ export function TodoDetailPanel({
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Dates
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <TodoDateRangePicker
-                startDate={startDate}
-                endDate={endDate}
-                initialSlot="start"
-                onChange={handleDatesChange}
-                trigger={
-                  <button
-                    type="button"
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/30",
-                      startDate
-                        ? "border-border bg-background text-foreground"
-                        : "border-border bg-background text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="size-3.5 text-muted-foreground" />
-                    <span>
-                      {startDate ? formatWeekdayDay(startDate) : "Start"}
-                    </span>
-                  </button>
-                }
-              />
-              <ArrowRightIcon
-                aria-hidden="true"
-                className="size-3.5 text-muted-foreground"
-              />
-              <TodoDateRangePicker
-                startDate={startDate}
-                endDate={endDate}
-                initialSlot="end"
-                onChange={handleDatesChange}
-                trigger={
-                  <button
-                    type="button"
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/30",
-                      endDate
-                        ? "border-border bg-background text-foreground"
-                        : "border-border bg-background text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="size-3.5 text-muted-foreground" />
-                    <span>{endDate ? formatWeekdayDay(endDate) : "End"}</span>
-                  </button>
-                }
-              />
-              {dateHint ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Dates
+              </span>
+              {isPage && dateHint ? (
                 <span
                   className={cn(
-                    "ms-1 text-xs font-medium",
+                    "text-xs font-medium",
                     dateHint.tone === "destructive"
                       ? "text-destructive"
                       : dateHint.tone === "primary"
-                        ? "text-primary"
+                        ? "text-sidebar-primary"
                         : "text-muted-foreground"
                   )}
                 >
@@ -433,6 +453,88 @@ export function TodoDetailPanel({
                 </span>
               ) : null}
             </div>
+
+            {isPage ? (
+              <TodoDateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                initialSlot="start"
+                onChange={handleDatesChange}
+                trigger={
+                  <TodoDatesRowButton>
+                    <span className="flex min-w-0 items-center gap-2.5 truncate">
+                      <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
+                      <span
+                        className={cn(
+                          "truncate font-medium",
+                          endDate ? "text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        {formatMobileDatesRow(startDate, endDate)}
+                      </span>
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                  </TodoDatesRowButton>
+                }
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <TodoDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  initialSlot="start"
+                  onChange={handleDatesChange}
+                  trigger={
+                    <Button type="button" variant="outline" size="sm">
+                      <CalendarIcon className="text-muted-foreground" />
+                      <span
+                        className={
+                          startDate ? undefined : "text-muted-foreground"
+                        }
+                      >
+                        {startDate ? formatWeekdayDay(startDate) : "Start"}
+                      </span>
+                    </Button>
+                  }
+                />
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="size-3.5 text-muted-foreground"
+                />
+                <TodoDateRangePicker
+                  startDate={startDate}
+                  endDate={endDate}
+                  initialSlot="end"
+                  onChange={handleDatesChange}
+                  trigger={
+                    <Button type="button" variant="outline" size="sm">
+                      <CalendarIcon className="text-muted-foreground" />
+                      <span
+                        className={
+                          endDate ? undefined : "text-muted-foreground"
+                        }
+                      >
+                        {endDate ? formatWeekdayDay(endDate) : "End"}
+                      </span>
+                    </Button>
+                  }
+                />
+                {dateHint ? (
+                  <span
+                    className={cn(
+                      "ms-1 text-xs font-medium",
+                      dateHint.tone === "destructive"
+                        ? "text-destructive"
+                        : dateHint.tone === "primary"
+                          ? "text-sidebar-primary"
+                          : "text-muted-foreground"
+                    )}
+                  >
+                    {dateHint.text}
+                  </span>
+                ) : null}
+              </div>
+            )}
           </div>
 
           <form.Field name="description">
@@ -464,24 +566,29 @@ export function TodoDetailPanel({
               />
             )}
           </form.Field>
+
+          {isPage ? (
+            <div className="border-t pt-4 text-xs text-muted-foreground">
+              {metadataText}
+            </div>
+          ) : null}
         </form>
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-6 py-3.5 text-xs text-muted-foreground">
-        <span className="truncate">
-          Created {formatShortDay(todo.creation)} · Edited{" "}
-          <RelativeTime value={todo.modified} />
-        </span>
-        <Button
-          type="button"
-          variant="destructive"
-          size="xs"
-          onClick={() => setDeleting(true)}
-        >
-          <Trash2Icon />
-          Delete
-        </Button>
-      </footer>
+      {!isPage ? (
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-6 py-3.5 text-xs text-muted-foreground">
+          {metadataText}
+          <Button
+            type="button"
+            variant="destructive"
+            size="xs"
+            onClick={() => setDeleting(true)}
+          >
+            <Trash2Icon />
+            Delete
+          </Button>
+        </footer>
+      ) : null}
 
       <ConfirmDialog
         open={deleting}

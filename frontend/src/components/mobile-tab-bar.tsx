@@ -34,7 +34,12 @@ export function MobileTabBar() {
   const { data: counts } = useInboxCounts()
   const unread = counts?.message.unread ?? 0
 
-  if (matchRoute({ to: "/projects/$name/tasks/$task" })) return null
+  if (
+    matchRoute({ to: "/projects/$name/tasks/$task" }) ||
+    matchRoute({ to: "/todos/$todo" })
+  ) {
+    return null
+  }
 
   const inProjects = Boolean(
     matchRoute({ to: "/" }) ||
