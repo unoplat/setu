@@ -55,7 +55,7 @@ def list_todos() -> list[dict]:
 @frappe.whitelist()
 def get_todo(name: str) -> dict:
 	"""One personal todo, after the owner-only permission check."""
-	return todo_detail(todo_doc(name, "read"))
+	return todo_detail(todo_doc(name, "read").as_dict())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -73,7 +73,7 @@ def create_todo(
 	doc.start_date = start_date or None
 	doc.end_date = end_date or None
 	doc.insert()
-	return todo_detail(doc)
+	return todo_detail(doc.as_dict())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -110,7 +110,7 @@ def update_todo(
 
 	if any(value is not None for value in (title, description, start_date, end_date)):
 		doc.save()
-	return todo_detail(doc)
+	return todo_detail(doc.as_dict())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -119,7 +119,7 @@ def set_done(name: str, done: bool | int | str) -> dict:
 	doc = todo_doc(name, "write")
 	doc.is_done = 1 if _as_bool(done) else 0
 	doc.save()
-	return todo_detail(doc)
+	return todo_detail(doc.as_dict())
 
 
 @frappe.whitelist(methods=["POST"])
@@ -138,9 +138,9 @@ def todo_doc(name: str, ptype: str = "read"):
 	return doc
 
 
-def todo_detail(row) -> dict:
-	"""Shape shared by list_todos, get_todo, create_todo, update_todo and set_done."""
-	data = row.as_dict() if hasattr(row, "as_dict") else row
+def todo_detail(data: dict) -> dict:
+	"""Shape shared by list_todos, get_todo, create_todo, update_todo and set_done.
+	Takes a plain dict: pass ``doc.as_dict()`` for a Document."""
 	return {
 		"name": data["name"],
 		"title": data["title"],
