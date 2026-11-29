@@ -107,8 +107,9 @@ export default function DescriptionEditor({
   expanded: boolean
   /**
    * The description as a field of a record page (Paper 09, 09b, 09c): an
-   * outlined box as tall as its text, with the "/" hint while it is empty or
-   * being written.
+   * outlined box as tall as its text, with the "/" hint only while it is
+   * empty. Tying the hint to focus made the box shrink as focus left, moving
+   * the Save bar below it out from under the pointer mid-click.
    */
   plain?: boolean
   /** The document's accessible name. */
@@ -262,7 +263,7 @@ export default function DescriptionEditor({
       {plain && !expanded ? (
         <div
           aria-hidden
-          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-focus-within/field:flex group-has-[.is-editor-empty]/field:flex"
+          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-has-[.is-editor-empty]/field:flex"
           onMouseDown={(event) => {
             event.preventDefault()
             editor.commands.focus("end")
