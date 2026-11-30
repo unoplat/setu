@@ -32,12 +32,15 @@ export function InsertImageDialog({
   open,
   onOpenChange,
   publicOnly = false,
+  publicOnlyReason,
 }: {
   editor: Editor
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Disallow private uploads (e.g. GitHub-synced tasks and subtasks). */
+  /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Optional explanation shown when `publicOnly` is set. */
+  publicOnlyReason?: string
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -52,6 +55,7 @@ export function InsertImageDialog({
           <InsertImageForm
             editor={editor}
             publicOnly={publicOnly}
+            publicOnlyReason={publicOnlyReason}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -63,10 +67,12 @@ export function InsertImageDialog({
 function InsertImageForm({
   editor,
   publicOnly,
+  publicOnlyReason,
   onDone,
 }: {
   editor: Editor
   publicOnly: boolean
+  publicOnlyReason?: string
   onDone: () => void
 }) {
   const [tab, setTab] = React.useState<Tab>("upload")
@@ -176,6 +182,7 @@ function InsertImageForm({
             <VisibilityNotice
               isPrivate={effectivePrivate}
               publicOnly={publicOnly}
+              publicOnlyReason={publicOnlyReason}
               onPrivateChange={setIsPrivate}
               disabled={reading}
             />
@@ -227,11 +234,13 @@ function InsertImageForm({
 function VisibilityNotice({
   isPrivate,
   publicOnly,
+  publicOnlyReason,
   onPrivateChange,
   disabled,
 }: {
   isPrivate: boolean
   publicOnly: boolean
+  publicOnlyReason?: string
   onPrivateChange: (value: boolean) => void
   disabled: boolean
 }) {
@@ -248,7 +257,8 @@ function VisibilityNotice({
         </span>
         <span className="text-xs text-muted-foreground">
           {publicOnly
-            ? "Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub."
+            ? (publicOnlyReason ??
+              "Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub.")
             : isPrivate
               ? "Will be visible only in Envision."
               : "Will also be visible outside Envision, such as on GitHub."}

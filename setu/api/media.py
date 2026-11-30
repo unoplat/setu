@@ -57,6 +57,8 @@ INLINE_IMAGE_FIELDS = {
 }
 
 INLINE_IMAGE_MARK = "envision_inline_image"
+FEEDBACK_IMAGE_MARK = "envision_feedback_image"
+MAX_FEEDBACK_IMAGES = 10
 # How long an unused editor image is kept before the sweep deletes it.
 UNUSED_IMAGE_GRACE_HOURS = 12
 
@@ -199,7 +201,45 @@ def store_images(
 	return html
 
 
-def store_image(uri: str, doctype: str, name: str, *, require_public: bool = False) -> str:
+def store_feedback_images(html: str, doctype: str, name: str) -> str:
+	"""Replace each ``data:`` image in feedback ``html`` with a public File URL
+	so Unoplat support can load uploaded screenshots and Excalidraw drawings."""
+	if not html or "data:" not in html:
+		return html
+
+	count = 0
+
+	def replace(match: re.Match) -> str:
+		nonlocal count
+		count += 1
+		if count > MAX_FEEDBACK_IMAGES:
+			frappe.throw(
+				_("You can attach up to {0} images per feedback submission.").format(MAX_FEEDBACK_IMAGES),
+				frappe.ValidationError,
+			)
+		prefix, quote, uri = match.groups()
+		url = store_image(
+			unescape(uri),
+			doctype,
+			name,
+			require_public=True,
+			attached_to_field=FEEDBACK_IMAGE_MARK,
+			public_error_message=_("Images in feedback must be public so Unoplat support can view them."),
+		)
+		return f"{prefix}{quote}{url}{quote}"
+
+	return _DATA_IMAGE.sub(replace, html)
+
+
+def store_image(
+	uri: str,
+	doctype: str,
+	name: str,
+	*,
+	require_public: bool = False,
+	attached_to_field: str = INLINE_IMAGE_MARK,
+	public_error_message: str | None = None,
+) -> str:
 	header, comma, payload = uri.removeprefix("data:").partition(",")
 	parts = [part.strip() for part in header.split(";")]
 	mimetype = parts[0].lower()
@@ -220,6 +260,8 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 
 	is_private = params.get("private") != "0"
 	if require_public and is_private:
+		if public_error_message:
+			frappe.throw(public_error_message, frappe.ValidationError)
 		_throw_public_image_required()
 	# The same image saved again on this record (an autosave that went out
 	# before the editor took the stored address) reuses its File.
@@ -228,7 +270,7 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 		{
 			"attached_to_doctype": doctype,
 			"attached_to_name": name,
-			"attached_to_field": INLINE_IMAGE_MARK,
+			"attached_to_field": attached_to_field,
 			"content_hash": get_content_hash(content),
 			"is_private": int(is_private),
 		},
@@ -245,7 +287,7 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 				"file_name": _file_name(params.get("filename"), mimetype),
 				"attached_to_doctype": doctype,
 				"attached_to_name": name,
-				"attached_to_field": INLINE_IMAGE_MARK,
+				"attached_to_field": attached_to_field,
 				"is_private": int(is_private),
 				"content": content,
 			}

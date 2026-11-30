@@ -14,10 +14,13 @@ import { openImageDialog, registerImageDialog } from "./open-image-dialog"
 export function EditorImageDialog({
   editor,
   publicOnly = false,
+  publicOnlyReason,
 }: {
   editor: Editor
-  /** Disallow private uploads (e.g. GitHub-synced tasks and subtasks). */
+  /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Optional explanation shown when `publicOnly` is set. */
+  publicOnlyReason?: string
 }) {
   const [open, setOpen] = React.useState(false)
 
@@ -32,6 +35,7 @@ export function EditorImageDialog({
       open={open}
       onOpenChange={setOpen}
       publicOnly={publicOnly}
+      publicOnlyReason={publicOnlyReason}
     />
   )
 }

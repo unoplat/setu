@@ -83,10 +83,13 @@ function updateImageNodeSrc(
 export function EditorExcalidrawDialog({
   editor,
   publicOnly = false,
+  publicOnlyReason,
 }: {
   editor: Editor
-  /** Disallow private uploads (e.g. GitHub-synced tasks and subtasks). */
+  /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Optional explanation shown when `publicOnly` is set. */
+  publicOnlyReason?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const [session, setSession] = React.useState<DialogSession | null>(null)
@@ -163,6 +166,7 @@ export function EditorExcalidrawDialog({
             editor={editor}
             session={session}
             publicOnly={publicOnly}
+            publicOnlyReason={publicOnlyReason}
             onClose={() => setOpen(false)}
           />
         ) : null}
@@ -175,11 +179,13 @@ function ExcalidrawDialogBody({
   editor,
   session,
   publicOnly,
+  publicOnlyReason,
   onClose,
 }: {
   editor: Editor
   session: DialogSession
   publicOnly: boolean
+  publicOnlyReason?: string
   onClose: () => void
 }) {
   const { resolvedTheme } = useTheme()
@@ -257,7 +263,7 @@ function ExcalidrawDialogBody({
             />
             <span className="text-muted-foreground">
               {publicOnly
-                ? "Public (required for GitHub sync)"
+                ? (publicOnlyReason ?? "Public (required for GitHub sync)")
                 : effectivePrivate
                   ? "Private to Envision"
                   : "Anyone with the link"}

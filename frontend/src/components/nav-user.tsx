@@ -2,6 +2,7 @@ import { Link, useRouter } from "@tanstack/react-router"
 import { useFrappeAuth, useFrappeGetDoc } from "frappe-react-sdk"
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
+import { clearFeedbackDraft } from "@/components/feedback/store"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -40,6 +41,7 @@ export function NavUser() {
     .join("")
 
   async function handleLogout() {
+    clearFeedbackDraft()
     await logout()
     // Re-run route guards with the signed-out context so they redirect to login.
     await router.invalidate()

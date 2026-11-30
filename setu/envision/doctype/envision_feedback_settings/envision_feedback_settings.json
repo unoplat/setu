@@ -1,0 +1,92 @@
+{
+ "actions": [],
+ "creation": "2026-11-30 11:30:00.000000",
+ "description": "Per-site enrollment state and encrypted credential for sending Envision feedback to Unoplat Helpdesk.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "status",
+  "site_id",
+  "site_token",
+  "pending_email",
+  "verified_email",
+  "site_binding",
+  "connected_by",
+  "connected_on"
+ ],
+ "fields": [
+  {
+   "default": "Disconnected",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Disconnected\nPending\nConnected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site_id",
+   "fieldtype": "Data",
+   "label": "Site ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site_token",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "label": "Site Token",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pending_email",
+   "fieldtype": "Data",
+   "label": "Pending Email",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_email",
+   "fieldtype": "Data",
+   "label": "Verified Email",
+   "options": "Email",
+   "read_only": 1
+  },
+  {
+   "description": "Identifies the site and database that own this enrollment. A restored copy differs and pauses feedback until an administrator reconnects.",
+   "fieldname": "site_binding",
+   "fieldtype": "Data",
+   "label": "Site Binding",
+   "read_only": 1
+  },
+  {
+   "fieldname": "connected_by",
+   "fieldtype": "Link",
+   "label": "Connected By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "connected_on",
+   "fieldtype": "Datetime",
+   "label": "Connected On",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-30 11:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Envision",
+ "name": "Envision Feedback Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

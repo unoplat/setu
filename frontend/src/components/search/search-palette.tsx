@@ -38,6 +38,7 @@ import {
   useCommand,
   type CommandDefinition,
 } from "@/lib/commands"
+import { useFeedbackStatus } from "@/lib/feedback"
 import { displayHost } from "@/lib/links"
 import { useProjects } from "@/lib/projects"
 import {
@@ -80,6 +81,10 @@ export function SearchPalette() {
   const navigate = useNavigate()
   const actions = useCommandActions()
   const { data: projects } = useProjects()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   // Counts openings, so an answer kept from an earlier one is never shown.
   const [opening, setOpening] = React.useState(0)
   const settled = useDebounce(query, SEARCH_DELAY_MS)
@@ -132,7 +137,8 @@ export function SearchPalette() {
       (command) =>
         command.inPalette &&
         command.group === group &&
-        shows(command.title, [command.description])
+        (command.id !== "feedback.open" || feedbackAvailable) &&
+        shows(command.title, [command.description, ...(command.keywords ?? [])])
     ),
   })).filter((entry) => entry.commands.length > 0)
 
