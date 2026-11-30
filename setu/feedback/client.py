@@ -12,7 +12,7 @@ import requests
 from frappe import _
 
 DEFAULT_INTAKE_URL = "https://unoplat-technologies.m.frappe.cloud"
-DEFAULT_INTAKE_MODULE = "unoplat_feedback_intake.api"
+DEFAULT_INTAKE_MODULE = "unoplat_helpdesk.api"
 
 SITE_HEADER = "X-Setu-Site"
 TOKEN_HEADER = "X-Setu-Token"
