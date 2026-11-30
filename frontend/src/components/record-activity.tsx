@@ -419,7 +419,7 @@ function CommentComposer({
               {frappeErrorMessage(post.error)}
             </p>
           ) : null}
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground max-md:hidden">
             <HotkeyText command={source.commentCommand} /> to comment
           </span>
           {replyTo ? (

@@ -214,7 +214,7 @@ export function TodoQuickAdd({
               trigger={dateChip}
             />
             <div className="flex items-center gap-3">
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground max-md:hidden">
                 Esc to cancel
               </span>
               <Button type="submit" size="sm" disabled={!canSubmit}>

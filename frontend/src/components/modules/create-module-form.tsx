@@ -266,8 +266,11 @@ export const CreateModuleForm = withForm({
             <div className="flex flex-col gap-1">
               <span className="text-sm">Changes stay in your module draft</span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="createModule.collapseDescription" /> to
-                return to the form · Your module isn’t created yet
+                <span className="max-md:hidden">
+                  <HotkeyText command="createModule.collapseDescription" /> to
+                  return to the form ·{" "}
+                </span>
+                Your module isn’t created yet
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />
@@ -309,8 +312,8 @@ function createHint(
   if (state === "creating") return "Creating the module…"
   if (state === "incomplete") return project ? MISSING_NAME : MISSING_PROJECT
   return (
-    <>
+    <span className="max-md:hidden">
       <HotkeyText command="createModule.submit" /> to create · Esc to close
-    </>
+    </span>
   )
 }

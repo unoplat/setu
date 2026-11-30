@@ -148,11 +148,11 @@ function SaveViewForm({
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
-          <Kbd>Esc</Kbd>
+          <Kbd className="max-md:hidden">Esc</Kbd>
         </Button>
         <Button type="submit" disabled={loading || !name.trim()}>
           {loading ? "Saving…" : "Save view"}
-          <Kbd>↵</Kbd>
+          <Kbd className="max-md:hidden">↵</Kbd>
         </Button>
       </div>
     </form>

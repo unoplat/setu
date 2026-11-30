@@ -443,7 +443,7 @@ export function DescriptionField({
       aria-label={label}
       className={
         expanded
-          ? "fixed inset-0 z-50 flex flex-col bg-background"
+          ? "fixed inset-0 z-50 flex flex-col bg-background max-md:pt-safe-top max-md:pb-safe-bottom"
           : "flex flex-col gap-2"
       }
       onKeyDownCapture={(event) => {
@@ -463,12 +463,20 @@ export function DescriptionField({
       }}
     >
       {expanded ? (
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b px-8 py-6">
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight">{label}</h2>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b px-8 py-6 max-md:gap-3 max-md:px-4 max-md:py-3.5">
+          <div className="flex min-w-0 flex-col gap-1.5 max-md:gap-0.5">
+            <h2 className="text-2xl font-semibold tracking-tight max-md:truncate max-md:text-lg">
+              {label}
+            </h2>
+            <p className="text-sm text-muted-foreground max-md:truncate max-md:text-xs">
+              {subtitle}
+            </p>
           </div>
-          <EditorCollapseButton command={toggleCommand} onClick={onCollapse} />
+          <EditorCollapseButton
+            command={toggleCommand}
+            onClick={onCollapse}
+            className="shrink-0"
+          />
         </header>
       ) : (
         // Named like the Comments below it, with Expand always in reach.
@@ -526,8 +534,8 @@ export function DescriptionField({
       )}
 
       {expanded ? (
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-8 py-5">
-          <span className="text-xs text-muted-foreground">
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-8 py-5 max-md:justify-end max-md:px-4 max-md:py-3">
+          <span className="text-xs text-muted-foreground max-md:hidden">
             <HotkeyText command={collapseCommand} /> to return
           </span>
           <div className="flex min-w-0 items-center gap-3">
