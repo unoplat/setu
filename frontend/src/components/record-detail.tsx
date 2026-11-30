@@ -411,6 +411,7 @@ export function DescriptionField({
   saveCommand,
   save,
   publicImagesOnly = false,
+  privateImagesOnly = false,
 }: {
   /** The saved HTML; see DescriptionEditor for when it is read. */
   value: string
@@ -437,6 +438,8 @@ export function DescriptionField({
   save: DescriptionSave
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  /** Force private image uploads (personal todos). */
+  privateImagesOnly?: boolean
 }) {
   return (
     <section
@@ -525,6 +528,7 @@ export function DescriptionField({
             plain
             label={label}
             publicImagesOnly={publicImagesOnly}
+            privateImagesOnly={privateImagesOnly}
           />
         </React.Suspense>
       </div>

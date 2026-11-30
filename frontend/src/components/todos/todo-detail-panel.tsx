@@ -563,6 +563,7 @@ export function TodoDetailPanel({
                   onSave: saveAll,
                   onDiscard: autosave.discard,
                 }}
+                privateImagesOnly
               />
             )}
           </form.Field>

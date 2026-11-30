@@ -317,6 +317,7 @@ export function TodoMobileComposer({
                 expanded
                 plain
                 label="Todo description"
+                privateImagesOnly
               />
             </React.Suspense>
           </div>

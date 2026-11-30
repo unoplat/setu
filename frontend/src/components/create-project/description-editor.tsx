@@ -87,6 +87,7 @@ export default function DescriptionEditor({
   plain = false,
   label = "Project description",
   publicImagesOnly = false,
+  privateImagesOnly = false,
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -111,6 +112,8 @@ export default function DescriptionEditor({
   label?: string
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  /** Force private image uploads (personal todos). */
+  privateImagesOnly?: boolean
 }) {
   const { resolvedTheme } = useTheme()
 
@@ -260,7 +263,11 @@ export default function DescriptionEditor({
         <RichTextBubbleCodeBlock />
         <SlashCommandList commandList={descriptionSlashCommands} />
       </RichTextProvider>
-      <EditorImageDialog editor={editor} publicOnly={publicImagesOnly} />
+      <EditorImageDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+      />
       {/* Outside the provider: the package redefines the colour variables
           for everything inside it. Clicking the hint writes at the end. */}
       {plain && !expanded ? (
