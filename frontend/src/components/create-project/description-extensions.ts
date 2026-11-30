@@ -183,3 +183,24 @@ export const descriptionFieldEditorOptions = {
     }),
   ],
 }
+
+export function buildDescriptionEditorOptions({
+  plain = false,
+  placeholder,
+}: {
+  plain?: boolean
+  placeholder?: string
+}) {
+  if (!placeholder) {
+    return plain ? descriptionFieldEditorOptions : descriptionEditorOptions
+  }
+  return {
+    ...descriptionEditorOptions,
+    extensions: [
+      ...descriptionExtensions.filter(
+        (extension) => extension.name !== "placeholder"
+      ),
+      Placeholder.configure({ placeholder }),
+    ],
+  }
+}

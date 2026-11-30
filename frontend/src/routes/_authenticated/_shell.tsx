@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import { CreateProjectDialog } from "@/components/create-project/create-project-dialog"
 import { EnvisionSidebar } from "@/components/envision-sidebar"
+import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { GlobalCommands } from "@/components/global-commands"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
@@ -27,6 +28,7 @@ function ShellLayout() {
         <Outlet />
       </SidebarInset>
       <CreateProjectDialog />
+      <FeedbackDialog />
       <ViewDialogs />
       <Toaster position="bottom-right" />
     </SidebarProvider>

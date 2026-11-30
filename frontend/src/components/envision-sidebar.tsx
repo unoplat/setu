@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router"
-import { BellIcon, SettingsIcon, SquareCheckIcon } from "lucide-react"
+import {
+  BellIcon,
+  MessageSquareTextIcon,
+  SettingsIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
+import { openFeedback } from "@/components/feedback/store"
 import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
@@ -16,6 +22,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
+import { useFeedbackStatus } from "@/lib/feedback"
 import {
   useInboxCounts,
   useInboxEvents,
@@ -90,6 +97,10 @@ export function EnvisionSidebar({
 }: React.ComponentProps<typeof Sidebar>) {
   const { data: projects } = useProjects()
   const { data: counts } = useInboxCounts()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
@@ -116,6 +127,20 @@ export function EnvisionSidebar({
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
       <SidebarFooter>
+        {feedbackAvailable ? (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Submit feedback"
+                onClick={(event) => openFeedback(event.currentTarget)}
+                className="text-muted-foreground hover:text-sidebar-accent-foreground"
+              >
+                <MessageSquareTextIcon />
+                <span className="truncate">Submit feedback</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        ) : null}
         <NavUser />
       </SidebarFooter>
       <SidebarRail />

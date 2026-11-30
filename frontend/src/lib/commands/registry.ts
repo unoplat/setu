@@ -16,6 +16,7 @@ import type { Hotkey } from "@tanstack/react-hotkeys"
 export type CommandScope =
   | "global"
   | "create-project"
+  | "feedback"
   | "project-settings"
   | "create-milestone"
   | "milestone"
@@ -36,6 +37,7 @@ export type CommandScope =
 export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   global: { label: "Everywhere", modal: false },
   "create-project": { label: "Create project dialog", modal: true },
+  feedback: { label: "Submit feedback dialog", modal: true },
   "create-milestone": { label: "Create milestone panel", modal: true },
   // Pages, not dialogs. The comment box is its own scope, active only while
   // it has focus, so ⌘↵ there posts the comment instead of saving the
@@ -120,6 +122,8 @@ interface CommandSpec {
   ignoreInputs?: boolean
   /** Listed in the ⌘K palette. Commands tied to a dialog stay out of it. */
   inPalette?: boolean
+  /** Extra search terms matched in the ⌘K palette without changing visible copy. */
+  keywords?: readonly string[]
 }
 
 export const COMMANDS = {
@@ -138,6 +142,39 @@ export const COMMANDS = {
     scope: "global",
     defaultBinding: hotkey("D"),
     inPalette: true,
+  },
+  "feedback.open": {
+    title: "Submit feedback",
+    description:
+      "Share an idea, report a bug, or tell us what could be better.",
+    group: "General",
+    scope: "global",
+    defaultBinding: null,
+    inPalette: true,
+    keywords: ["report", "bug", "idea", "suggestion", "support"],
+  },
+  "feedback.toggleEditor": {
+    title: "Expand or collapse feedback editor",
+    description:
+      "Switch the feedback field between the compact box and the full editor.",
+    group: "General",
+    scope: "feedback",
+    defaultBinding: hotkey("Mod+Shift+Enter"),
+  },
+  "feedback.collapseEditor": {
+    title: "Return to feedback form",
+    description: "Leave the full feedback editor, keeping your draft.",
+    group: "General",
+    scope: "feedback",
+    defaultBinding: hotkey("Escape"),
+  },
+  "feedback.submit": {
+    title: "Send feedback",
+    description: "Send your feedback from the compact form.",
+    group: "General",
+    scope: "feedback",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
   },
   "nav.projects": {
     title: "Go to Projects",

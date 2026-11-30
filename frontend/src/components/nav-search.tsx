@@ -11,6 +11,7 @@ import {
   SquareCheckIcon,
 } from "lucide-react"
 
+import { openFeedback } from "@/components/feedback/store"
 import { HotkeyHint } from "@/components/hotkey-hint"
 import {
   Command,
@@ -35,6 +36,7 @@ import {
   useCommand,
   type CommandDefinition,
 } from "@/lib/commands"
+import { useFeedbackStatus } from "@/lib/feedback"
 import { displayHost, linkIconElement } from "@/lib/links"
 import { useProjects } from "@/lib/projects"
 import {
@@ -78,9 +80,14 @@ export function NavSearch() {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [selected, setSelected] = React.useState("")
+  const searchTriggerRef = React.useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const actions = useCommandActions()
   const { data: projects } = useProjects()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   // Counts openings, so an answer kept from an earlier one is never shown.
   const [opening, setOpening] = React.useState(0)
   const settled = useDebounce(query, SEARCH_DELAY_MS)
@@ -117,7 +124,8 @@ export function NavSearch() {
       (command) =>
         command.inPalette &&
         command.group === group &&
-        shows(command.title, [command.description])
+        (command.id !== "feedback.open" || feedbackAvailable) &&
+        shows(command.title, [command.description, ...(command.keywords ?? [])])
     ),
   })).filter((entry) => entry.commands.length > 0)
 
@@ -154,6 +162,10 @@ export function NavSearch() {
 
   function run(command: CommandDefinition) {
     setPalette(false)
+    if (command.id === "feedback.open") {
+      openFeedback(searchTriggerRef.current)
+      return
+    }
     actions[command.id]?.()
   }
 
@@ -240,6 +252,7 @@ export function NavSearch() {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
+          ref={searchTriggerRef}
           variant="outline"
           tooltip="Search"
           onClick={() => setPalette(true)}

@@ -46,10 +46,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
 
-import {
-  descriptionEditorOptions,
-  descriptionFieldEditorOptions,
-} from "./description-extensions"
+import { buildDescriptionEditorOptions } from "./description-extensions"
 import {
   editorDescription,
   replaceDocument,
@@ -87,6 +84,8 @@ export default function DescriptionEditor({
   expanded,
   plain = false,
   label = "Project description",
+  placeholder,
+  autoFocus = false,
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -108,12 +107,19 @@ export default function DescriptionEditor({
   plain?: boolean
   /** The document's accessible name. */
   label?: string
+  /** Optional custom placeholder text for non-project callers such as feedback. */
+  placeholder?: string
+  /** Focus the editor on initial mount in the compact layout. */
+  autoFocus?: boolean
 }) {
   const { resolvedTheme } = useTheme()
 
   // `value` follows every keystroke, but it only seeds the document: handing
   // the live value back to useEditor would re-apply the options on each render.
   const [initialContent] = React.useState(() => editorDescription(value))
+  const [editorOptions] = React.useState(() =>
+    buildDescriptionEditorOptions({ plain, placeholder })
+  )
   // Fixed for the editor's life, like the content: new options on a later
   // render would be re-applied to the editor.
   const [editorProps] = React.useState(() => ({
@@ -121,7 +127,7 @@ export default function DescriptionEditor({
   }))
 
   const editor = useEditor({
-    ...(plain ? descriptionFieldEditorOptions : descriptionEditorOptions),
+    ...editorOptions,
     content: initialContent,
     editorProps,
     // Only real edits emit an update, so an untouched editor never dirties
@@ -150,8 +156,8 @@ export default function DescriptionEditor({
 
   // Changing layout unmounts the control that asked for it, so bring focus
   // back to the document, where the selection is still in place. The compact
-  // layout leaves the first focus to the project name.
-  const focusedLayout = React.useRef(false)
+  // layout leaves the first focus to the project name unless `autoFocus` is set.
+  const focusedLayout = React.useRef<boolean | null>(autoFocus ? null : false)
   React.useEffect(() => {
     if (!editor || focusedLayout.current === expanded) return
     const frame = requestAnimationFrame(() => {

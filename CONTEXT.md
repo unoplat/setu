@@ -107,7 +107,7 @@ A Project-scoped space for durable asynchronous discussions and announcements av
 _Avoid_: Chat, comments feed, direct messages, assumed Communication mapping
 
 **Settings**:
-The Envision Interface area for global application configuration and Project-scoped configuration. In the first version the options shown depend only on ERPNext role permissions; options that depend on an Envision role or Project membership belong to the next version.
+The Envision Interface area for global application configuration and Project-scoped configuration. In the first version the options shown depend only on ERPNext role permissions; options that depend on an Envision role or Project membership belong to the next version. Global Feedback enrollment state and its encrypted per-site token live in an Envision-owned Single DocType, **Envision Feedback Settings** (justified because no standard ERPNext or Frappe DocType stores a per-site Unoplat Helpdesk feedback enrollment credential and site binding).
 _Avoid_: Envision Desk Workspace, system console
 
 ## Membership (next version)
