@@ -59,7 +59,7 @@ export function countVisibleFeedbackChars(html: string): number {
   return text ? Array.from(text).length : 0
 }
 
-/** Whether the draft contains visible text or at least one HTTPS image link. */
+/** Whether the draft contains visible text, an uploaded image, or an HTTPS image link. */
 export function hasFeedbackContent(html: string): boolean {
   if (!html) return false
   if (countVisibleFeedbackChars(html) > 0) return true
@@ -67,6 +67,9 @@ export function hasFeedbackContent(html: string): boolean {
   const doc = new DOMParser().parseFromString(html, "text/html")
   for (const img of doc.body.querySelectorAll("img[src]")) {
     const src = (img.getAttribute("src") ?? "").trim()
+    if (/^data:image\//i.test(src)) {
+      return true
+    }
     try {
       const parsed = new URL(src)
       if (parsed.protocol === "https:" && parsed.hostname.includes(".")) {

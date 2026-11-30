@@ -12,6 +12,7 @@ from frappe.utils import get_url, now_datetime, validate_email_address
 from frappe.utils.password import remove_encrypted_password
 
 import setu
+from setu.api import media
 from setu.feedback import client, content
 from setu.feedback.client import FeedbackClientError
 
@@ -216,9 +217,11 @@ def disconnect() -> dict[str, Any]:
 
 
 def submit_feedback(*, message: str, feedback_type: str, submission_id: str) -> dict[str, str]:
-	"""Validate feedback and forward server-to-server to Unoplat's Helpdesk intake."""
+	"""Validate feedback, store public inline images, and forward to Unoplat's Helpdesk intake."""
 	clean_submission_id = content.validate_submission_id(submission_id)
-	validated = content.validate_submission_content(message, feedback_type)
+	clean_type = content.validate_feedback_type(feedback_type)
+	if not isinstance(message, str):
+		frappe.throw(_("Write your feedback before sending."), frappe.ValidationError)
 
 	doc = settings_doc()
 	if doc.status != "Connected":
@@ -241,6 +244,9 @@ def submit_feedback(*, message: str, feedback_type: str, submission_id: str) -> 
 			_("Feedback credentials need to be reconnected by your administrator in Settings → Feedback."),
 			frappe.ValidationError,
 		)
+
+	message_with_images = media.store_feedback_images(message, SETTINGS_DOCTYPE, SETTINGS_DOCTYPE)
+	validated = content.validate_submission_content(message_with_images, clean_type)
 
 	user_email = frappe.session.user
 	user_full_name = frappe.db.get_value("User", user_email, "full_name") or user_email

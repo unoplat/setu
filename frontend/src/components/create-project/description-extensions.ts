@@ -15,7 +15,6 @@ import { Bold } from "reactjs-tiptap-editor/bold"
 import { BulletList } from "reactjs-tiptap-editor/bulletlist"
 import { Clear } from "reactjs-tiptap-editor/clear"
 import { Code } from "reactjs-tiptap-editor/code"
-import { CodeBlock } from "reactjs-tiptap-editor/codeblock"
 import { Color } from "reactjs-tiptap-editor/color"
 import {
   Column,
@@ -48,6 +47,8 @@ import { TextAlign } from "reactjs-tiptap-editor/textalign"
 import { TextDirection } from "reactjs-tiptap-editor/textdirection"
 import { TextUnderline } from "reactjs-tiptap-editor/textunderline"
 
+import { MermaidCodeBlock } from "./mermaid-code-block"
+
 // The description is saved as the editor's own HTML, which
 // setu.api.project.create_project writes into ERPNext's `notes`. Frappe cleans
 // that HTML on save, so every extension here writes tags, attributes and
@@ -55,8 +56,8 @@ import { TextUnderline } from "reactjs-tiptap-editor/textunderline"
 // attributes it would not); description-extensions.test.ts covers the round
 // trip. Left out of the playground's set: embeds whose tags Frappe strips
 // (iframe, tweet, video), blocks that keep their text in an attribute, which
-// Desk cannot show (callout, formula), and anything that needs an upload
-// endpoint or an API key in the browser.
+// Desk cannot show (callout, formula), and anything that needs an API key in
+// the browser.
 
 const DESCRIPTION_PLACEHOLDER =
   "Describe the goal, scope, and what done looks like. Press '/' for commands."
@@ -83,7 +84,14 @@ export const descriptionExtensions = [
     },
   }),
   Text,
-  HardBreak,
+  // HardBreak binds Mod-Enter and Shift-Enter; keep only Shift-Enter so the
+  // record page's Save command gets ⌘↵.
+  // https://tiptap.dev/docs/editor/extensions/custom-extensions/extend-existing
+  HardBreak.extend({
+    addKeyboardShortcuts() {
+      return { "Shift-Enter": () => this.editor.commands.setHardBreak() }
+    },
+  }),
   ListItem,
   // The mark that colour, font family and font size write their styles on.
   TextStyle,
@@ -116,7 +124,8 @@ export const descriptionExtensions = [
   TaskList,
   Blockquote,
   HorizontalRule,
-  CodeBlock,
+  // The package's code block, plus a drawn diagram for `mermaid` blocks.
+  MermaidCodeBlock,
   Details,
   Column,
   // The package reads both column nodes back wrongly: it looks for a wrapper
@@ -148,9 +157,10 @@ export const descriptionExtensions = [
   }),
   // Frappe rewrites every link's rel to this value, so write it that way.
   Link.configure({ HTMLAttributes: { rel: "noopener noreferrer" } }),
-  // By address only: the project does not exist yet, so there is nothing to
-  // attach an upload to.
-  Image.configure({ resourceImage: "link" }),
+  // Inserted through Envision's own dialog (components/editor-image). A new
+  // image is a data: address until the save stores it (setu.api.media), so
+  // those must parse too; the package's dialog is not rendered.
+  Image.configure({ allowBase64: true }),
   Table,
   Emoji,
   SlashCommand,

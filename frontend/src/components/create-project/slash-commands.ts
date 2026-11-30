@@ -1,8 +1,10 @@
 import type * as React from "react"
-import {
-  renderCommandListDefault,
-  type SlashCommandList,
-} from "reactjs-tiptap-editor/slashcommand"
+import type { SlashCommandList } from "reactjs-tiptap-editor/slashcommand"
+
+import { openExcalidrawDialog } from "@/components/editor-excalidraw/open-excalidraw-dialog"
+import { openImageDialog } from "@/components/editor-image/open-image-dialog"
+
+import { DEFAULT_MERMAID_CODE, MERMAID_LANGUAGE } from "./mermaid-code-block"
 
 type CommandList = NonNullable<
   React.ComponentProps<typeof SlashCommandList>["commandList"]
@@ -16,12 +18,6 @@ type Command = CommandList[number]["commands"][number]
 // every render.
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const
-
-// Opening the image dialog goes through an event the package keeps internal,
-// so borrow that one action from its default list.
-const openImageDialog = renderCommandListDefault({ t: (key) => key })
-  .flatMap((group) => group.commands)
-  .find((command) => command.name === "image")?.action
 
 export const descriptionSlashCommands: CommandList = [
   {
@@ -103,17 +99,27 @@ export const descriptionSlashCommands: CommandList = [
     name: "insert",
     title: "Insert",
     commands: [
-      ...(openImageDialog
-        ? [
-            {
-              name: "image",
-              label: "Image",
-              aliases: ["img", "picture", "photo"],
-              iconName: "ImageUp",
-              action: openImageDialog,
-            } satisfies Command,
-          ]
-        : []),
+      // Envision's own dialog (components/editor-image), which can upload.
+      {
+        name: "image",
+        label: "Image",
+        aliases: ["img", "picture", "photo", "upload"],
+        iconName: "ImageUp",
+        action: ({ editor, range }) => {
+          editor.chain().focus().deleteRange(range).run()
+          openImageDialog(editor)
+        },
+      },
+      {
+        name: "excalidraw",
+        label: "Excalidraw drawing",
+        aliases: ["draw", "whiteboard", "sketch", "diagram"],
+        iconName: "Excalidraw",
+        action: ({ editor, range }) => {
+          editor.chain().focus().deleteRange(range).run()
+          openExcalidrawDialog(editor)
+        },
+      },
       {
         name: "table",
         label: "Table",
@@ -139,6 +145,25 @@ export const descriptionSlashCommands: CommandList = [
             .focus()
             .deleteRange(range)
             .insertColumns({ cols: 2 })
+            .run()
+        },
+      },
+      // A code block GitHub also draws (see mermaid-code-block.ts).
+      {
+        name: "mermaid",
+        label: "Mermaid diagram",
+        aliases: ["diagram", "flowchart", "chart", "graph"],
+        iconName: "Mermaid",
+        action: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .insertContent({
+              type: "codeBlock",
+              attrs: { language: MERMAID_LANGUAGE },
+              content: [{ type: "text", text: DEFAULT_MERMAID_CODE }],
+            })
             .run()
         },
       },

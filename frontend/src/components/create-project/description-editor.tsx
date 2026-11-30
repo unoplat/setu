@@ -24,7 +24,6 @@ import { RichTextHeading } from "reactjs-tiptap-editor/heading"
 import { RichTextHighlight } from "reactjs-tiptap-editor/highlight"
 import { RichTextRedo, RichTextUndo } from "reactjs-tiptap-editor/history"
 import { RichTextHorizontalRule } from "reactjs-tiptap-editor/horizontalrule"
-import { RichTextImage } from "reactjs-tiptap-editor/image"
 import { RichTextIndent } from "reactjs-tiptap-editor/indent"
 import { RichTextItalic } from "reactjs-tiptap-editor/italic"
 import { RichTextLineHeight } from "reactjs-tiptap-editor/lineheight"
@@ -42,6 +41,14 @@ import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
+import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
+import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
+import { ExcalidrawToolbarButton } from "@/components/editor-excalidraw/excalidraw-toolbar-button"
+import {
+  EditorImageDialog,
+  ImageToolbarButton,
+} from "@/components/editor-image/editor-image-dialog"
+import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
 import { useTheme } from "@/components/theme-provider"
 import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
@@ -86,6 +93,8 @@ export default function DescriptionEditor({
   label = "Project description",
   placeholder,
   autoFocus = false,
+  publicImagesOnly = false,
+  publicImagesReason,
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -111,6 +120,10 @@ export default function DescriptionEditor({
   placeholder?: string
   /** Focus the editor on initial mount in the compact layout. */
   autoFocus?: boolean
+  /** Disallow private image uploads (GitHub-synced tasks or feedback). */
+  publicImagesOnly?: boolean
+  /** Optional explanation shown in image/drawing dialogs when `publicImagesOnly` is set. */
+  publicImagesReason?: string
 }) {
   const { resolvedTheme } = useTheme()
 
@@ -147,6 +160,23 @@ export default function DescriptionEditor({
     shownRevision.current = revision
     replaceDocument(editor, editorDescription(value))
   }, [editor, revision, value])
+
+  // If the record becomes public-images-only while an unsaved private draft
+  // image is in the editor (e.g. adding the github tag before saving), flip
+  // the draft image to public in the editor and notify the form.
+  const latestOnChange = React.useRef(onChange)
+  React.useEffect(() => {
+    latestOnChange.current = onChange
+  })
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed || !publicImagesOnly) return
+    const current = storedDescription(editor)
+    const next = makeDraftImagesPublic(current)
+    if (next !== current) {
+      replaceDocument(editor, editorDescription(next))
+      latestOnChange.current(next)
+    }
+  }, [editor, publicImagesOnly])
 
   // The package keeps its theme in a shared store rather than reading the
   // app's `.dark` class.
@@ -219,7 +249,8 @@ export default function DescriptionEditor({
             <RichTextTaskList />
             <span className="envision-rte-separator" />
             <RichTextLink />
-            <RichTextImage />
+            <ImageToolbarButton editor={editor} />
+            <ExcalidrawToolbarButton editor={editor} />
             <RichTextBlockquote />
             <RichTextHorizontalRule />
             <RichTextCodeBlock />
@@ -233,11 +264,22 @@ export default function DescriptionEditor({
         <RichTextBubbleText buttonBubble={selectionControls} />
         <RichTextBubbleLink />
         <RichTextBubbleImage />
+        <ExcalidrawImageBubble editor={editor} />
         <RichTextBubbleTable />
         <RichTextBubbleColumns />
         <RichTextBubbleCodeBlock />
         <SlashCommandList commandList={descriptionSlashCommands} />
       </RichTextProvider>
+      <EditorImageDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        publicOnlyReason={publicImagesReason}
+      />
+      <EditorExcalidrawDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        publicOnlyReason={publicImagesReason}
+      />
       {/* Outside the provider: the package redefines the colour variables
           for everything inside it. Clicking the hint writes at the end. */}
       {plain && !expanded ? (

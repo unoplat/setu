@@ -176,6 +176,8 @@ export const FeedbackForm = withForm({
                     label="Your feedback"
                     placeholder={FEEDBACK_PLACEHOLDER}
                     autoFocus
+                    publicImagesOnly
+                    publicImagesReason="Images in feedback are public so Unoplat support can view them."
                   />
                 </React.Suspense>
                 {expanded ? null : (

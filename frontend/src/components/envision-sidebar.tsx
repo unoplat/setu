@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router"
+import * as React from "react"
+import { Link, useRouter } from "@tanstack/react-router"
 import {
   BellIcon,
   MessageSquareTextIcon,
@@ -11,6 +12,7 @@ import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
 import { NavUser } from "@/components/nav-user"
+import { UnreadBadge } from "@/components/unread-badge"
 import { NavMyTasksViews } from "@/components/views/nav-views"
 import {
   Sidebar,
@@ -21,6 +23,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { useFeedbackStatus } from "@/lib/feedback"
 import {
@@ -28,6 +31,7 @@ import {
   useInboxEvents,
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
+import { EnvisionLogo } from "@/components/envision-logo"
 import { useProjects } from "@/lib/projects"
 
 // Paper: "Projects Sidebar — Empty" (00 — Empty Projects), built on the
@@ -56,16 +60,6 @@ const NAV: readonly NavItem[] = [
 // Paper: 10c — Inbox. The Inbox item carries the count of records with
 // anything unread, in every project; none at zero or while it loads.
 
-/** The count as a pill, read out as "3 unread" rather than a bare number. */
-function UnreadBadge({ count }: { count: number }) {
-  return (
-    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-sidebar-primary px-1.5 text-xs font-medium text-sidebar-primary-foreground tabular-nums">
-      <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
-      <span className="sr-only">{count} unread</span>
-    </span>
-  )
-}
-
 // The badge is hidden in the icon-collapsed sidebar, so the bell carries a dot
 // there instead, while anything is unread.
 const UNREAD_INBOX_ICON = (
@@ -92,6 +86,37 @@ function withUnread(unread: number): readonly NavItem[] {
   )
 }
 
+/**
+ * On a phone the sidebar is a drawer over the page, and it gets out of the way
+ * once the user goes somewhere: a link tapped in it, a palette result, or the
+ * browser's back and forward. Returns the click handler for the drawer's
+ * parts; the desktop sidebar is left as it is.
+ */
+function useCloseMobileSidebarOnNavigate() {
+  const router = useRouter()
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+
+  // Listens only while the drawer is open, so opening it never closes it.
+  React.useEffect(() => {
+    if (!openMobile) return undefined
+    return router.subscribe("onBeforeNavigate", (event) => {
+      if (event.pathChanged) setOpenMobile(false)
+    })
+  }, [router, openMobile, setOpenMobile])
+
+  // A tap on the page already open changes no path, so the tap closes it too.
+  // React events bubble through portals, so the user menu's links count.
+  return (event: React.MouseEvent) => {
+    if (
+      isMobile &&
+      event.target instanceof Element &&
+      event.target.closest("a[href]")
+    ) {
+      setOpenMobile(false)
+    }
+  }
+}
+
 export function EnvisionSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
@@ -104,35 +129,41 @@ export function EnvisionSidebar({
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
+  const { isMobile, setOpenMobile } = useSidebar()
+  const closeOnLinkTap = useCloseMobileSidebarOnNavigate()
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
+      <SidebarHeader onClick={closeOnLinkTap}>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link to="/" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
-                E
-              </div>
-              <div className="grid flex-1 text-start text-sm leading-tight">
-                <span className="truncate font-medium">Envision</span>
-                <span className="truncate text-xs">Project work</span>
-              </div>
+              <EnvisionLogo
+                aria-hidden
+                className="size-8 rounded-lg ring-1 ring-sidebar-border"
+              />
+              <span className="flex-1 truncate text-start text-sm font-medium">
+                Envision
+              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
         <NavSearch />
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent onClick={closeOnLinkTap}>
         <NavMain items={withUnread(counts?.message.unread ?? 0)} />
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter onClick={closeOnLinkTap}>
         {feedbackAvailable ? (
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Submit feedback"
-                onClick={(event) => openFeedback(event.currentTarget)}
+                onClick={(event) => {
+                  const trigger = event.currentTarget
+                  if (isMobile) setOpenMobile(false)
+                  openFeedback(trigger)
+                }}
                 className="text-muted-foreground hover:text-sidebar-accent-foreground"
               >
                 <MessageSquareTextIcon />

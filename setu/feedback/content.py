@@ -70,7 +70,7 @@ def normalize_visible_text(html: str) -> str:
 	return _normalize_text(soup.get_text(" "))
 
 
-def _is_reachable_public_image_url(src: str, site_host: str | None) -> bool:
+def _is_reachable_public_image_url(src: str) -> bool:
 	raw = (src or "").strip()
 	if not raw:
 		return False
@@ -79,10 +79,10 @@ def _is_reachable_public_image_url(src: str, site_host: str | None) -> bool:
 		return False
 	if parsed.username or parsed.password:
 		return False
+	if parsed.path.startswith("/private/files/"):
+		return False
 	host = parsed.hostname.lower().rstrip(".")
 	if not host or host == "localhost" or host.endswith(_PRIVATE_HOST_SUFFIXES):
-		return False
-	if site_host and host == site_host:
 		return False
 	try:
 		ip = ipaddress.ip_address(host)
@@ -92,31 +92,16 @@ def _is_reachable_public_image_url(src: str, site_host: str | None) -> bool:
 	return ip.is_global
 
 
-def _current_site_host() -> str | None:
-	candidates = (
-		frappe.conf.get("host_name"),
-		getattr(frappe.local, "site", None),
-	)
-	for candidate in candidates:
-		if not candidate:
-			continue
-		parsed = urlsplit(candidate if "://" in candidate else f"https://{candidate}")
-		if parsed.hostname:
-			return parsed.hostname.lower().rstrip(".")
-	return None
-
-
 def strip_unreachable_images(html: str) -> tuple[str, int, int]:
 	"""Drop local/private/non-HTTPS `<img>` tags that Unoplat's server cannot reach."""
 	if not html or "<img" not in html.lower():
 		return html, 0, 0
-	site_host = _current_site_host()
 	soup = BeautifulSoup(html, "html.parser")
 	kept = 0
 	removed = 0
 	for img in list(soup.find_all("img")):
 		src = img.get("src")
-		if isinstance(src, str) and _is_reachable_public_image_url(src, site_host):
+		if isinstance(src, str) and _is_reachable_public_image_url(src):
 			kept += 1
 		else:
 			img.decompose()

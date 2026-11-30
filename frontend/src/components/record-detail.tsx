@@ -18,6 +18,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { AutosaveStatus, ConflictChoice } from "@/lib/autosave"
+import { setDetailHeadHidden } from "@/lib/detail-head"
 import { bindingKey, getBinding, type CommandId } from "@/lib/commands"
 import { cn } from "@/lib/utils"
 
@@ -29,12 +30,19 @@ const DescriptionEditor = React.lazy(
 // What the three record pages share (Paper: 06d — Milestone Detail, 07d —
 // Module Detail, 09 — Task Detail): the record's own content in a centred
 // column (title, description, related lists, comments), and a 340px rail of
-// its properties on the right, closed by its activity log. Nothing has a Save
-// button; see lib/autosave.
+// its properties on the right, closed by its activity log. Every property
+// saves on its own (lib/autosave); only the description has a Save button.
 
 /**
  * The page under the header: the content column and the properties rail, each
- * scrolling on its own. Below `lg` the rail drops under the content.
+ * scrolling on its own.
+ *
+ * Below `md` (phones only) it is one column in the order Paper's phone frames give (Task
+ * detail 1, Milestone detail 3, Module detail 1): the title (DetailHead),
+ * then the rail's properties, then the description and what follows it, and
+ * last whatever the rail closes with (RailEnd: the activity). The wrappers
+ * step aside (`contents`) so those pieces can be ordered as one list while
+ * each is still drawn once, in its own place in the form.
  */
 export function DetailLayout({
   children,
@@ -43,17 +51,77 @@ export function DetailLayout({
   children: React.ReactNode
   rail: React.ReactNode
 }) {
+  const ref = React.useRef<HTMLDivElement>(null)
+
+  // The phone header shows the record once its title has scrolled under it.
+  React.useEffect(() => {
+    const head = ref.current?.querySelector("[data-detail-head]")
+    if (!head) return
+    const observer = new IntersectionObserver(
+      ([entry]) =>
+        setDetailHeadHidden(
+          !entry.isIntersecting && entry.boundingClientRect.top < HEADER_PX
+        ),
+      { rootMargin: `-${HEADER_PX}px 0px 0px 0px` }
+    )
+    observer.observe(head)
+    return () => {
+      observer.disconnect()
+      setDetailHeadHidden(false)
+    }
+  }, [])
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <div className="flex min-w-0 flex-col items-center px-6 pt-10 pb-16 sm:px-14 lg:flex-1 lg:overflow-y-auto">
-        <div className="flex w-full max-w-190 flex-col gap-10">{children}</div>
+    <div
+      ref={ref}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto max-md:gap-6 max-md:px-5 max-md:pt-5 max-md:pb-16 lg:flex-row lg:overflow-hidden"
+    >
+      <div className="flex min-w-0 flex-col items-center px-6 pt-10 pb-16 max-md:contents sm:px-14 lg:flex-1 lg:overflow-y-auto">
+        <div className="flex w-full max-w-190 flex-col gap-10 max-md:contents">
+          {children}
+        </div>
       </div>
       <aside
         aria-label="Properties and activity"
-        className="flex shrink-0 flex-col gap-5 border-t px-6 py-8 lg:w-85 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+        className="flex shrink-0 flex-col gap-5 border-t px-6 py-8 max-md:contents lg:w-85 lg:overflow-y-auto lg:border-t-0 lg:border-l"
       >
         {rail}
       </aside>
+    </div>
+  )
+}
+
+/** The phone header's height (ProjectHeader, `h-14`). */
+const HEADER_PX = 56
+
+/**
+ * What a record page's content column starts with: the record's chip and
+ * its title. On a phone it stays first, above the properties.
+ */
+export function DetailHead({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-detail-head className="flex flex-col gap-3 max-md:order-first">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * The content column's own wrapper (the form, or the read-only body). Below
+ * `md` it steps aside so its pieces join the page's single column.
+ */
+export const DETAIL_BODY_CLASS = "flex flex-col gap-8 max-md:contents"
+
+/**
+ * What closes the rail (the activity, and a Task's GitHub panel). On a phone
+ * it goes to the end of the page, after the comments.
+ */
+export function RailEnd({ children }: { children: React.ReactNode }) {
+  // Wider screens draw the rail as before: the wrapper steps aside, and its
+  // first block keeps the rule it had as a later block of the rail.
+  return (
+    <div className="contents max-md:order-last max-md:flex max-md:flex-col max-md:gap-5 max-md:border-t max-md:pt-4 max-md:empty:hidden md:*:first:border-t md:*:first:pt-4">
+      {children}
     </div>
   )
 }
@@ -72,7 +140,8 @@ export function RailGroup({
   return (
     <div
       className={cn(
-        "flex flex-col not-first:border-t not-first:pt-4",
+        // On a phone the properties come straight after the title.
+        "flex flex-col not-first:border-t not-first:pt-4 max-md:-order-1",
         className
       )}
     >
@@ -157,7 +226,7 @@ export function SaveIndicator({
           </Button>
         </>
       ) : (
-        "Edits save automatically"
+        "Properties save automatically"
       )}
     </div>
   )
@@ -243,20 +312,81 @@ export function TitleInput({
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
         aria-invalid={error ? true : undefined}
-        className="-mx-2.5 -my-1 field-sizing-content w-[calc(100%+1.25rem)] max-w-[calc(100%+1.25rem)] min-w-24 truncate rounded-md bg-transparent px-2.5 py-1 text-3xl/9 font-semibold tracking-tight transition-[color,background-color,box-shadow] outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:ring-3 aria-invalid:ring-destructive/20 supports-[field-sizing:content]:w-auto"
+        className="-mx-2.5 -my-1 field-sizing-content w-[calc(100%+1.25rem)] max-w-[calc(100%+1.25rem)] min-w-24 truncate rounded-md bg-transparent px-2.5 py-1 text-3xl/9 font-semibold tracking-tight transition-[color,background-color,box-shadow] outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:ring-3 aria-invalid:ring-destructive/20 supports-[field-sizing:content]:w-auto max-md:text-2xl/8"
       />
       <FieldError>{error}</FieldError>
     </div>
   )
 }
 
-const STATUS_TEXT: Record<AutosaveStatus, string> = {
-  idle: "Edits save automatically",
-  saving: "Saving…",
-  saved: "Saved",
-  invalid: "Not saved yet",
-  error: "Couldn’t save",
-  conflict: "Not saved: changed elsewhere",
+/** The description's own Save: it is the one field that does not autosave. */
+export type DescriptionSave = {
+  /** The description has edits that are not saved. */
+  dirty: boolean
+  /** Why its last save failed, while the edits are still unsaved. */
+  error: string | null
+  onSave: () => Promise<void>
+  onDiscard: () => void
+}
+
+/** "Unsaved changes", the reason a save failed, Discard and Save. */
+function DescriptionSaveBar({
+  save,
+  saveCommand,
+  className,
+}: {
+  save: DescriptionSave
+  saveCommand: CommandId
+  className?: string
+}) {
+  const [saving, setSaving] = React.useState(false)
+  if (!save.dirty && !saving) return null
+  return (
+    <div
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
+    >
+      <span
+        aria-live="polite"
+        className={cn(
+          "me-auto min-w-0 truncate text-xs",
+          save.error && !saving ? "text-destructive" : "text-muted-foreground"
+        )}
+        title={save.error ?? undefined}
+      >
+        {saving
+          ? "Saving…"
+          : save.error
+            ? `Couldn’t save: ${save.error}`
+            : "Unsaved changes"}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={saving}
+        onClick={save.onDiscard}
+      >
+        Discard
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        disabled={saving}
+        onClick={async () => {
+          setSaving(true)
+          try {
+            await save.onSave()
+          } finally {
+            setSaving(false)
+          }
+        }}
+      >
+        {saving ? <LoaderCircleIcon className="animate-spin" /> : <CheckIcon />}
+        Save
+        <HotkeyText command={saveCommand} className="text-xs opacity-70" />
+      </Button>
+    </div>
+  )
 }
 
 /**
@@ -278,7 +408,9 @@ export function DescriptionField({
   subtitle,
   toggleCommand,
   collapseCommand,
-  status,
+  saveCommand,
+  save,
+  publicImagesOnly = false,
 }: {
   /** The saved HTML; see DescriptionEditor for when it is read. */
   value: string
@@ -300,7 +432,11 @@ export function DescriptionField({
   subtitle: string
   toggleCommand: CommandId
   collapseCommand: CommandId
-  status: AutosaveStatus
+  /** Saves the description (and any other edit); shown on the Save button. */
+  saveCommand: CommandId
+  save: DescriptionSave
+  /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
+  publicImagesOnly?: boolean
 }) {
   return (
     <section
@@ -380,22 +516,24 @@ export function DescriptionField({
             expanded={expanded}
             plain
             label={label}
+            publicImagesOnly={publicImagesOnly}
           />
         </React.Suspense>
       </div>
 
+      {expanded ? null : (
+        <DescriptionSaveBar save={save} saveCommand={saveCommand} />
+      )}
+
       {expanded ? (
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-8 py-5">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm" aria-live="polite">
-              {STATUS_TEXT[status]}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              <HotkeyText command={collapseCommand} /> to return · Edits save as
-              you write
-            </span>
+          <span className="text-xs text-muted-foreground">
+            <HotkeyText command={collapseCommand} /> to return
+          </span>
+          <div className="flex min-w-0 items-center gap-3">
+            <DescriptionSaveBar save={save} saveCommand={saveCommand} />
+            {save.dirty ? null : <EditorDoneButton onClick={onCollapse} />}
           </div>
-          <EditorDoneButton onClick={onCollapse} />
         </footer>
       ) : null}
     </section>
@@ -412,6 +550,7 @@ export function UnsavedEditsDialog({
   reason,
   saving,
   conflict = false,
+  description = false,
 }: {
   leaving: {
     stay: () => void
@@ -425,6 +564,8 @@ export function UnsavedEditsDialog({
   saving: boolean
   /** The edits are held because someone changed the same fields elsewhere. */
   conflict?: boolean
+  /** The description has edits its Save button has not sent. */
+  description?: boolean
 }) {
   return (
     <Dialog
@@ -445,7 +586,9 @@ export function UnsavedEditsDialog({
             conflict
               ? "Someone changed the same fields elsewhere while you were editing. Keep editing to choose which version to keep, or leave without yours."
               : (reason ??
-                "A field needs fixing before they can be saved. Keep editing to fix it, or leave without them.")
+                (description
+                  ? "The description has changes you haven’t saved. Save them, keep editing, or leave without them."
+                  : "A field needs fixing before they can be saved. Keep editing to fix it, or leave without them."))
           }
         />
         <PromptDialogFooter>
@@ -468,14 +611,14 @@ export function UnsavedEditsDialog({
           >
             Leave without saving
           </Button>
-          {reason ? (
+          {reason || (description && !conflict) ? (
             <ActionButton
               type="button"
               size="lg"
               disabled={saving}
               onClick={() => void leaving?.retry()}
             >
-              {saving ? "Saving…" : "Try again"}
+              {saving ? "Saving…" : reason ? "Try again" : "Save and leave"}
             </ActionButton>
           ) : null}
         </PromptDialogFooter>

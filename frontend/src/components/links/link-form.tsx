@@ -4,18 +4,18 @@ import { useSelector } from "@tanstack/react-form"
 import { PersonValue, Property } from "@/components/detail-properties"
 import { ProjectCombobox } from "@/components/project-combobox"
 import {
+  type DescriptionSave,
   DescriptionField,
   DetailLayout,
   KindRow,
   RailGroup,
   TitleInput,
+  DETAIL_BODY_CLASS,
+  DetailHead,
+  RailEnd,
 } from "@/components/record-detail"
 import { FieldError } from "@/components/ui/field"
-import type {
-  AutosaveListeners,
-  AutosaveStatus,
-  ConflictChoice,
-} from "@/lib/autosave"
+import type { AutosaveListeners, ConflictChoice } from "@/lib/autosave"
 import { isWebAddress, normalizeUrl, type LinkDetail } from "@/lib/links"
 
 import {
@@ -40,7 +40,8 @@ export const LinkForm = withForm({
     link: {} as LinkDetail,
     projectName: "",
     listeners: {} as AutosaveListeners,
-    status: "idle" as AutosaveStatus,
+    /** The description's Save button: it is not autosaved. */
+    descriptionSave: {} as DescriptionSave,
     /** Moves when the description was replaced from outside. */
     descriptionRevision: 0,
     /** Set while the description was changed elsewhere as it was written. */
@@ -62,7 +63,7 @@ export const LinkForm = withForm({
     link,
     projectName,
     listeners,
-    status,
+    descriptionSave,
     descriptionRevision,
     descriptionConflict,
     indicator,
@@ -121,14 +122,14 @@ export const LinkForm = withForm({
               </dl>
             </RailGroup>
 
-            {activity}
+            <RailEnd>{activity}</RailEnd>
           </>
         }
       >
         <form
           noValidate
           aria-label="Link"
-          className="flex flex-col gap-8"
+          className={DETAIL_BODY_CLASS}
           onSubmit={(event) => {
             event.preventDefault()
             event.stopPropagation()
@@ -139,7 +140,7 @@ export const LinkForm = withForm({
             onSubmit()
           }}
         >
-          <div className="flex flex-col gap-3">
+          <DetailHead>
             <KindRow indicator={indicator}>
               <LinkKind link={link} url={url} />
             </KindRow>
@@ -162,7 +163,7 @@ export const LinkForm = withForm({
                 />
               )}
             </form.Field>
-          </div>
+          </DetailHead>
 
           <form.Field
             name="url"
@@ -205,7 +206,7 @@ export const LinkForm = withForm({
             }}
           </form.Field>
 
-          <form.Field name="description" listeners={listeners.typed}>
+          <form.Field name="description">
             {(field) => (
               <DescriptionField
                 value={field.state.value}
@@ -220,7 +221,8 @@ export const LinkForm = withForm({
                 subtitle={`${link.link_name} · Link`}
                 toggleCommand="link.toggleDescription"
                 collapseCommand="link.collapseDescription"
-                status={status}
+                saveCommand="link.save"
+                save={descriptionSave}
               />
             )}
           </form.Field>
