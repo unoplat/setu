@@ -1,5 +1,6 @@
 import { create } from "zustand"
 
+import { registerStoreReset } from "@/lib/client-state"
 import type { InboxFilter } from "@/lib/inbox"
 
 /**
@@ -39,6 +40,9 @@ const useInboxViewStore = create<InboxViewStore>()((set) => ({
     projectChosen: (project) => set({ project }),
   },
 }))
+
+// Signing out forgets the Inbox's filters.
+registerStoreReset(useInboxViewStore)
 
 export function useInboxFilter(): InboxFilter {
   return useInboxViewStore((state) => state.filter)

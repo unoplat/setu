@@ -1,10 +1,6 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import { useFrappePostCall, useSWRConfig } from "frappe-react-sdk"
 import {
   GitBranchIcon,
   PowerOffIcon,
@@ -29,6 +25,7 @@ import { RepositoryCombobox } from "@/components/github/repository-combobox"
 import { Button } from "@/components/ui/button"
 import { FieldError, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useServerAction } from "@/hooks/use-server-action"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
@@ -278,10 +275,10 @@ function ConnectedRepository({
   projectName: string
   onChange: (view: ProjectGitHub) => Promise<void>
 }) {
-  const disable = useFrappePostCall<{ message: ProjectGitHub }>(
+  const disable = useServerAction<{ message: ProjectGitHub }>(
     "setu.api.github.disable_project_sync"
   )
-  const retry = useFrappePostCall<{ message: ProjectGitHub }>(
+  const retry = useServerAction<{ message: ProjectGitHub }>(
     "setu.api.github.retry_project_sync"
   )
   const enable = useFrappePostCall<{ message: ProjectGitHub }>(
@@ -290,31 +287,32 @@ function ConnectedRepository({
   const disconnect = useFrappePostCall<{ message: ProjectGitHub }>(
     "setu.api.github.disconnect_project_repository"
   )
-  const calls = { disable, retry }
-
-  const [running, setRunning] = React.useState<ProjectAction | null>(null)
-  const runningRef = React.useRef(false)
-  const [actionError, setActionError] = React.useState<string | null>(null)
+  const actions = { disable, retry }
   const [dialog, setDialog] = React.useState<"enable" | "disconnect" | null>(
     null
   )
+  const busy = disable.loading || retry.loading
+  // Only the latest action's refusal shows, under the buttons.
+  const actionError = disable.error ?? retry.error
 
-  /** One action at a time; its refusal shows under the buttons. */
-  async function act(action: ProjectAction, success: string) {
-    if (runningRef.current) return
-    runningRef.current = true
-    setRunning(action)
-    setActionError(null)
-    try {
-      const response = await calls[action].call({ project })
-      await onChange(response.message)
-      toast.success(success)
-    } catch (failure) {
-      setActionError(frappeErrorMessage(failure as FrappeError))
-    } finally {
-      runningRef.current = false
-      setRunning(null)
-    }
+  function clearErrors() {
+    disable.clearError()
+    retry.clearError()
+  }
+
+  /** One action at a time. */
+  function act(action: ProjectAction, success: string) {
+    if (busy) return
+    clearErrors()
+    void actions[action].run(
+      { project },
+      {
+        onSuccess: async (response) => {
+          await onChange(response.message)
+          toast.success(success)
+        },
+      }
+    )
   }
 
   const repository = view.repository
@@ -337,7 +335,6 @@ function ConnectedRepository({
     view.blocker && view.blocker !== "sync_not_enabled"
       ? view.blocker_message
       : null
-  const busy = running !== null
 
   return (
     <div className="flex flex-col gap-4">
@@ -403,7 +400,7 @@ function ConnectedRepository({
               size="md"
               disabled={busy || Boolean(view.inactive_reason)}
               onClick={() => {
-                setActionError(null)
+                clearErrors()
                 setDialog("enable")
               }}
             >
@@ -414,10 +411,10 @@ function ConnectedRepository({
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => void act("disable", "GitHub sync turned off")}
+              onClick={() => act("disable", "GitHub sync turned off")}
             >
               <PowerOffIcon />
-              {running === "disable" ? "Turning off…" : "Turn off sync"}
+              {disable.loading ? "Turning off…" : "Turn off sync"}
             </Button>
           )}
           {view.sync_enabled && canRetry ? (
@@ -425,10 +422,10 @@ function ConnectedRepository({
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => void act("retry", "Retrying GitHub sync")}
+              onClick={() => act("retry", "Retrying GitHub sync")}
             >
               <RefreshCwIcon />
-              {running === "retry" ? "Retrying…" : "Retry now"}
+              {retry.loading ? "Retrying…" : "Retry now"}
             </Button>
           ) : null}
           <Button
@@ -437,7 +434,7 @@ function ConnectedRepository({
             className="text-destructive"
             disabled={busy}
             onClick={() => {
-              setActionError(null)
+              clearErrors()
               setDialog("disconnect")
             }}
           >

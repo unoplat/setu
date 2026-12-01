@@ -15,7 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 const settingsTab = z.enum(["github", "feedback", "shortcuts"])
 
 // Global application settings (Project-scoped settings live under a Project).
-// Not designed in Paper yet; uses existing Settings conventions.
+// Feedback settings are designed in Paper on page `submit-feedback`
+// (artboards 05–07); GitHub and Keyboard shortcuts on `Settings — as built`.
 export const Route = createFileRoute("/_authenticated/_shell/settings")({
   validateSearch: z.object({
     tab: settingsTab.optional().catch(undefined),

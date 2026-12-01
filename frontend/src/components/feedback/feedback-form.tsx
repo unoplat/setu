@@ -33,7 +33,12 @@ import {
 } from "@/lib/feedback"
 import { cn } from "@/lib/utils"
 
-import { feedbackFormOptions, submitOnce, withForm } from "./form"
+import {
+  feedbackFormError,
+  feedbackFormOptions,
+  submitOnce,
+  withForm,
+} from "./form"
 
 const DescriptionEditor = React.lazy(
   () => import("@/components/create-project/description-editor")
@@ -52,8 +57,6 @@ export const FeedbackForm = withForm({
   ...feedbackFormOptions,
   props: {
     expanded: false,
-    editorRevision: 0,
-    error: null as string | null,
     onExpand: () => {},
     onCollapse: () => {},
     onDraftEdited: () => {},
@@ -61,8 +64,6 @@ export const FeedbackForm = withForm({
   render: function FeedbackFormView({
     form,
     expanded,
-    editorRevision,
-    error,
     onExpand,
     onCollapse,
     onDraftEdited,
@@ -73,6 +74,11 @@ export const FeedbackForm = withForm({
       (state) => state.values.feedback_type
     )
     const submitting = useStore(form.store, (state) => state.isSubmitting)
+    // A server refusal, written by the dialog into the form's `onSubmit`
+    // error map; TanStack Form clears it on the next edit or submit.
+    const error = useStore(form.store, (state) =>
+      feedbackFormError(state.errorMap)
+    )
 
     const visibleCount = React.useMemo(
       () => countVisibleFeedbackChars(message),
@@ -95,6 +101,7 @@ export const FeedbackForm = withForm({
 
     return (
       <form
+        noValidate
         className={expanded ? "flex min-h-0 flex-1 flex-col" : "grid gap-6"}
         onSubmit={(event) => {
           event.preventDefault()
@@ -166,7 +173,6 @@ export const FeedbackForm = withForm({
                 >
                   <DescriptionEditor
                     value={field.state.value}
-                    revision={editorRevision}
                     onChange={(html) => {
                       field.handleChange(html)
                       onDraftEdited()

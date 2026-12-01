@@ -15,9 +15,12 @@ import { MatchedText, RecordIcon } from "@/components/search/search-parts"
 import {
   closePalette,
   setPaletteOpen,
+  setPaletteQuery,
   togglePalette,
   usePaletteOpen,
   usePaletteOpenChange,
+  usePaletteOpening,
+  usePaletteQuery,
 } from "@/components/search/store"
 import {
   Command,
@@ -76,7 +79,7 @@ const SEARCH_DELAY_MS = 150
 export function SearchPalette() {
   const open = usePaletteOpen()
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
-  const [query, setQuery] = React.useState("")
+  const query = usePaletteQuery()
   const [selected, setSelected] = React.useState("")
   const navigate = useNavigate()
   const actions = useCommandActions()
@@ -86,7 +89,7 @@ export function SearchPalette() {
     feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
   )
   // Counts openings, so an answer kept from an earlier one is never shown.
-  const [opening, setOpening] = React.useState(0)
+  const opening = usePaletteOpening()
   const settled = useDebounce(query, SEARCH_DELAY_MS)
   // On a phone the app regaining focus is mostly the keyboard closing.
   const search = useRecordSearch(settled, opening, {
@@ -94,8 +97,8 @@ export function SearchPalette() {
   })
   const { mutate } = useSWRConfig()
 
-  // Every open and close starts with an empty query. Opening also forgets
-  // every search answer: the cached data, and any request still in flight or
+  // Every open and close starts with an empty query (the store clears it).
+  // Opening also forgets every search answer: the cached data, and any request still in flight or
   // held for deduping, so the first search of this opening is a new request
   // and a late answer from before cannot land. `revalidate` refetches only a
   // key still in use: none once the last closing's empty query has settled
@@ -104,7 +107,6 @@ export function SearchPalette() {
   // whichever control did.
   usePaletteOpenChange((next) => {
     if (next) {
-      setOpening((count) => count + 1)
       void mutate(isSearchKey, undefined, { revalidate: true })
       // On a phone the sidebar is a modal drawer; the palette replaces it
       // rather than opening over its focus trap.
@@ -114,7 +116,6 @@ export function SearchPalette() {
     } else {
       leaveSearchEntry()
     }
-    setQuery("")
   })
   usePhoneSearchHistory()
   // A phone layout that takes over while Search is open (a phone rotated to
@@ -270,7 +271,7 @@ export function SearchPalette() {
         open={open}
         onOpenChange={setPaletteOpen}
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={setPaletteQuery}
         highlighted={highlighted}
         onHighlight={setSelected}
         projects={matchingProjects}
@@ -306,7 +307,7 @@ export function SearchPalette() {
       >
         <CommandInput
           value={query}
-          onValueChange={setQuery}
+          onValueChange={setPaletteQuery}
           placeholder="Search tasks, modules, milestones, links & actions…"
         />
         <CommandList className="max-h-[min(28rem,60vh)]">
