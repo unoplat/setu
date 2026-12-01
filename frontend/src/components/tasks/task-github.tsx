@@ -1,9 +1,5 @@
 import * as React from "react"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import { useSWRConfig } from "frappe-react-sdk"
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -21,6 +17,7 @@ import {
 } from "@/components/github/github-parts"
 import { RailGroup } from "@/components/record-detail"
 import { Button } from "@/components/ui/button"
+import { useServerAction } from "@/hooks/use-server-action"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   LINK_STATE_LABELS,
@@ -72,13 +69,9 @@ export function TaskGitHubPanel({
   const { data, error, isLoading, mutate } = useTaskGitHub(task)
   const view = data?.message
 
-  const retry = useFrappePostCall<{ message: TaskGitHub }>(
+  const retry = useServerAction<{ message: TaskGitHub }>(
     "setu.api.github.retry_task_sync"
   )
-
-  const [running, setRunning] = React.useState(false)
-  const runningRef = React.useRef(false)
-  const [actionError, setActionError] = React.useState<string | null>(null)
 
   // A sync that changed the Task from GitHub shows on the rest of the page too.
   const lastSynced = view?.link?.last_synced_at ?? null
@@ -94,22 +87,18 @@ export function TaskGitHubPanel({
   }, [view, lastSynced, revalidate, task, project])
 
   /** One retry at a time, its refusal shown below. */
-  async function retryNow() {
-    if (runningRef.current) return
-    runningRef.current = true
-    setRunning(true)
-    setActionError(null)
-    try {
-      await mutate(await retry.call({ task }), { revalidate: false })
-      void revalidate(taskActivityKey(task))
-    } catch (failure) {
-      setActionError(frappeErrorMessage(failure as FrappeError))
-      // A refusal usually means the state moved on: show the current one.
-      void mutate()
-    } finally {
-      runningRef.current = false
-      setRunning(false)
-    }
+  function retryNow() {
+    void retry.run(
+      { task },
+      {
+        onSuccess: async (response) => {
+          await mutate(response, { revalidate: false })
+          void revalidate(taskActivityKey(task))
+        },
+        // A refusal usually means the state moved on: show the current one.
+        onError: () => void mutate(),
+      }
+    )
   }
 
   if (isLoading && !view) return null
@@ -202,9 +191,9 @@ export function TaskGitHubPanel({
         </p>
       )}
 
-      {actionError ? (
+      {retry.error ? (
         <p role="alert" className="text-sm leading-5 text-destructive">
-          {actionError}
+          {retry.error}
         </p>
       ) : null}
 
@@ -214,11 +203,11 @@ export function TaskGitHubPanel({
             type="button"
             variant="outline"
             size="sm"
-            disabled={running}
-            onClick={() => void retryNow()}
+            disabled={retry.loading}
+            onClick={retryNow}
           >
-            <RefreshCwIcon className={cn(running && "animate-spin")} />
-            {running ? "Retrying…" : "Retry"}
+            <RefreshCwIcon className={cn(retry.loading && "animate-spin")} />
+            {retry.loading ? "Retrying…" : "Retry"}
           </Button>
         </div>
       ) : null}
