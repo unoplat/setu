@@ -1,11 +1,11 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useStore } from "@tanstack/react-form"
 import {
   createFileRoute,
   useBlocker,
   useNavigate,
 } from "@tanstack/react-router"
-import { useFrappePostCall } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { ProjectHeader } from "@/components/project-header"
@@ -27,11 +27,13 @@ import { UnsavedChangesDialog } from "@/components/project-settings/unsaved-chan
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import {
   useProjectSettings,
   type ProjectSettings,
 } from "@/lib/project-settings"
 import { useProjects } from "@/lib/projects"
+import { queryKeys } from "@/lib/query-keys"
 
 // Paper: 05 — Project Settings, with 05a/05b (delete) and the "Project
 // settings journey" guardrails. Application settings live at /settings.
@@ -43,7 +45,8 @@ export const Route = createFileRoute(
 
 function ProjectSettingsPage() {
   const { name } = Route.useParams()
-  const { data, error, isLoading, mutate } = useProjectSettings(name)
+  const queryClient = useQueryClient()
+  const { data, error, isLoading, refetch } = useProjectSettings(name)
 
   if (isLoading || (!data && !error)) {
     return (
@@ -78,10 +81,12 @@ function ProjectSettingsPage() {
     <ProjectSettingsScreen
       key={data.message.name}
       settings={data.message}
-      replaceSettings={(next) =>
-        mutate({ message: next }, { revalidate: false })
+      replaceSettings={async (next) =>
+        queryClient.setQueryData(queryKeys.projects.settings(next.name), {
+          message: next,
+        })
       }
-      revalidateSettings={() => mutate()}
+      revalidateSettings={() => refetch()}
     />
   )
 }
@@ -96,15 +101,15 @@ function ProjectSettingsScreen({
   revalidateSettings: () => Promise<unknown>
 }) {
   const navigate = useNavigate()
-  const { mutate: revalidateProjects } = useProjects()
+  const { refetch: revalidateProjects } = useProjects()
   const [expanded, setExpanded] = React.useState(false)
   const [descriptionRevision, setDescriptionRevision] = React.useState(0)
   const [deleteDialog, setDeleteDialog] = React.useState<DeleteDialogKind>(null)
 
-  const update = useFrappePostCall<{ message: ProjectSettings }>(
+  const update = useFrappePost<{ message: ProjectSettings }>(
     "setu.api.project.update_project"
   )
-  const remove = useFrappePostCall<{
+  const remove = useFrappePost<{
     message: { name: string; project_name: string }
   }>("setu.api.project.delete_project")
 

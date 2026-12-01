@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useFrappeGetDoc } from "frappe-react-sdk"
 
 import { ProjectHeader } from "@/components/project-header"
 import { ProjectBoard } from "@/components/tasks/project-board"
@@ -13,6 +12,7 @@ import {
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappeDoc } from "@/lib/frappe-query"
 import { BOARD_COLUMNS } from "@/lib/tasks"
 import { useViews } from "@/lib/views"
 
@@ -47,10 +47,7 @@ function ViewUnavailable({
   loading: boolean
   error: ReturnType<typeof useViews>["error"]
 }) {
-  const { data } = useFrappeGetDoc<{ project_name?: string }>(
-    "Project",
-    project
-  )
+  const { data } = useFrappeDoc<{ project_name?: string }>("Project", project)
   return (
     <>
       <ProjectHeader

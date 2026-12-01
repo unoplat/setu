@@ -1,10 +1,7 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import { useQueryClient } from "@tanstack/react-query"
+import type { FrappeError } from "frappe-react-sdk"
 import {
   GitBranchIcon,
   PowerOffIcon,
@@ -31,9 +28,11 @@ import { FieldError, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import {
   isRepositoryDetails,
-  isTaskGitHubKey,
+  TASK_GITHUB_KEYS,
+  projectGitHubKey,
   repositoryCandidatesKey,
   useProjectGitHub,
   useRepositoryCandidates,
@@ -71,14 +70,15 @@ export function GitHubSection({
   project: string
   projectName: string
 }) {
-  const { data, error, isLoading, mutate } = useProjectGitHub(project)
-  const { mutate: revalidate } = useSWRConfig()
+  const queryClient = useQueryClient()
+  const { data, error, isLoading, refetch } = useProjectGitHub(project)
+  const revalidate = useInvalidate()
   const view = data?.message
 
   /** The server's answer is the new state; Tasks' GitHub state follows it. */
   async function show(next: ProjectGitHub) {
-    await mutate({ message: next }, { revalidate: false })
-    void revalidate(isTaskGitHubKey)
+    queryClient.setQueryData(projectGitHubKey(project), { message: next })
+    void revalidate(TASK_GITHUB_KEYS)
     void revalidate(repositoryCandidatesKey(project))
   }
 
@@ -97,7 +97,7 @@ export function GitHubSection({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => void mutate()}
+          onClick={() => void refetch()}
         >
           Try again
         </Button>
@@ -154,7 +154,7 @@ function ConnectRepository({
   onConnected: (view: ProjectGitHub) => Promise<void>
 }) {
   const candidates = useRepositoryCandidates(project)
-  const connect = useFrappePostCall<{ message: ProjectGitHub }>(
+  const connect = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.connect_project_repository"
   )
   const repositories = candidates.data?.message ?? []
@@ -168,7 +168,7 @@ function ConnectRepository({
         .catch(() => null)
       if (!response) {
         // Another project may have taken it meanwhile.
-        void candidates.mutate()
+        void candidates.refetch()
         return
       }
       form.reset()
@@ -194,7 +194,7 @@ function ConnectRepository({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={() => void candidates.mutate()}
+          onClick={() => void candidates.refetch()}
         >
           Try again
         </Button>
@@ -278,16 +278,16 @@ function ConnectedRepository({
   projectName: string
   onChange: (view: ProjectGitHub) => Promise<void>
 }) {
-  const disable = useFrappePostCall<{ message: ProjectGitHub }>(
+  const disable = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.disable_project_sync"
   )
-  const retry = useFrappePostCall<{ message: ProjectGitHub }>(
+  const retry = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.retry_project_sync"
   )
-  const enable = useFrappePostCall<{ message: ProjectGitHub }>(
+  const enable = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.enable_project_sync"
   )
-  const disconnect = useFrappePostCall<{ message: ProjectGitHub }>(
+  const disconnect = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.disconnect_project_repository"
   )
   const calls = { disable, retry }

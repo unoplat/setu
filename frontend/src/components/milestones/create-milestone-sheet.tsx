@@ -1,12 +1,12 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
-import { useFrappePostCall } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { CreateSheetContent } from "@/components/app-ui/editor-panel"
 import { Sheet } from "@/components/ui/sheet"
 import { bindingKey, getBinding, useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import type { Milestone } from "@/lib/milestones"
 
 import { CreateMilestoneForm } from "./create-milestone-form"
@@ -50,7 +50,7 @@ export function CreateMilestoneSheet({
   const [expanded, setExpanded] = React.useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = React.useState(false)
   const popup = React.useRef<HTMLDivElement>(null)
-  const { call, error, reset } = useFrappePostCall<{ message: Milestone }>(
+  const { call, error, reset } = useFrappePost<{ message: Milestone }>(
     "setu.api.milestone.create_milestone"
   )
 

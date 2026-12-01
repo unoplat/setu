@@ -1,6 +1,6 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
-
+import { useFrappeGetQuery } from "@/lib/frappe-query"
 import type { MilestoneAssignee } from "@/lib/milestones"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * Everyone a milestone or a task can be assigned to. The same list serves
@@ -10,13 +10,11 @@ import type { MilestoneAssignee } from "@/lib/milestones"
 
 export type Assignee = MilestoneAssignee
 
-export const ASSIGNEES_KEY = "envision:assignees"
-
 export function useAssignees() {
-  return useFrappeGetCall<{ message: Assignee[] }>(
+  return useFrappeGetQuery<{ message: Assignee[] }>(
     "setu.api.user.list_assignees",
     undefined,
-    ASSIGNEES_KEY
+    queryKeys.assignees
   )
 }
 

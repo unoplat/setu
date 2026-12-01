@@ -1,9 +1,6 @@
 import * as React from "react"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import { useQueryClient } from "@tanstack/react-query"
+import type { FrappeError } from "frappe-react-sdk"
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -22,9 +19,11 @@ import {
 import { RailGroup } from "@/components/record-detail"
 import { Button } from "@/components/ui/button"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import {
   LINK_STATE_LABELS,
   isActiveLink,
+  taskGitHubKey,
   useTaskGitHub,
   type LinkState,
   type TaskGitHub,
@@ -68,11 +67,12 @@ export function TaskGitHubPanel({
   /** The Project's name (its id). */
   project: string
 }) {
-  const { mutate: revalidate } = useSWRConfig()
-  const { data, error, isLoading, mutate } = useTaskGitHub(task)
+  const queryClient = useQueryClient()
+  const revalidate = useInvalidate()
+  const { data, error, isLoading, refetch } = useTaskGitHub(task)
   const view = data?.message
 
-  const retry = useFrappePostCall<{ message: TaskGitHub }>(
+  const retry = useFrappePost<{ message: TaskGitHub }>(
     "setu.api.github.retry_task_sync"
   )
 
@@ -100,12 +100,12 @@ export function TaskGitHubPanel({
     setRunning(true)
     setActionError(null)
     try {
-      await mutate(await retry.call({ task }), { revalidate: false })
+      queryClient.setQueryData(taskGitHubKey(task), await retry.call({ task }))
       void revalidate(taskActivityKey(task))
     } catch (failure) {
       setActionError(frappeErrorMessage(failure as FrappeError))
       // A refusal usually means the state moved on: show the current one.
-      void mutate()
+      void refetch()
     } finally {
       runningRef.current = false
       setRunning(false)
@@ -125,7 +125,7 @@ export function TaskGitHubPanel({
           variant="ghost"
           size="sm"
           className="self-start"
-          onClick={() => void mutate()}
+          onClick={() => void refetch()}
         >
           Try again
         </Button>

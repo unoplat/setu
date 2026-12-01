@@ -1,5 +1,4 @@
 import { EditorContent, useEditor } from "@tiptap/react"
-import { FrappeContext } from "frappe-react-sdk"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
@@ -18,6 +17,7 @@ import { descriptionSlashCommands } from "@/components/create-project/slash-comm
 import { EditorImageDialog } from "@/components/editor-image/editor-image-dialog"
 import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
 import { useTheme } from "@/components/theme-provider"
+import { useFrappe } from "@/lib/frappe-query"
 
 import { commentExtensions, searchMentions } from "./comment-extensions"
 
@@ -61,15 +61,11 @@ export default function CommentEditor({
   publicImagesOnly?: boolean
 }) {
   const { resolvedTheme } = useTheme()
-  const frappe = React.useContext(FrappeContext)
+  const { call } = useFrappe()
 
   // Built once: the provider's `call` client outlives this editor.
   const [extensions] = React.useState(() =>
-    commentExtensions((query) =>
-      frappe
-        ? searchMentions(frappe.call, query)
-        : Promise.reject(new Error("No Frappe client to search with"))
-    )
+    commentExtensions((query) => searchMentions(call, query))
   )
 
   const editor = useEditor({

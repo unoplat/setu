@@ -1,10 +1,6 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { BookmarkIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -22,6 +18,7 @@ import {
 } from "@/components/ui/popover"
 import { openRenameView } from "@/components/views/store"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { compactFilters, type TaskFilters } from "@/lib/task-filters"
 import { viewsKey, type ViewRow } from "@/lib/views"
 
@@ -71,10 +68,10 @@ function SaveViewForm({
 }) {
   const id = React.useId()
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [name, setName] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
-  const { call, loading } = useFrappePostCall<{ message: ViewRow }>(
+  const { call, loading } = useFrappePost<{ message: ViewRow }>(
     "setu.api.view.create_view"
   )
 
@@ -90,7 +87,7 @@ function SaveViewForm({
         filters: compactFilters(filters),
       })
       // The list first, so the view's page finds it when it opens.
-      await mutate(viewsKey(project))
+      await revalidate(viewsKey(project))
       onDone()
       await (project === null
         ? navigate({

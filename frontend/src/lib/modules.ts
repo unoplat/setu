@@ -1,7 +1,7 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
-
 import type { Assignee } from "@/lib/assignees"
 import { useConfirmCount } from "@/lib/confirm-count"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * A project's modules: its lasting parts, such as Payments or Onboarding,
@@ -19,13 +19,13 @@ export interface Module {
   lead: Assignee | null
 }
 
-/** Shared SWR key so a create can revalidate the list that is on screen. */
+/** Shared key so a create can invalidate the list that is on screen. */
 export function modulesKey(project: string) {
-  return ["envision:modules", project]
+  return queryKeys.modules.list(project)
 }
 
 export function useModules(project: string) {
-  return useFrappeGetCall<{ message: Module[] }>(
+  return useFrappeGetQuery<{ message: Module[] }>(
     "setu.api.module.list_modules",
     { project },
     modulesKey(project)
@@ -45,11 +45,11 @@ export interface ModuleDetail extends Module {
 }
 
 export function moduleKey(name: string) {
-  return ["envision:module", name]
+  return queryKeys.modules.detail(name)
 }
 
 export function useModule(name: string) {
-  return useFrappeGetCall<{ message: ModuleDetail }>(
+  return useFrappeGetQuery<{ message: ModuleDetail }>(
     "setu.api.module.get_module",
     { name },
     moduleKey(name)
@@ -64,11 +64,11 @@ export function useModuleTaskCount(name: string) {
   return useConfirmCount<{ tasks: number }>(
     "setu.api.module.count_module_tasks",
     { name },
-    ["envision:module-tasks", name]
+    queryKeys.modules.taskCount(name)
   )
 }
 
 /** The module's timeline (setu.api.module.get_module_activity). */
 export function moduleActivityKey(name: string) {
-  return ["envision:module-activity", name]
+  return queryKeys.modules.activity(name)
 }

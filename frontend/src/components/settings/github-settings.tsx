@@ -1,6 +1,5 @@
 import * as React from "react"
 import { Combobox } from "@base-ui/react/combobox"
-import { useFrappePostCall } from "frappe-react-sdk"
 import {
   ExternalLinkIcon,
   GitBranchIcon,
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/input-group"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import {
   submitGitHubManifest,
   useGitHubConnection,
@@ -52,7 +52,7 @@ const CALLBACK_MESSAGES: Record<GitHubResult, string> = {
 }
 
 export function GitHubSettings({ result }: { result?: GitHubResult }) {
-  const { data, error, isLoading, mutate } = useGitHubConnection()
+  const { data, error, isLoading, refetch } = useGitHubConnection()
 
   return (
     <section className="grid gap-4" aria-labelledby="github-heading">
@@ -89,12 +89,15 @@ export function GitHubSettings({ result }: { result?: GitHubResult }) {
           <p role="alert" className="text-sm text-destructive">
             {frappeErrorMessage(error)}
           </p>
-          <Button variant="outline" size="sm" onClick={() => void mutate()}>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Retry
           </Button>
         </div>
       ) : data?.message.can_manage ? (
-        <ManageGitHub connection={data.message} onRefresh={() => mutate()} />
+        <ManageGitHub
+          connection={data.message}
+          onRefresh={() => refetch({ throwOnError: true })}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           A System Manager can connect GitHub for this site.
@@ -184,15 +187,15 @@ function ManageGitHub({
   connection: ManagedGitHubConnection
   onRefresh: () => Promise<unknown>
 }) {
-  const create = useFrappePostCall<{ message: GitHubManifestSubmission }>(
+  const create = useFrappePost<{ message: GitHubManifestSubmission }>(
     "setu.api.github.start_app_creation"
   )
-  const install = useFrappePostCall<{ message: { url: string } }>(
+  const install = useFrappePost<{ message: { url: string } }>(
     "setu.api.github.get_install_url"
   )
-  const refresh = useFrappePostCall("setu.api.github.refresh_connection")
-  const rebind = useFrappePostCall("setu.api.github.confirm_site_url")
-  const disconnect = useFrappePostCall("setu.api.github.disconnect")
+  const refresh = useFrappePost("setu.api.github.refresh_connection")
+  const rebind = useFrappePost("setu.api.github.confirm_site_url")
+  const disconnect = useFrappePost("setu.api.github.disconnect")
   const [confirmingDisconnect, setConfirmingDisconnect] = React.useState(false)
   const [confirmingRebind, setConfirmingRebind] = React.useState(false)
   const [actionError, setActionError] = React.useState<string | null>(null)

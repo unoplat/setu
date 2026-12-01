@@ -1,10 +1,6 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import {
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-} from "frappe-react-sdk"
 
 import { MilestoneActions } from "@/components/milestones/milestone-actions"
 import { milestoneValues, prepareMilestone } from "@/components/milestones/form"
@@ -20,9 +16,11 @@ import { RecordPlaceholder } from "@/components/record-placeholder"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { useMarkRecordRead } from "@/lib/inbox"
 import {
   milestoneActivityKey,
+  milestoneKey,
   milestonesKey,
   useMilestone,
   type MilestoneDetail,
@@ -43,11 +41,12 @@ function MilestonePage() {
   const { name, milestone: milestoneName } = Route.useParams()
   // Opening it marks its Inbox items read (lib/inbox.ts).
   useMarkRecordRead("milestone", milestoneName)
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
-  const { data, error, isLoading, mutate } = useMilestone(milestoneName)
+  const queryClient = useQueryClient()
+  const { data, error, isLoading } = useMilestone(milestoneName)
   // A milestone of another project under this project's URL is not "here".
   const milestone =
     data?.message && data.message.project === name ? data.message : undefined
@@ -61,8 +60,8 @@ function MilestonePage() {
         project={name}
         milestone={milestone}
         projectName={projectName}
-        replaceMilestone={(next) =>
-          mutate({ message: next }, { revalidate: false })
+        replaceMilestone={async (next) =>
+          queryClient.setQueryData(milestoneKey(next.name), { message: next })
         }
       />
     )
@@ -98,9 +97,9 @@ function MilestoneScreen({
   projectName: string
   replaceMilestone: (next: MilestoneDetail) => Promise<unknown>
 }) {
-  const { mutate: revalidate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [expanded, setExpanded] = React.useState(false)
-  const update = useFrappePostCall<{ message: MilestoneDetail }>(
+  const update = useFrappePost<{ message: MilestoneDetail }>(
     "setu.api.milestone.update_milestone"
   )
 
