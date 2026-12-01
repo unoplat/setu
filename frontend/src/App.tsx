@@ -1,8 +1,13 @@
-import { useContext, useEffect } from "react"
+import { useEffect } from "react"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { RouterProvider } from "@tanstack/react-router"
-import { FrappeContext, FrappeProvider, useFrappeAuth } from "frappe-react-sdk"
+import { FrappeProvider } from "frappe-react-sdk"
 
+import { useCurrentUser } from "@/lib/auth"
+import { useFrappe } from "@/lib/frappe-query"
+import { queryClient } from "@/lib/query-client"
 import { router } from "./router"
 
 declare global {
@@ -22,29 +27,37 @@ const siteName =
     : import.meta.env.VITE_FRAPPE_SITE || window.location.hostname
 
 export function App() {
+  // FrappeProvider is only the Frappe client (axios with the session cookie
+  // and CSRF header, and the realtime socket). Every server read is cached
+  // by TanStack Query (lib/query-client.ts), not the SDK's SWR hooks.
   // Keep HTTP and sockets same-origin, including the Vite proxy. Without
   // socketPort the SDK redirects pages with a port to :9000 instead.
   return (
-    <FrappeProvider
-      enableSocket
-      siteName={siteName}
-      socketPort={window.location.port || undefined}
-    >
-      {/* Command bindings (src/lib/commands) are registered through TanStack
-          Hotkeys; the provider only sets shared defaults. */}
-      <HotkeysProvider defaultOptions={{ hotkeySequence: { timeout: 1500 } }}>
-        <RouterWithAuth />
-      </HotkeysProvider>
-    </FrappeProvider>
+    <QueryClientProvider client={queryClient}>
+      <FrappeProvider
+        enableSocket
+        siteName={siteName}
+        socketPort={window.location.port || undefined}
+      >
+        {/* Command bindings (src/lib/commands) are registered through TanStack
+            Hotkeys; the provider only sets shared defaults. */}
+        <HotkeysProvider defaultOptions={{ hotkeySequence: { timeout: 1500 } }}>
+          <RouterWithAuth />
+        </HotkeysProvider>
+      </FrappeProvider>
+      {import.meta.env.DEV ? (
+        <ReactQueryDevtools buttonPosition="bottom-left" />
+      ) : null}
+    </QueryClientProvider>
   )
 }
 
 function RouterWithAuth() {
-  // The SDK checks the session once and never again by default. Re-check on
-  // window focus so a session that ended elsewhere clears `currentUser` and
-  // the next navigation hits the login redirect in `_authenticated`.
-  const { currentUser, isLoading } = useFrappeAuth({ revalidateOnFocus: true })
-  const socket = useContext(FrappeContext)?.socket
+  // Re-checked on window focus (useCurrentUser), so a session that ended
+  // elsewhere clears `currentUser` and the next navigation hits the login
+  // redirect in `_authenticated`.
+  const { currentUser, isLoading } = useCurrentUser()
+  const { socket } = useFrappe()
   useEffect(() => {
     if (isLoading || !socket) return
     if (currentUser) socket.connect()
@@ -59,7 +72,7 @@ function RouterWithAuth() {
   return (
     <RouterProvider
       router={router}
-      context={{ auth: { currentUser: currentUser ?? null } }}
+      context={{ auth: { currentUser }, queryClient }}
     />
   )
 }
