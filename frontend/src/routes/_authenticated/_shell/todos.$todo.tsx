@@ -46,7 +46,8 @@ function TodoMobilePage({ todoName }: { todoName: string }) {
 
   const handleToggleDone = React.useCallback(
     (item: Todo) => {
-      void setTodoDone(item, !item.is_done)
+      // A failure is reported (toast) and rolled back by the hook.
+      void setTodoDone(item, !item.is_done).catch(() => {})
     },
     [setTodoDone]
   )

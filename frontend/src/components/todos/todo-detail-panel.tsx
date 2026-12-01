@@ -1,7 +1,6 @@
 import * as React from "react"
 import { useSelector, useStore } from "@tanstack/react-form"
 import { Link } from "@tanstack/react-router"
-import { useSWRConfig } from "frappe-react-sdk"
 import {
   ArrowRightIcon,
   CalendarIcon,
@@ -45,11 +44,10 @@ import { useCommand, useScope } from "@/lib/commands"
 import { frappeExceptionType } from "@/lib/frappe-error"
 import { formatShortDay } from "@/lib/milestones"
 import {
-  TODOS_KEY,
   formatTodoDetailHint,
   formatWeekdayDay,
-  todoKey,
   useDeleteTodo,
+  useRefreshTodo,
   useTodo,
   useUpdateTodo,
   type Todo,
@@ -123,7 +121,7 @@ export function TodoDetailPanel({
   const { data: fresh } = useTodo(listTodo.name)
   const todo = fresh?.message ?? listTodo
 
-  const { mutate: revalidate } = useSWRConfig()
+  const refreshTodo = useRefreshTodo()
   const updateTodo = useUpdateTodo()
   const deleteTodo = useDeleteTodo()
 
@@ -160,8 +158,7 @@ export function TodoDetailPanel({
         return todoValues(next)
       } catch (error) {
         if (frappeExceptionType(error) === "TimestampMismatchError") {
-          void revalidate(todoKey(todo.name))
-          void revalidate(TODOS_KEY)
+          void refreshTodo(todo.name)
         }
         throw error
       } finally {

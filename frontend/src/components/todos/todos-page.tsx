@@ -68,7 +68,7 @@ export function TodosPage({
   const navigate = useNavigate()
   const { toggleSidebar } = useSidebar()
   const isMobile = useIsMobile()
-  const { data: todos, error, isLoading, mutate } = useTodos()
+  const { data: todos, error, isLoading, refetch } = useTodos()
   const setTodoDone = useSetTodoDone()
 
   const [localSelectedName, setLocalSelectedName] = React.useState<
@@ -138,7 +138,8 @@ export function TodosPage({
   const handleUndo = React.useCallback(
     (todo: Todo) => {
       clearUndoTimer(todo.name)
-      void setTodoDone(todo, false)
+      // A failure is reported (toast) and rolled back by the hook.
+      void setTodoDone(todo, false).catch(() => {})
     },
     [clearUndoTimer, setTodoDone]
   )
@@ -340,7 +341,7 @@ export function TodosPage({
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void mutate()}
+                  onClick={() => void refetch()}
                 >
                   <RotateCwIcon />
                   Try again

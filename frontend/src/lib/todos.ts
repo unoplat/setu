@@ -1,24 +1,25 @@
 import * as React from "react"
 import {
+  MutationObserver,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query"
+import {
   differenceInCalendarDays,
   format,
   isSameMonth,
   isSameYear,
   parseISO,
 } from "date-fns"
-import {
-  FrappeContext,
-  useFrappeGetCall,
-  useFrappePostCall,
-  useSWR,
-  useSWRConfig,
-  type FrappeConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeConfig, FrappeError } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import { formatShortDay } from "@/lib/milestones"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * Personal todos ("My todos"): private checklist records stored as Envision
@@ -44,200 +45,308 @@ export interface Todo {
   modified: string
 }
 
-export const TODOS_KEY = "envision:todos"
+/** The list: open todos + todos done in the last 7 days, as a bare array. */
+export const TODOS_KEY = queryKeys.todos.list
 
+/** One todo, cached as Frappe sends it (`{ message }`). */
 export function todoKey(name: string) {
-  return ["envision:todo", name] as const
+  return queryKeys.todos.detail(name)
+}
+
+/** Every todo mutation shares this prefix (see invalidateTodosWhenIdle). */
+const TODO_MUTATIONS = ["todos"] as const
+const SET_DONE_KEY = ["todos", "set-done"] as const
+
+function fetchTodos(call: FrappeConfig["call"]) {
+  return call
+    .get<{ message: Todo[] }>("setu.api.todo.list_todos")
+    .then((response) => response.message)
 }
 
 /** Open todos + todos completed in the last 7 days, cached as the bare list. */
 export function useTodos() {
-  const { call } = React.useContext(FrappeContext) as FrappeConfig
-  return useSWR<Todo[], FrappeError>(TODOS_KEY, () =>
-    call
-      .get<{ message: Todo[] }>("setu.api.todo.list_todos")
-      .then((response) => response.message)
-  )
+  const { call } = useFrappe()
+  return useQuery({ queryKey: TODOS_KEY, queryFn: () => fetchTodos(call) })
 }
 
-/** Single todo detail (revalidates on focus for conflict detection). */
+/** Single todo detail (refetches on focus for conflict detection). */
 export function useTodo(name: string | null) {
-  return useFrappeGetCall<{ message: Todo }>(
+  return useFrappeGetQuery<{ message: Todo }>(
     "setu.api.todo.get_todo",
     name ? { name } : undefined,
-    name ? todoKey(name) : null
+    todoKey(name ?? ""),
+    { enabled: name !== null }
   )
 }
 
-/** Count of open todos, sharing the list's SWR cache. */
+/**
+ * Count of open todos for the sidebar badge: the same list query the page
+ * uses (one request, one cache), narrowed with `select` so the sidebar only
+ * re-renders when the count changes.
+ */
 export function useOpenTodoCount(): number {
-  const { data } = useTodos()
-  return React.useMemo(
-    () => (data ?? []).filter((todo) => !todo.is_done).length,
-    [data]
+  const { call } = useFrappe()
+  const { data } = useQuery({
+    queryKey: TODOS_KEY,
+    queryFn: () => fetchTodos(call),
+    select: countOpen,
+  })
+  return data ?? 0
+}
+
+function countOpen(todos: Todo[]): number {
+  return todos.filter((todo) => !todo.is_done).length
+}
+
+// Cache helpers ---------------------------------------------------------------
+
+/** Replace one todo in the list, leaving every other row as it is. */
+function patchListItem(
+  queryClient: QueryClient,
+  name: string,
+  update: (todo: Todo) => Todo
+) {
+  queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
+    current?.map((item) => (item.name === name ? update(item) : item))
   )
 }
+
+/** Replace the detail record, when one is cached. */
+function patchDetail(
+  queryClient: QueryClient,
+  name: string,
+  update: (todo: Todo) => Todo
+) {
+  queryClient.setQueryData<{ message: Todo }>(todoKey(name), (current) =>
+    current ? { message: update(current.message) } : current
+  )
+}
+
+/** Write a saved todo into both caches. */
+function writeSaved(queryClient: QueryClient, saved: Todo) {
+  patchListItem(queryClient, saved.name, () => saved)
+  queryClient.setQueryData<{ message: Todo }>(todoKey(saved.name), {
+    message: saved,
+  })
+}
+
+/**
+ * Refetch the list only when no other todo mutation is still running
+ * (called from a mutation's own onSettled, where it still counts as one).
+ * A refetch landing while another tick is in flight could show that row
+ * un-ticked for a moment; the last mutation to settle refetches instead.
+ * https://tkdodo.eu/blog/concurrent-optimistic-updates-in-react-query
+ */
+function invalidateTodosWhenIdle(queryClient: QueryClient) {
+  if (queryClient.isMutating({ mutationKey: TODO_MUTATIONS }) === 1) {
+    void queryClient.invalidateQueries({ queryKey: TODOS_KEY })
+  }
+}
+
+// Mutations -------------------------------------------------------------------
 
 /** Create a personal todo and insert it into the list cache. */
 export function useCreateTodo() {
-  const { mutate } = useSWRConfig()
-  const create = useFrappePostCall<{ message: Todo }>(
-    "setu.api.todo.create_todo"
-  )
-
-  return React.useCallback(
-    async (input: {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "create"],
+    mutationFn: (input: {
       title: string
       description?: string
       start_date?: string
       end_date?: string
-    }) => {
-      const response = await create.call({
-        title: input.title,
-        description: input.description || undefined,
-        start_date: input.start_date || undefined,
-        end_date: input.end_date || undefined,
-      })
-      const created = response.message
-      await mutate<Todo[]>(
-        TODOS_KEY,
-        (current) => (current ? [created, ...current] : [created]),
-        { revalidate: true }
+    }) =>
+      call
+        .post<{ message: Todo }>("setu.api.todo.create_todo", {
+          title: input.title,
+          description: input.description || undefined,
+          start_date: input.start_date || undefined,
+          end_date: input.end_date || undefined,
+        })
+        .then((response) => response.message),
+    onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey: TODOS_KEY })
+      queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
+        current ? [created, ...current] : [created]
       )
-      return created
     },
-    [create, mutate]
+    onSettled: () => invalidateTodosWhenIdle(queryClient),
+  })
+  return mutateAsync
+}
+
+interface SetDoneVariables {
+  todo: Todo
+  done: boolean
+}
+
+interface SetDoneContext {
+  /** The row as it was before this tick, for a rollback of this row only. */
+  previous: Todo | undefined
+  /** What this tick wrote, so a rollback never undoes a later change. */
+  optimistic: Todo
+}
+
+/** Other set-done calls for the same todo that are still pending or queued. */
+function otherPendingFor(queryClient: QueryClient, name: string): number {
+  return (
+    queryClient.isMutating({
+      mutationKey: SET_DONE_KEY,
+      predicate: (mutation) =>
+        (mutation.state.variables as SetDoneVariables | undefined)?.todo
+          .name === name,
+    }) - 1
   )
 }
 
 /**
  * Optimistically mark a todo done or open (also called by inline Undo).
- * Updates both the list and single-record caches immediately and rolls back
- * with a toast if the server refuses.
+ *
+ * Built so rapid ticks never lose one (the SWR version discarded an older
+ * overlapping mutation on the list key):
+ * - Each call is its own TanStack mutation, patching only its own row with
+ *   a functional `setQueryData`, so ticks on different todos compose.
+ * - `scope: todo:<name>` runs calls on the same todo one after another, so
+ *   tick → Undo reaches the server in that order (onMutate still runs at
+ *   once, so the row flips immediately while the Undo waits its turn).
+ * - A failure rolls back this row only, and only if nothing changed it
+ *   since; never a whole-list snapshot, which would undo other ticks.
+ * - The list is refetched once, by the last todo mutation to settle.
  */
 export function useSetTodoDone() {
-  const { mutate } = useSWRConfig()
-  const toggle = useFrappePostCall<{ message: Todo }>("setu.api.todo.set_done")
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
 
   return React.useCallback(
-    async (todo: Todo, done: boolean) => {
-      const optimistic: Todo = {
-        ...todo,
-        is_done: done,
-        completed_on: done ? new Date().toISOString() : null,
-      }
-      const listPatch = (current: Todo[] | undefined) =>
-        (current ?? []).map((item) =>
-          item.name === todo.name ? optimistic : item
-        )
-
-      void mutate<{ message: Todo }>(
-        todoKey(todo.name),
-        (current) =>
-          current
-            ? { message: { ...current.message, ...optimistic } }
-            : current,
-        { revalidate: false }
-      )
-
-      try {
-        const updated = await mutate<Todo[]>(
-          TODOS_KEY,
-          async (current) => {
-            const response = await toggle.call({
-              name: todo.name,
-              done: done ? 1 : 0,
+    (todo: Todo, done: boolean): Promise<Todo> => {
+      const observer = new MutationObserver<
+        Todo,
+        FrappeError,
+        SetDoneVariables,
+        SetDoneContext
+      >(queryClient, {
+        mutationKey: SET_DONE_KEY,
+        scope: { id: `todo:${todo.name}` },
+        mutationFn: ({ todo: target, done: nextDone }) =>
+          call
+            .post<{ message: Todo }>("setu.api.todo.set_done", {
+              name: target.name,
+              done: nextDone ? 1 : 0,
             })
-            const saved = response.message
-            void mutate<{ message: Todo }>(
-              todoKey(todo.name),
-              { message: saved },
-              { revalidate: false }
-            )
-            return (current ?? []).map((item) =>
-              item.name === saved.name ? saved : item
-            )
-          },
-          {
-            optimisticData: listPatch,
-            rollbackOnError: true,
-            populateCache: true,
-            revalidate: false,
+            .then((response) => response.message),
+        onMutate: async ({ todo: target, done: nextDone }) => {
+          // A refetch in flight would land over the optimistic row.
+          await Promise.all([
+            queryClient.cancelQueries({ queryKey: TODOS_KEY }),
+            queryClient.cancelQueries({ queryKey: todoKey(target.name) }),
+          ])
+          const previous =
+            queryClient
+              .getQueryData<Todo[]>(TODOS_KEY)
+              ?.find((item) => item.name === target.name) ?? target
+          const optimistic: Todo = {
+            ...previous,
+            is_done: nextDone,
+            completed_on: nextDone ? new Date().toISOString() : null,
           }
-        )
-        return updated?.find((item) => item.name === todo.name) ?? optimistic
-      } catch (error) {
-        void mutate(todoKey(todo.name))
-        toast.error(
-          done
-            ? `“${todo.title}” couldn’t be marked done`
-            : `“${todo.title}” couldn’t be reopened`,
-          { description: frappeErrorMessage(error as FrappeError) }
-        )
-        throw error
-      }
+          patchListItem(queryClient, target.name, () => optimistic)
+          patchDetail(queryClient, target.name, (current) => ({
+            ...current,
+            is_done: optimistic.is_done,
+            completed_on: optimistic.completed_on,
+          }))
+          return { previous, optimistic }
+        },
+        onSuccess: (saved) => {
+          // A later call on this todo (an Undo queued behind this tick) has
+          // already shown its own state; let it write back instead.
+          if (otherPendingFor(queryClient, saved.name) > 0) return
+          writeSaved(queryClient, saved)
+        },
+        onError: (error, { todo: target, done: nextDone }, context) => {
+          if (context?.previous) {
+            const { previous, optimistic } = context
+            // Only if the row still shows this call's change.
+            patchListItem(queryClient, target.name, (current) =>
+              current.is_done === optimistic.is_done &&
+              current.completed_on === optimistic.completed_on
+                ? previous
+                : current
+            )
+            void queryClient.invalidateQueries({
+              queryKey: todoKey(target.name),
+            })
+          }
+          toast.error(
+            nextDone
+              ? `“${target.title}” couldn’t be marked done`
+              : `“${target.title}” couldn’t be reopened`,
+            { description: frappeErrorMessage(error) }
+          )
+        },
+        onSettled: () => invalidateTodosWhenIdle(queryClient),
+      })
+      return observer.mutate({ todo, done })
     },
-    [mutate, toggle]
+    [call, queryClient]
   )
 }
 
 /** Update fields on a todo and keep both the list and detail caches in sync. */
 export function useUpdateTodo() {
-  const { mutate } = useSWRConfig()
-  const update = useFrappePostCall<{ message: Todo }>(
-    "setu.api.todo.update_todo"
-  )
-
-  return React.useCallback(
-    async (input: {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "update"],
+    mutationFn: (input: {
       name: string
       title?: string
       description?: string
       start_date?: string
       end_date?: string
       modified?: string
-    }) => {
-      const response = await update.call(input)
-      const saved = response.message
-      void mutate<{ message: Todo }>(
-        todoKey(saved.name),
-        { message: saved },
-        { revalidate: false }
-      )
-      void mutate<Todo[]>(
-        TODOS_KEY,
-        (current) =>
-          current
-            ? current.map((item) => (item.name === saved.name ? saved : item))
-            : current,
-        { revalidate: false }
-      )
-      return saved
-    },
-    [mutate, update]
-  )
+    }) =>
+      call
+        .post<{ message: Todo }>("setu.api.todo.update_todo", input)
+        .then((response) => response.message),
+    onSuccess: (saved) => writeSaved(queryClient, saved),
+  })
+  return mutateAsync
 }
 
 /** Permanently delete a todo and remove it from both caches. */
 export function useDeleteTodo() {
-  const { mutate } = useSWRConfig()
-  const remove = useFrappePostCall<{
-    message: { name: string; title: string }
-  }>("setu.api.todo.delete_todo")
-
-  return React.useCallback(
-    async (name: string) => {
-      const response = await remove.call({ name })
-      void mutate(todoKey(name), undefined, { revalidate: false })
-      void mutate<Todo[]>(
-        TODOS_KEY,
-        (current) =>
-          current ? current.filter((item) => item.name !== name) : current,
-        { revalidate: false }
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "delete"],
+    mutationFn: (name: string) =>
+      call
+        .post<{
+          message: { name: string; title: string }
+        }>("setu.api.todo.delete_todo", { name })
+        .then((response) => response.message),
+    onSuccess: (_deleted, name) => {
+      queryClient.removeQueries({ queryKey: todoKey(name), exact: true })
+      queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
+        current?.filter((item) => item.name !== name)
       )
-      return response.message
     },
-    [mutate, remove]
+  })
+  return mutateAsync
+}
+
+/** Refetch one todo and the list, e.g. after a save conflict. */
+export function useRefreshTodo() {
+  const queryClient = useQueryClient()
+  return React.useCallback(
+    (name: string) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: todoKey(name) }),
+        queryClient.invalidateQueries({ queryKey: TODOS_KEY }),
+      ]),
+    [queryClient]
   )
 }
 
