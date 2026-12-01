@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -23,7 +23,6 @@ import { useFrappeDoc } from "@/lib/frappe-query"
 /** Signed-in Frappe identity. */
 export function NavUser() {
   const { isMobile } = useSidebar()
-  const router = useRouter()
   const { currentUser } = useCurrentUser()
   const logout = useLogout()
   // Skipped until the session user is known; otherwise it would request
@@ -41,9 +40,9 @@ export function NavUser() {
     .join("")
 
   async function handleLogout() {
+    // The session becomes Guest in the shared cache; App.tsx then re-runs the
+    // route guards, which redirect to login.
     await logout()
-    // Re-run route guards with the signed-out context so they redirect to login.
-    await router.invalidate()
   }
 
   const identity = (

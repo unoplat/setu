@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
@@ -67,6 +67,18 @@ function RouterWithAuth() {
       socket.disconnect()
     }
   }, [socket, currentUser, isLoading])
+  // Re-run the route guards once the new identity has reached the router's
+  // context (RouterProvider applies it while rendering, so after this
+  // render): a sign-out here or a session that ended elsewhere redirects to
+  // the login page instead of waiting for the next navigation.
+  const shownUser = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (isLoading) return
+    if (shownUser.current !== undefined && shownUser.current !== currentUser) {
+      void router.invalidate()
+    }
+    shownUser.current = currentUser
+  }, [currentUser, isLoading])
   // Wait for the session check so `beforeLoad` guards see the real state.
   if (isLoading) return null
   return (
