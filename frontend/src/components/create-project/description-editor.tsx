@@ -243,13 +243,19 @@ export default function DescriptionEditor({
         <EditorContent
           editor={editor}
           className="envision-rte-content"
-          onClick={
+          onMouseDown={
             expanded
               ? (event) => {
                   const el = event.currentTarget
-                  if (event.target !== el) return
+                  if (event.button !== 0 || event.target !== el) return
                   const rect = el.getBoundingClientRect()
-                  if (event.clientX >= rect.left + el.clientWidth) return
+                  if (
+                    event.clientX >= rect.left + el.clientWidth ||
+                    event.clientY >= rect.top + el.clientHeight
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
                   editor.commands.focus("end")
                 }
               : undefined
