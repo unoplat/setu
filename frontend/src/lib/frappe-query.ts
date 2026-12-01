@@ -39,7 +39,7 @@ type ExtraQueryOptions<T> = Omit<
 
 /**
  * A GET of a whitelisted method, cached under `queryKey`. The response is
- * kept as Frappe sends it (`{ message }`), as useFrappeGetCall did. Pass
+ * kept as Frappe sends it (`{ message }`), as the SDK's GET hook did. Pass
  * `enabled: false` (or leave a required param out) to skip the call.
  */
 export function useFrappeGetQuery<T>(
@@ -68,7 +68,7 @@ export function useFrappeDoc<T>(doctype: string, name: string | null) {
 
 /**
  * A POST to a whitelisted method as a TanStack mutation, with the shape
- * call sites used from useFrappePostCall: `call(params)` resolves to the
+ * call sites used from the SDK's POST hook: `call(params)` resolves to the
  * response and rejects with the Frappe error, which `error` also holds until
  * the next call or `reset()`.
  */

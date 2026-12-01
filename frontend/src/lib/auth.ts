@@ -37,7 +37,7 @@ function userIdCookie(): string | null {
 }
 
 /**
- * The signed-in user, as useFrappeAuth reported it, from the shared Query
+ * The signed-in user, as the SDK's auth hook reported it, from the shared Query
  * cache. Without a `user_id` cookie there is no session to ask about, so
  * the answer is null without a request. With one, the server confirms it
  * (`frappe.auth.get_logged_user`); a refusal (expired session) is Guest.
