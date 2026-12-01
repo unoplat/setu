@@ -133,7 +133,7 @@ def delete_todo(name: str) -> dict:
 	"""Permanently delete a personal todo."""
 	doc = todo_doc(name, "delete")
 	title = doc.title
-	frappe.delete_doc("Envision Todo", name)
+	frappe.delete_doc("Envision Todo", name, delete_permanently=True)
 	return {"name": name, "title": title}
 
 

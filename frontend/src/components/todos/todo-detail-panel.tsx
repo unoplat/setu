@@ -166,8 +166,15 @@ export function TodoDetailPanel({
       }
     },
   })
-  const { form, flush, saveAll, status, manualPending, resolveConflicts } =
-    autosave
+  const {
+    form,
+    flush,
+    saveAll,
+    status,
+    manualPending,
+    pendingNow,
+    resolveConflicts,
+  } = autosave
 
   const resolveWithOverwrite = React.useCallback(
     (choice: ConflictChoice, fields?: (keyof TodoFormValues)[]) => {
@@ -242,7 +249,7 @@ export function TodoDetailPanel({
           retry: async () => {
             await saveAll()
             const proceed = localProceed
-            if (!autosave.manualPending && autosave.status !== "error") {
+            if (!pendingNow()) {
               setLocalProceed(null)
               proceed()
             }
