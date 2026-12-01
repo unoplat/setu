@@ -115,8 +115,14 @@ def update_todo(
 
 @frappe.whitelist(methods=["POST"])
 def set_done(name: str, done: bool | int | str) -> dict:
-	"""Mark a personal todo done or open (used by both ticking and Undo)."""
-	doc = todo_doc(name, "write")
+	"""Mark a personal todo done or open (used by both ticking and Undo).
+
+	The row is locked (``SELECT ... FOR UPDATE`` on its primary key) before it
+	is read, so a tick and an Undo arriving together run one after the other:
+	the second reads what the first saved instead of an older ``modified``,
+	which would fail ``check_if_latest`` with a TimestampMismatchError.
+	"""
+	doc = todo_doc(name, "write", for_update=True)
 	doc.is_done = 1 if _as_bool(done) else 0
 	doc.save()
 	return todo_detail(doc.as_dict())
@@ -131,10 +137,18 @@ def delete_todo(name: str) -> dict:
 	return {"name": name, "title": title}
 
 
-def todo_doc(name: str, ptype: str = "read"):
-	"""The Envision Todo, after the owner-only permission check."""
+def todo_doc(name: str, ptype: str = "read", for_update: bool = False):
+	"""The Envision Todo, after the owner-only permission check.
+
+	``for_update`` locks the row until the request's transaction ends, for a
+	write that must not interleave with another on the same todo. The check
+	runs first, so only the owner can take the lock; the row is then read
+	again under it, so the write starts from the last committed version.
+	"""
 	doc = frappe.get_doc("Envision Todo", name)
 	doc.check_permission(ptype)
+	if for_update:
+		doc = frappe.get_doc("Envision Todo", name, for_update=True)
 	return doc
 
 
