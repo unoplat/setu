@@ -115,7 +115,6 @@ export default defineConfig({
       "src/components/data-table/utils.ts",
       "src/hooks/use-debounce.ts",
       "src/hooks/use-hot-key.ts",
-      "src/hooks/use-local-storage.ts",
       "src/lib/actions/**",
       "src/lib/constants/local-storage.ts",
       "src/lib/data-table/**",
