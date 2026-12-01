@@ -9,7 +9,6 @@ from typing import Any
 import frappe
 from frappe import _
 from frappe.utils import get_url, now_datetime, validate_email_address
-from frappe.utils.password import remove_encrypted_password
 
 import setu
 from setu.api import media
@@ -142,9 +141,7 @@ def start_enrollment(admin_email: str) -> dict[str, Any]:
 					client.post_disconnect_site(site_id=doc.site_id, site_token=old_token)
 				except FeedbackClientError:
 					pass
-		remove_encrypted_password(
-			SETTINGS_DOCTYPE, SETTINGS_DOCTYPE, fieldname="site_token", raise_exception=False
-		)
+		# Clearing the Password field makes Document._save_passwords delete its __Auth row on save.
 		doc.site_token = None
 		doc.verified_email = None
 		doc.site_binding = None
@@ -200,9 +197,6 @@ def disconnect() -> dict[str, Any]:
 					# Local disconnect must succeed even if Unoplat is unreachable or token was revoked.
 					pass
 
-		remove_encrypted_password(
-			SETTINGS_DOCTYPE, SETTINGS_DOCTYPE, fieldname="site_token", raise_exception=False
-		)
 		doc.status = "Disconnected"
 		doc.site_id = None
 		doc.site_token = None
