@@ -36,33 +36,22 @@ export function TodoRow({
   const ticked = todo.is_done || pendingUndo
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-current={selected ? "true" : undefined}
-      onClick={onSelect}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault()
-          onSelect()
-        }
-      }}
+    <li
       className={cn(
-        "group flex w-full cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 text-start transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/30 max-md:px-1 max-md:py-3",
+        "group relative flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start transition-colors max-md:px-1 max-md:py-3",
         selected
           ? "bg-muted"
           : pendingUndo
             ? "bg-muted/60"
-            : "hover:bg-muted/50"
+            : "hover:bg-muted/50",
+        "has-[>[data-slot=todo-row-trigger]:focus-visible]:ring-3 has-[>[data-slot=todo-row-trigger]:focus-visible]:ring-ring/30"
       )}
     >
-      <div className="flex w-5 shrink-0 items-center justify-center pt-0.5 max-md:w-6">
+      <div className="relative z-10 flex w-5 shrink-0 items-center justify-center pt-0.5 max-md:w-6">
         <TodoTick
           size="sm"
           checked={ticked}
           title={todo.title}
-          stopPropagation
           onCheckedChange={() => {
             if (pendingUndo) {
               onUndo()
@@ -73,22 +62,28 @@ export function TodoRow({
         />
       </div>
 
-      <div className="min-w-0 flex-1">
-        <p
+      <button
+        type="button"
+        data-slot="todo-row-trigger"
+        aria-current={selected ? "true" : undefined}
+        onClick={onSelect}
+        className="min-w-0 flex-1 cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-xl"
+      >
+        <span
           className={cn(
-            "text-sm/5 font-medium max-md:line-clamp-2 max-md:text-subtitle/5.5 md:truncate",
+            "block text-sm/5 font-medium max-md:line-clamp-2 max-md:text-subtitle/5.5 md:truncate",
             ticked ? "text-muted-foreground line-through" : "text-foreground"
           )}
         >
           {todo.title}
-        </p>
+        </span>
         {preview && !todo.is_done && !pendingUndo ? (
-          <p className="mt-0.5 truncate text-compact text-muted-foreground">
+          <span className="mt-0.5 block truncate text-compact text-muted-foreground">
             {preview}
-          </p>
+          </span>
         ) : null}
         {!pendingUndo && dateDisplay.label ? (
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs md:hidden">
+          <span className="mt-1.5 flex items-center gap-1.5 text-xs md:hidden">
             <CalendarIcon
               aria-hidden="true"
               className={cn(
@@ -115,26 +110,20 @@ export function TodoRow({
                 · {dateDisplay.sublabel}
               </span>
             ) : null}
-          </div>
+          </span>
         ) : null}
-      </div>
+      </button>
 
       <div
         className={cn(
           "flex shrink-0 flex-col items-end justify-center pt-0.5 text-end",
-          pendingUndo ? "w-auto md:w-32" : "hidden w-32 md:flex"
+          pendingUndo
+            ? "relative z-10 w-auto md:w-32"
+            : "pointer-events-none hidden w-32 md:flex"
         )}
       >
         {pendingUndo ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={(event) => {
-              event.stopPropagation()
-              onUndo()
-            }}
-          >
+          <Button type="button" variant="outline" size="xs" onClick={onUndo}>
             Undo
           </Button>
         ) : dateDisplay.label ? (
@@ -159,6 +148,6 @@ export function TodoRow({
           </>
         ) : null}
       </div>
-    </div>
+    </li>
   )
 }

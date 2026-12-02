@@ -30,6 +30,7 @@ export type CommandScope =
   | "task"
   | "task-comment"
   | "todo"
+  | "todo-quick-add"
   | "subtask-row"
   | "confirm"
   | "shortcut-recorder"
@@ -53,6 +54,7 @@ export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   task: { label: "Task", modal: false },
   "task-comment": { label: "Task comment box", modal: false },
   todo: { label: "Todo", modal: false },
+  "todo-quick-add": { label: "Quick-add todo box", modal: false },
   // The Subtasks table's inline add, while it has focus: ⌘⇧↵ there opens the
   // full panel instead of expanding the description.
   "subtask-row": { label: "Adding a subtask", modal: false },
@@ -468,6 +470,14 @@ export const COMMANDS = {
     description: "Save the todo's description, and any other edit, right away.",
     group: "Todo",
     scope: "todo",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
+  },
+  "todo.quickAdd": {
+    title: "Add todo",
+    description: "Add the todo you are writing in the quick-add box.",
+    group: "Todo",
+    scope: "todo-quick-add",
     defaultBinding: hotkey("Mod+Enter"),
     ignoreInputs: false,
   },

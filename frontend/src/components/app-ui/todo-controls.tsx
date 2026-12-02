@@ -23,7 +23,6 @@ function TodoTick({
   onCheckedChange,
   title,
   size = "sm",
-  stopPropagation = false,
   className,
 }: {
   checked: boolean
@@ -31,8 +30,6 @@ function TodoTick({
   /** Used for the accessible name ("Mark … done/not done"). */
   title: string
   size?: "sm" | "lg"
-  /** Prevent click/keyboard events from toggling a surrounding row button. */
-  stopPropagation?: boolean
   className?: string
 }) {
   return (
@@ -40,16 +37,6 @@ function TodoTick({
       checked={checked}
       onCheckedChange={(next) => onCheckedChange(Boolean(next))}
       aria-label={checked ? `Mark “${title}” not done` : `Mark “${title}” done`}
-      onClick={stopPropagation ? (event) => event.stopPropagation() : undefined}
-      onKeyDown={
-        stopPropagation
-          ? (event) => {
-              if (event.key === " " || event.key === "Enter") {
-                event.stopPropagation()
-              }
-            }
-          : undefined
-      }
       className={cn(
         "rounded-full border-muted-foreground/40 bg-background hover:border-primary dark:bg-background data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
         size === "sm"

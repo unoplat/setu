@@ -6,10 +6,12 @@ import { toast } from "sonner"
 import { TodoDateChipButton } from "@/components/app-ui/todo-controls"
 import { HotkeyText } from "@/components/hotkey-hint"
 import { Button } from "@/components/ui/button"
+import { useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   formatQuickAddDates,
   plainTextToHtml,
+  TODO_TITLE_MAX_LENGTH,
   useCreateTodo,
   type Todo,
 } from "@/lib/todos"
@@ -33,6 +35,7 @@ export function TodoQuickAdd({
   onCreated?: (todo: Todo) => void
 }) {
   const createTodo = useCreateTodo()
+  const [focused, setFocused] = React.useState(false)
   const [expanded, setExpanded] = React.useState(false)
   const [pickerOpen, setPickerOpen] = React.useState(false)
   const [title, setTitle] = React.useState("")
@@ -85,9 +88,10 @@ export function TodoQuickAdd({
   }
 
   function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
-    if (pickerOpen) return
     const next = event.relatedTarget as Node | null
     if (next && containerRef.current?.contains(next)) return
+    setFocused(false)
+    if (pickerOpen) return
     if (!title.trim() && !description.trim() && !startDate && !endDate) {
       setExpanded(false)
     }
@@ -98,17 +102,13 @@ export function TodoQuickAdd({
       event.preventDefault()
       reset()
       titleRef.current?.blur()
-      return
-    }
-    if (
-      event.key === "Enter" &&
-      (event.metaKey || event.ctrlKey) &&
-      !event.nativeEvent.isComposing
-    ) {
-      event.preventDefault()
-      void submit()
     }
   }
+
+  useScope("todo-quick-add", focused || pickerOpen)
+  useCommand("todo.quickAdd", () => void submit(), {
+    enabled: focused && !pickerOpen,
+  })
 
   const dateChip = (
     <TodoDateChipButton
@@ -125,6 +125,7 @@ export function TodoQuickAdd({
     <form
       ref={containerRef}
       noValidate
+      onFocus={() => setFocused(true)}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
       onSubmit={(event) => {
@@ -153,6 +154,7 @@ export function TodoQuickAdd({
         <input
           ref={titleRef}
           type="text"
+          maxLength={TODO_TITLE_MAX_LENGTH}
           value={title}
           onFocus={() => setExpanded(true)}
           onChange={(event) => setTitle(event.target.value)}
@@ -223,7 +225,7 @@ export function TodoQuickAdd({
                 ) : null}
                 Add todo
                 <HotkeyText
-                  command="todo.save"
+                  command="todo.quickAdd"
                   className="text-xs font-normal opacity-75"
                 />
               </Button>

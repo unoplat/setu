@@ -1,13 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { TodosPage } from "@/components/todos/todos-page"
-
-// Personal todos ("My todos"): private checklist for the signed-in user,
-// independent of Projects and Tasks (setu/api/todo.py, lib/todos.ts).
+// The list itself is rendered by the parent `/todos` layout (`todos.tsx`);
+// this index route renders an empty detail slot when no todo is selected.
 export const Route = createFileRoute("/_authenticated/_shell/todos/")({
-  component: TodosIndexPage,
+  component: () => null,
 })
-
-function TodosIndexPage() {
-  return <TodosPage />
-}

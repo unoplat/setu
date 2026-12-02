@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate } from "@tanstack/react-router"
+import { Outlet, useMatch, useNavigate } from "@tanstack/react-router"
 import { format } from "date-fns"
 import {
   ChevronDownIcon,
@@ -18,7 +18,6 @@ import {
   PageEmptyIcon,
   PageEmptyTitle,
 } from "@/components/app-ui/page-empty"
-import { RecordPlaceholder } from "@/components/record-placeholder"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -40,40 +39,31 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
-import {
-  groupTodos,
-  useSetTodoDone,
-  useTodo,
-  useTodos,
-  type Todo,
-} from "@/lib/todos"
+import { frappeErrorMessage } from "@/lib/frappe-error"
+import { groupTodos, useSetTodoDone, useTodos, type Todo } from "@/lib/todos"
 import { cn } from "@/lib/utils"
 
-import { TodoDetailPanel, type TodoGuardFn } from "./todo-detail-panel"
 import { TodoMobileComposer } from "./todo-mobile-composer"
 import { TodoQuickAdd } from "./todo-quick-add"
 import { TodoRow } from "./todo-row"
+import { TodosLayoutContext } from "./todos-layout-context"
 
 /** How long a ticked row stays in place with its inline Undo button. */
 const UNDO_WINDOW_MS = 4000
 const SKELETON_ROWS = [0, 1, 2, 3]
 
-export function TodosPage({
-  routeTodoName,
-}: {
-  /** Set when rendered by `/todos/$todo` on desktop so that todo opens in the docked panel. */
-  routeTodoName?: string
-}) {
+export function TodosPage() {
   const navigate = useNavigate()
   const { toggleSidebar } = useSidebar()
   const isMobile = useIsMobile()
   const { data: todos, error, isLoading, refetch } = useTodos()
   const setTodoDone = useSetTodoDone()
+  const detailMatch = useMatch({
+    from: "/_authenticated/_shell/todos/$todo",
+    shouldThrow: false,
+  })
+  const selectedName = detailMatch?.params.todo ?? null
 
-  const [localSelectedName, setLocalSelectedName] = React.useState<
-    string | null
-  >(null)
   const [showDone, setShowDone] = React.useState(false)
   const [mobileAddOpen, setMobileAddOpen] = React.useState(false)
   const [pendingUndoIds, setPendingUndoIds] = React.useState<string[]>([])
@@ -82,9 +72,6 @@ export function TodosPage({
   const undoTimersRef = React.useRef<
     Map<string, ReturnType<typeof setTimeout>>
   >(new Map())
-  const guardRef = React.useRef<TodoGuardFn | null>(null)
-
-  const selectedName = routeTodoName ?? localSelectedName
 
   React.useEffect(() => {
     const timers = undoTimersRef.current
@@ -144,36 +131,15 @@ export function TodosPage({
     [clearUndoTimer, setTodoDone]
   )
 
-  function selectTodo(nextName: string | null) {
-    if (isMobile) {
-      if (nextName) {
-        void navigate({ to: "/todos/$todo", params: { todo: nextName } })
-      }
-      return
-    }
+  function selectTodo(nextName: string) {
     if (nextName === selectedName) return
-    if (routeTodoName) {
-      // On `/todos/$todo` desktop, route navigation triggers useAutosaveForm's
-      // useBlocker directly if there are unsaved description edits.
-      if (nextName) {
-        void navigate({
-          to: "/todos/$todo",
-          params: { todo: nextName },
-          replace: true,
-        })
-      } else {
-        void navigate({ to: "/todos", replace: true })
-      }
-      return
-    }
-    if (
-      guardRef.current &&
-      !guardRef.current(() => setLocalSelectedName(nextName))
-    ) {
-      return
-    }
-    setLocalSelectedName(nextName)
+    void navigate({ to: "/todos/$todo", params: { todo: nextName } })
   }
+
+  const layoutContext = React.useMemo(
+    () => ({ toggleDone: handleToggleDone, clearUndoTimer }),
+    [handleToggleDone, clearUndoTimer]
+  )
 
   const pendingUndoSet = React.useMemo(
     () => new Set(pendingUndoIds),
@@ -182,13 +148,6 @@ export function TodosPage({
   const grouped = React.useMemo(
     () => groupTodos(todos ?? [], pendingUndoSet),
     [todos, pendingUndoSet]
-  )
-  const listSelectedTodo = React.useMemo(
-    () =>
-      selectedName
-        ? (todos?.find((item) => item.name === selectedName) ?? null)
-        : null,
-    [todos, selectedName]
   )
   const todayHeadingDate = React.useMemo(
     () => format(new Date(), "EEE, MMM d"),
@@ -202,8 +161,13 @@ export function TodosPage({
   const isCompletelyEmpty = !hasOpenRows && grouped.done.length === 0
 
   return (
-    <>
-      <header className="flex h-14 shrink-0 items-center border-b bg-background px-1 md:hidden">
+    <TodosLayoutContext.Provider value={layoutContext}>
+      <header
+        className={cn(
+          "flex h-14 shrink-0 items-center border-b bg-background px-1 md:hidden",
+          selectedName && "hidden"
+        )}
+      >
         <Tooltip>
           <TooltipTrigger
             render={
@@ -261,7 +225,12 @@ export function TodosPage({
       </header>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-10 pb-16 max-md:px-4 max-md:pt-0 max-md:pb-24">
+        <main
+          className={cn(
+            "flex min-w-0 flex-1 flex-col overflow-y-auto px-6 pt-10 pb-16 max-md:px-4 max-md:pt-0 max-md:pb-24",
+            selectedName && "max-md:hidden"
+          )}
+        >
           <div className="-mx-4 mb-4 border-b px-4 py-2.5 text-sm text-muted-foreground md:hidden">
             <span className="font-medium text-foreground">
               {grouped.counts.open} open
@@ -481,7 +450,7 @@ export function TodosPage({
 
                   <CollapsibleContent>
                     {grouped.done.length > 0 ? (
-                      <div className="mt-2 flex flex-col gap-0.5">
+                      <ul className="mt-2 flex flex-col gap-0.5">
                         {grouped.done.map((todo) => (
                           <TodoRow
                             key={todo.name}
@@ -493,7 +462,7 @@ export function TodosPage({
                             onUndo={() => handleUndo(todo)}
                           />
                         ))}
-                      </div>
+                      </ul>
                     ) : (
                       <p className="mt-2 px-3 text-compact text-muted-foreground">
                         Nothing completed in the last 7 days.
@@ -506,85 +475,16 @@ export function TodosPage({
           </div>
         </main>
 
-        {!isMobile && selectedName ? (
-          <aside
-            aria-label="Todo details"
-            className="flex w-115 shrink-0 flex-col border-l bg-background"
-          >
-            <DesktopDetailSlot
-              name={selectedName}
-              listTodo={listSelectedTodo}
-              onClose={() => selectTodo(null)}
-              onToggleDone={handleToggleDone}
-              onDeleted={(deletedName) => {
-                clearUndoTimer(deletedName)
-                if (routeTodoName) {
-                  void navigate({
-                    to: "/todos",
-                    replace: true,
-                    ignoreBlocker: true,
-                  })
-                } else {
-                  setLocalSelectedName(null)
-                }
-              }}
-              guardRef={routeTodoName ? undefined : guardRef}
-            />
-          </aside>
-        ) : null}
+        <Outlet />
       </div>
 
-      <TodoMobileComposer
-        open={mobileAddOpen}
-        onOpenChange={setMobileAddOpen}
-      />
-    </>
-  )
-}
-
-/**
- * Resolves a todo for the desktop split panel: uses the cached list record
- * immediately when present, or loads via `useTodo` for deep-links (e.g. a todo
- * completed more than 7 days ago or before the list query settles).
- */
-function DesktopDetailSlot({
-  name,
-  listTodo,
-  onClose,
-  onToggleDone,
-  onDeleted,
-  guardRef,
-}: {
-  name: string
-  listTodo: Todo | null
-  onClose: () => void
-  onToggleDone: (todo: Todo) => void
-  onDeleted: (name: string) => void
-  guardRef?: React.MutableRefObject<TodoGuardFn | null>
-}) {
-  const { data, error, isLoading } = useTodo(listTodo ? null : name)
-  const todo = listTodo ?? data?.message ?? null
-
-  if (todo) {
-    return (
-      <TodoDetailPanel
-        key={todo.name}
-        mode="panel"
-        todo={todo}
-        onClose={onClose}
-        onToggleDone={onToggleDone}
-        onDeleted={onDeleted}
-        guardRef={guardRef}
-      />
-    )
-  }
-
-  return (
-    <RecordPlaceholder loading={isLoading || (!data && !error)}>
-      {error && frappeExceptionType(error) !== "DoesNotExistError"
-        ? frappeErrorMessage(error)
-        : "This todo doesn’t exist."}
-    </RecordPlaceholder>
+      {!selectedName ? (
+        <TodoMobileComposer
+          open={mobileAddOpen}
+          onOpenChange={setMobileAddOpen}
+        />
+      ) : null}
+    </TodosLayoutContext.Provider>
   )
 }
 
@@ -615,7 +515,7 @@ function TodoSection({
         {meta ? <span className="text-muted-foreground">{meta}</span> : null}
         <span className="text-muted-foreground tabular-nums">{count}</span>
       </div>
-      <div className="flex flex-col gap-0.5">{children}</div>
+      <ul className="flex flex-col gap-0.5">{children}</ul>
     </section>
   )
 }

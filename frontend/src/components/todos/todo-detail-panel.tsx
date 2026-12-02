@@ -40,12 +40,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { useAutosaveForm, type ConflictChoice } from "@/lib/autosave"
-import { useCommand, useScope } from "@/lib/commands"
+import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeExceptionType } from "@/lib/frappe-error"
 import { formatShortDay } from "@/lib/milestones"
 import {
   formatTodoDetailHint,
   formatWeekdayDay,
+  TODO_TITLE_MAX_LENGTH,
   useDeleteTodo,
   useRefreshTodo,
   useTodo,
@@ -87,8 +88,6 @@ function formatMobileDatesRow(startDate: string, endDate: string): string {
   return formatWeekdayDay(endDate)
 }
 
-export type TodoGuardFn = (proceed: () => void) => boolean
-
 /**
  * Shared detail view for a single personal todo: rendered in the docked
  * right-hand panel on desktop (`mode="panel"`) and as a full page on phones
@@ -104,7 +103,6 @@ export function TodoDetailPanel({
   onClose,
   onToggleDone,
   onDeleted,
-  guardRef,
 }: {
   todo: Todo
   /** "panel" for desktop split view; "page" for the full-page phone route. */
@@ -112,8 +110,6 @@ export function TodoDetailPanel({
   onClose?: () => void
   onToggleDone: (todo: Todo) => void
   onDeleted: (name: string) => void
-  /** Registered on desktop `/todos` so switching rows or closing checks unsaved edits. */
-  guardRef?: React.MutableRefObject<TodoGuardFn | null>
 }) {
   const isPage = mode === "page"
 
@@ -127,9 +123,6 @@ export function TodoDetailPanel({
 
   const [expanded, setExpanded] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
-  const [localProceed, setLocalProceed] = React.useState<(() => void) | null>(
-    null
-  )
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null)
 
   // Latest server `modified` for conflict checks, plus a one-shot flag when
@@ -166,15 +159,8 @@ export function TodoDetailPanel({
       }
     },
   })
-  const {
-    form,
-    flush,
-    saveAll,
-    status,
-    manualPending,
-    pendingNow,
-    resolveConflicts,
-  } = autosave
+  const { form, flush, saveAll, status, manualPending, resolveConflicts } =
+    autosave
 
   const resolveWithOverwrite = React.useCallback(
     (choice: ConflictChoice, fields?: (keyof TodoFormValues)[]) => {
@@ -187,33 +173,12 @@ export function TodoDetailPanel({
   )
 
   useScope("todo")
+  const inQuickAdd = useScopeStack().includes("todo-quick-add")
   useCommand("todo.toggleDescription", () => setExpanded((value) => !value))
   useCommand("todo.collapseDescription", () => setExpanded(false), {
     enabled: expanded,
   })
-  useCommand("todo.save", () => void saveAll())
-
-  // Guard closing the panel or switching to another todo on the same route
-  // while description edits are unsaved or an autosave has failed/conflicted.
-  React.useEffect(() => {
-    if (!guardRef) return
-    guardRef.current = (proceed: () => void) => {
-      const needsPrompt =
-        manualPending ||
-        status === "error" ||
-        status === "conflict" ||
-        status === "invalid"
-      if (needsPrompt) {
-        setLocalProceed(() => proceed)
-        return false
-      }
-      void flush()
-      return true
-    }
-    return () => {
-      guardRef.current = null
-    }
-  }, [guardRef, manualPending, status, flush])
+  useCommand("todo.save", () => void saveAll(), { enabled: !inQuickAdd })
 
   const liveTitle = useSelector(form.store, (state) => state.values.title)
   const startDate = useStore(form.store, (state) => state.values.start_date)
@@ -235,27 +200,6 @@ export function TodoDetailPanel({
     toast.success(`“${result.title}” deleted`)
     onDeleted(todo.name)
   }
-
-  const leaving =
-    autosave.leaving ??
-    (localProceed
-      ? {
-          stay: () => setLocalProceed(null),
-          discard: () => {
-            const proceed = localProceed
-            setLocalProceed(null)
-            proceed()
-          },
-          retry: async () => {
-            await saveAll()
-            const proceed = localProceed
-            if (!pendingNow()) {
-              setLocalProceed(null)
-              proceed()
-            }
-          },
-        }
-      : null)
 
   const actionsMenu = (
     <DropdownMenu>
@@ -407,6 +351,7 @@ export function TodoDetailPanel({
                       id="todo-title"
                       name="title"
                       rows={1}
+                      maxLength={TODO_TITLE_MAX_LENGTH}
                       aria-label="Todo title"
                       placeholder="Todo title"
                       value={field.state.value}
@@ -616,7 +561,7 @@ export function TodoDetailPanel({
       </ConfirmDialog>
 
       <UnsavedEditsDialog
-        leaving={leaving}
+        leaving={autosave.leaving}
         record={todo.title}
         reason={autosave.error}
         saving={status === "saving"}

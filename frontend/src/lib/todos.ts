@@ -45,6 +45,9 @@ export interface Todo {
   modified: string
 }
 
+/** Matches the Frappe `Data` column limit on `Envision Todo.title`. */
+export const TODO_TITLE_MAX_LENGTH = 140
+
 /** The list: open todos + todos done in the last 7 days, as a bare array. */
 export const TODOS_KEY = queryKeys.todos.list
 

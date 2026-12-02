@@ -33,6 +33,7 @@ import {
   firstLineOfHtml,
   formatCompactRange,
   plainTextToHtml,
+  TODO_TITLE_MAX_LENGTH,
   useCreateTodo,
   type Todo,
 } from "@/lib/todos"
@@ -190,6 +191,7 @@ export function TodoMobileComposer({
                 ref={titleRef}
                 rows={1}
                 autoFocus
+                maxLength={TODO_TITLE_MAX_LENGTH}
                 value={title}
                 onChange={(event) =>
                   setTitle(event.target.value.replace(/\r?\n/g, " "))

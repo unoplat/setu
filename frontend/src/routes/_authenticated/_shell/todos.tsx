@@ -1,7 +1,10 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 
-// Layout for My todos: the list is its index route (`todos.index.tsx`) and a
-// single todo is its child route (`todos.$todo.tsx`), matching `my-tasks.tsx`.
+import { TodosPage } from "@/components/todos/todos-page"
+
+// Persistent master-detail layout for My todos: the list stays mounted across
+// `/todos` and `/todos/$todo` so selecting a todo updates the URL and resizing
+// between desktop and phone never drops unsaved edits.
 export const Route = createFileRoute("/_authenticated/_shell/todos")({
-  component: Outlet,
+  component: TodosPage,
 })
