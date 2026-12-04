@@ -15,3 +15,6 @@ export interface AuthState {
 export function frappeLoginHref(redirectTo: string): string {
   return `/login?redirect-to=${encodeURIComponent(redirectTo)}`
 }
+
+/** Frappe v16 Desk home (the apps screen / Desktop). */
+export const FRAPPE_DESK_HREF = "/desk"
