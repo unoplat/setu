@@ -1,5 +1,10 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
+import {
+  ChevronsUpDownIcon,
+  HomeIcon,
+  LogOutIcon,
+  SettingsIcon,
+} from "lucide-react"
 
 import { resetClientState } from "@/lib/client-state"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -18,7 +23,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { useCurrentUser, useLogout } from "@/lib/auth"
+import { FRAPPE_DESK_HREF, useCurrentUser, useLogout } from "@/lib/auth"
 import { useFrappeDoc } from "@/lib/frappe-query"
 
 /** Signed-in Frappe identity. */
@@ -28,10 +33,11 @@ export function NavUser() {
   const logout = useLogout()
   // Skipped until the session user is known; otherwise it would request
   // /api/resource/User/ with an empty name on first render.
-  const { data: user } = useFrappeDoc<{ full_name?: string }>(
-    "User",
-    currentUser
-  )
+  const { data: user } = useFrappeDoc<{
+    full_name?: string
+    user_type?: string
+  }>("User", currentUser)
+  const canOpenDesk = user?.user_type !== "Website User"
   const name = user?.full_name ?? currentUser ?? ""
   const email = currentUser ?? ""
   const initials = name
@@ -90,6 +96,12 @@ export function NavUser() {
                 <SettingsIcon />
                 Settings
               </DropdownMenuItem>
+              {canOpenDesk ? (
+                <DropdownMenuItem render={<a href={FRAPPE_DESK_HREF} />}>
+                  <HomeIcon />
+                  Switch to Desk
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>

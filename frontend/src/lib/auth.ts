@@ -84,3 +84,6 @@ export function useLogout() {
     queryClient.setQueryData(queryKeys.auth.currentUser, null)
   }, [auth, queryClient])
 }
+
+/** Frappe v16 Desk home (the apps screen / Desktop). */
+export const FRAPPE_DESK_HREF = "/desk"

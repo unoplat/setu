@@ -68,6 +68,7 @@ const FRAPPE_SITE =
   process.env.FRAPPE_SITE || (FRAPPE_URL ? new URL(FRAPPE_URL).hostname : "")
 const FRAPPE_PATHS = [
   "/api",
+  "/desk",
   "/login",
   "/assets",
   "/files",
