@@ -1,4 +1,5 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 /** What setu.api.project.get_project_settings returns. */
 export interface ProjectSettings {
@@ -12,15 +13,11 @@ export interface ProjectSettings {
   can_delete: boolean
 }
 
-export function projectSettingsKey(name: string) {
-  return ["envision:project-settings", name]
-}
-
-/** The Project Settings screen's data, keyed per project for revalidation. */
+/** The Project Settings screen's data, keyed per project for invalidation. */
 export function useProjectSettings(name: string) {
-  return useFrappeGetCall<{ message: ProjectSettings }>(
+  return useFrappeGetQuery<{ message: ProjectSettings }>(
     "setu.api.project.get_project_settings",
     { name },
-    projectSettingsKey(name)
+    queryKeys.projects.settings(name)
   )
 }

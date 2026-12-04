@@ -1,11 +1,7 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
+import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import {
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-} from "frappe-react-sdk"
 
 import { type PublishTarget } from "@/components/github/publish-dialog"
 import { useGitHubTagConfirm } from "@/components/github/use-github-tag-confirm"
@@ -25,15 +21,17 @@ import { TaskForm } from "@/components/tasks/task-form"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { hasGitHubTag, taskGitHubKey, useTaskGitHub } from "@/lib/github"
 import { useMarkRecordRead } from "@/lib/inbox"
-import { isMilestoneProgressKey } from "@/lib/milestones"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import {
   MY_TASKS_KEY,
   TAGS_KEY,
   descendantsOf,
   projectTasksKey,
   taskActivityKey,
+  taskKey,
   useProjectTasks,
   useTask,
   type TaskDetail,
@@ -54,11 +52,12 @@ function TaskPage() {
   const { name, task: taskName } = Route.useParams()
   // Opening it marks its Inbox items read (lib/inbox.ts).
   useMarkRecordRead("task", taskName)
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const queryClient = useQueryClient()
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
-  const { data, error, isLoading, mutate } = useTask(taskName)
+  const { data, error, isLoading } = useTask(taskName)
   // A Task of another project under this project's URL is not "here".
   const task =
     data?.message && data.message.project === name ? data.message : undefined
@@ -72,7 +71,9 @@ function TaskPage() {
         project={name}
         task={task}
         projectName={projectName}
-        replaceTask={(next) => mutate({ message: next }, { revalidate: false })}
+        replaceTask={async (next) =>
+          queryClient.setQueryData(taskKey(next.name), { message: next })
+        }
       />
     )
   }
@@ -107,9 +108,9 @@ function TaskScreen({
   projectName: string
   replaceTask: (next: TaskDetail) => Promise<unknown>
 }) {
-  const { mutate: revalidate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [expanded, setExpanded] = React.useState(false)
-  const update = useFrappePostCall<{ message: TaskDetail }>(
+  const update = useFrappePost<{ message: TaskDetail }>(
     "setu.api.task.update_task"
   )
 
@@ -130,7 +131,7 @@ function TaskScreen({
       // Tasks' Statuses; the timeline logs the change; a new tag joins the
       // site's list; My tasks lists the Tasks assigned to the signed-in user.
       void revalidate(projectTasksKey(project))
-      void revalidate(isMilestoneProgressKey)
+      void revalidate(milestoneProgressFilter)
       void revalidate(taskActivityKey(task.name))
       // A tag can publish it, and a synced field queues a sync to GitHub.
       void revalidate(taskGitHubKey(task.name))

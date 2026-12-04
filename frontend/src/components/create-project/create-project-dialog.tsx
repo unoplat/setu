@@ -1,12 +1,12 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
 import { useNavigate } from "@tanstack/react-router"
-import { useFrappePostCall } from "frappe-react-sdk"
 
 import { CreateDialogContent } from "@/components/app-ui/editor-panel"
 import { Dialog } from "@/components/ui/dialog"
 import { bindingKey, getBinding, useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import { useProjects, type ProjectSummary } from "@/lib/projects"
 
 import { CreateProjectForm } from "./create-project-form"
@@ -33,8 +33,8 @@ export function CreateProjectDialog() {
   const [expanded, setExpanded] = React.useState(false)
   const popup = React.useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
-  const { mutate: revalidateProjects } = useProjects()
-  const { call, error, reset } = useFrappePostCall<{
+  const { refetch: revalidateProjects } = useProjects()
+  const { call, error, reset } = useFrappePost<{
     message: ProjectSummary
   }>("setu.api.project.create_project")
 

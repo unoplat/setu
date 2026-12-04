@@ -1,5 +1,7 @@
-import * as React from "react"
 import { normalizeHotkey, validateHotkey } from "@tanstack/react-hotkeys"
+import { useStore } from "zustand"
+import { persist, type PersistStorage } from "zustand/middleware"
+import { createStore } from "zustand/vanilla"
 
 import {
   COMMANDS,
@@ -17,47 +19,125 @@ import {
  * Overrides are stored in localStorage under one key. `null` means the user
  * unbound the command. Anything malformed is dropped on load so a bad entry
  * can never wedge the app.
+ *
+ * A vanilla Zustand store with the `persist` middleware holds them, so plain
+ * functions (getBinding, setBinding…) and React hooks read the same state:
+ * https://zustand.docs.pmnd.rs/apis/create-store
+ * https://zustand.docs.pmnd.rs/integrations/persisting-store-data
+ * Device preferences: not registered with the logout reset (client-state.ts).
  */
 
 const STORAGE_KEY = "envision:command-bindings"
 
 type Overrides = Partial<Record<CommandId, Binding | null>>
 
-const listeners = new Set<() => void>()
-let overrides: Overrides = load()
-let version = 0
+interface PersistedBindings {
+  overrides: Overrides
+}
 
-function load(): Overrides {
+interface BindingsState extends PersistedBindings {
+  /** Bumped on every change, in this tab or loaded from another. */
+  version: number
+}
+
+function getLocalStorage(): Storage | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return {}
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object") return {}
-    const result: Overrides = {}
-    for (const [id, value] of Object.entries(parsed)) {
-      if (!isCommandId(id)) continue
-      if (value === null) {
-        result[id] = null
-      } else if (isBinding(value)) {
-        result[id] = value
-      }
-    }
-    return result
+    return typeof window === "undefined" ? null : window.localStorage
   } catch {
-    return {}
+    return null
   }
 }
 
-function persist() {
-  try {
-    if (Object.keys(overrides).length === 0) {
-      localStorage.removeItem(STORAGE_KEY)
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides))
+/**
+ * Keeps the storage format bindings always had: the bare overrides map under
+ * STORAGE_KEY (no `{ state, version }` envelope), removed when empty. Existing
+ * custom bindings load unchanged. Never throws: unreadable JSON hydrates as no
+ * overrides, and blocked storage keeps them in memory for the session.
+ */
+const overridesStorage: PersistStorage<PersistedBindings> = {
+  getItem: (name) => {
+    try {
+      const raw = getLocalStorage()?.getItem(name)
+      if (!raw) return null
+      return { state: { overrides: JSON.parse(raw) }, version: 0 }
+    } catch {
+      return null
     }
-  } catch {
-    // Private mode or blocked storage: overrides stay in memory for the session.
+  },
+  setItem: (name, value) => {
+    try {
+      const { overrides } = value.state
+      if (Object.keys(overrides).length === 0) {
+        getLocalStorage()?.removeItem(name)
+      } else {
+        getLocalStorage()?.setItem(name, JSON.stringify(overrides))
+      }
+    } catch {
+      // Private mode or blocked storage: overrides stay in memory for the session.
+    }
+  },
+  removeItem: (name) => {
+    try {
+      getLocalStorage()?.removeItem(name)
+    } catch {
+      // Nothing to clean up.
+    }
+  },
+}
+
+function sanitizeOverrides(value: unknown): Overrides {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {}
+  const result: Overrides = {}
+  for (const [id, binding] of Object.entries(value)) {
+    if (!isCommandId(id)) continue
+    if (binding === null) {
+      result[id] = null
+    } else if (isBinding(binding)) {
+      result[id] = binding
+    }
   }
+  return result
+}
+
+const bindingsStore = createStore<BindingsState>()(
+  persist(() => ({ overrides: {}, version: 0 }), {
+    name: STORAGE_KEY,
+    storage: overridesStorage,
+    partialize: (state): PersistedBindings => ({
+      overrides: state.overrides,
+    }),
+    // Runs on load and on every rehydrate (another tab's change): whatever
+    // storage held is validated before any shortcut sees it.
+    merge: (persistedState, currentState) => ({
+      ...currentState,
+      overrides: sanitizeOverrides(
+        (persistedState as Partial<PersistedBindings> | undefined)?.overrides
+      ),
+      version: currentState.version + 1,
+    }),
+  })
+)
+
+// Another tab changed the bindings: reload them from storage.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) {
+      void bindingsStore.persist.rehydrate()
+    }
+  })
+}
+
+function setOverrides(overrides: Overrides) {
+  bindingsStore.setState((state) => ({
+    overrides,
+    version: state.version + 1,
+  }))
+}
+
+function effectiveBinding(overrides: Overrides, id: CommandId) {
+  return Object.hasOwn(overrides, id)
+    ? (overrides[id] ?? null)
+    : COMMANDS[id].defaultBinding
 }
 
 function isBinding(value: unknown): value is Binding {
@@ -81,52 +161,36 @@ function isBinding(value: unknown): value is Binding {
   return false
 }
 
-function emit() {
-  version += 1
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
 export function getBinding(id: CommandId): Binding | null {
-  return Object.hasOwn(overrides, id)
-    ? (overrides[id] ?? null)
-    : COMMANDS[id].defaultBinding
+  return effectiveBinding(bindingsStore.getState().overrides, id)
 }
 
 export function isCustomized(id: CommandId): boolean {
-  return Object.hasOwn(overrides, id)
+  return Object.hasOwn(bindingsStore.getState().overrides, id)
 }
 
 export function setBinding(id: CommandId, binding: Binding | null) {
-  const next = { ...overrides, [id]: binding }
+  const next: Overrides = {
+    ...bindingsStore.getState().overrides,
+    [id]: binding,
+  }
   // Setting a command back to its default drops the override entirely.
   if (bindingKey(binding) === bindingKey(COMMANDS[id].defaultBinding)) {
     delete next[id]
   }
-  overrides = next
-  persist()
-  emit()
+  setOverrides(next)
 }
 
 export function resetBinding(id: CommandId) {
+  const { overrides } = bindingsStore.getState()
   if (!Object.hasOwn(overrides, id)) return
   const next = { ...overrides }
   delete next[id]
-  overrides = next
-  persist()
-  emit()
+  setOverrides(next)
 }
 
 export function resetAllBindings() {
-  overrides = {}
-  persist()
-  emit()
+  setOverrides({})
 }
 
 /** Canonical string for equality checks (`Mod+Shift+E`, `G P`). */
@@ -180,10 +244,12 @@ export function findConflicts(
 
 /** React subscription to one command's effective binding. */
 export function useBinding(id: CommandId): Binding | null {
-  return React.useSyncExternalStore(subscribe, () => getBinding(id))
+  return useStore(bindingsStore, (state) =>
+    effectiveBinding(state.overrides, id)
+  )
 }
 
 /** Re-renders whenever any binding changes; returns a monotonic version. */
 export function useBindingsVersion(): number {
-  return React.useSyncExternalStore(subscribe, () => version)
+  return useStore(bindingsStore, (state) => state.version)
 }

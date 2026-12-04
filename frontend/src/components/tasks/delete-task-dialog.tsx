@@ -1,5 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useFrappePostCall, useSWRConfig } from "frappe-react-sdk"
 import { CornerDownRightIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -9,8 +9,9 @@ import {
   ConfirmHeader,
   ConfirmImpact,
 } from "@/components/confirm-dialog"
+import { useFrappePost } from "@/lib/frappe-query"
 import { plural } from "@/lib/confirm-count"
-import { isMilestoneProgressKey } from "@/lib/milestones"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import { modulesKey } from "@/lib/modules"
 import {
   projectTasksKey,
@@ -34,8 +35,8 @@ export function DeleteTaskDialog({
   finalFocus?: React.RefObject<HTMLElement | null>
 }) {
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
-  const remove = useFrappePostCall<{
+  const queryClient = useQueryClient()
+  const remove = useFrappePost<{
     message: { name: string; subject: string; subtasks: number }
   }>("setu.api.task.delete_task")
 
@@ -50,11 +51,14 @@ export function DeleteTaskDialog({
       ignoreBlocker: true,
     })
     // Dropped, not refetched: refetching the deleted Task only fails.
-    void mutate(taskKey(task.name), undefined, { revalidate: false })
-    void mutate(taskActivityKey(task.name), undefined, { revalidate: false })
-    void mutate(projectTasksKey(project))
-    void mutate(isMilestoneProgressKey)
-    void mutate(modulesKey(project))
+    queryClient.removeQueries({ queryKey: taskKey(task.name), exact: true })
+    queryClient.removeQueries({
+      queryKey: taskActivityKey(task.name),
+      exact: true,
+    })
+    void queryClient.invalidateQueries({ queryKey: projectTasksKey(project) })
+    void queryClient.invalidateQueries(milestoneProgressFilter)
+    void queryClient.invalidateQueries({ queryKey: modulesKey(project) })
     toast.success(`“${message.subject}” deleted`, {
       description: message.subtasks
         ? `Its ${plural(message.subtasks, "subtask")} ${message.subtasks === 1 ? "was" : "were"} also permanently deleted.`

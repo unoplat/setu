@@ -304,8 +304,11 @@ export const CreateMilestoneForm = withForm({
                 Changes stay in your milestone draft
               </span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="createMilestone.collapseDescription" /> to
-                return to the form · Your milestone isn’t created yet
+                <span className="max-md:hidden">
+                  <HotkeyText command="createMilestone.collapseDescription" />{" "}
+                  to return to the form ·{" "}
+                </span>
+                Your milestone isn’t created yet
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />
@@ -345,8 +348,8 @@ function createHint(state: ReturnType<typeof createState>): React.ReactNode {
   if (state === "incomplete") return MISSING_DETAILS
   if (state === "invalid") return "Fix the highlighted field to create."
   return (
-    <>
+    <span className="max-md:hidden">
       <HotkeyText command="createMilestone.submit" /> to create · Esc to close
-    </>
+    </span>
   )
 }

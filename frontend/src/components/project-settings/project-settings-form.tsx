@@ -251,8 +251,11 @@ export const ProjectSettingsForm = withForm({
                 {SAVE_STATUS[state === "missing-name" ? "dirty" : state]}
               </span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="projectSettings.collapseDescription" /> to
-                return to settings · Nothing saves until you save
+                <span className="max-md:hidden">
+                  <HotkeyText command="projectSettings.collapseDescription" />{" "}
+                  to return to settings ·{" "}
+                </span>
+                Nothing saves until you save
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />

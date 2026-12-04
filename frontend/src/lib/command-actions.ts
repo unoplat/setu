@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
 
 import { openCreateProject } from "@/components/create-project/store"
+import { openFeedback } from "@/components/feedback/store"
 import { useTheme } from "@/components/theme-provider"
 
 import type { CommandId } from "./commands"
@@ -16,9 +17,11 @@ export function useCommandActions(): Partial<Record<CommandId, () => void>> {
   return {
     "nav.projects": () => void navigate({ to: "/" }),
     "nav.myTasks": () => void navigate({ to: "/my-tasks" }),
+    "nav.todos": () => void navigate({ to: "/todos" }),
     "nav.inbox": () => void navigate({ to: "/inbox" }),
     "nav.settings": () => void navigate({ to: "/settings" }),
     "project.new": openCreateProject,
     "theme.toggle": toggleTheme,
+    "feedback.open": () => openFeedback(),
   }
 }
