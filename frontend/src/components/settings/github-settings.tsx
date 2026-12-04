@@ -52,7 +52,7 @@ const CALLBACK_MESSAGES: Record<GitHubResult, string> = {
 }
 
 export function GitHubSettings({ result }: { result?: GitHubResult }) {
-  const { data, error, isLoading, mutate } = useGitHubConnection()
+  const { data, error, isLoading, refetch } = useGitHubConnection()
 
   return (
     <section className="grid gap-4" aria-labelledby="github-heading">
@@ -89,12 +89,15 @@ export function GitHubSettings({ result }: { result?: GitHubResult }) {
           <p role="alert" className="text-sm text-destructive">
             {frappeErrorMessage(error)}
           </p>
-          <Button variant="outline" size="sm" onClick={() => void mutate()}>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Retry
           </Button>
         </div>
       ) : data?.message.can_manage ? (
-        <ManageGitHub connection={data.message} onRefresh={() => mutate()} />
+        <ManageGitHub
+          connection={data.message}
+          onRefresh={() => refetch({ throwOnError: true })}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           A System Manager can connect GitHub for this site.

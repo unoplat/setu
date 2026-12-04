@@ -1,5 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useSWRConfig } from "frappe-react-sdk"
 import { SquareCheckIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -45,7 +45,7 @@ export function DeleteLinkDialog({
   leave?: boolean
 }) {
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
+  const queryClient = useQueryClient()
   const remove = useDeleteLink()
 
   async function confirm() {
@@ -61,9 +61,12 @@ export function DeleteLinkDialog({
       })
     }
     // Dropped, not refetched: refetching a deleted link only fails.
-    void mutate(linkKey(link.name), undefined, { revalidate: false })
-    void mutate(linkActivityKey(link.name), undefined, { revalidate: false })
-    await mutate(linksKey(project)).catch(() => undefined)
+    queryClient.removeQueries({ queryKey: linkKey(link.name), exact: true })
+    queryClient.removeQueries({
+      queryKey: linkActivityKey(link.name),
+      exact: true,
+    })
+    await queryClient.invalidateQueries({ queryKey: linksKey(project) })
     toast.success(`“${link.link_name}” deleted`, {
       description: "The tool itself is untouched. Add it back any time.",
     })

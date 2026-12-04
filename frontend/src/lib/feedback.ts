@@ -1,6 +1,7 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
-export const FEEDBACK_STATUS_KEY = "envision:feedback:status"
+export const FEEDBACK_STATUS_KEY = queryKeys.feedback.status
 export const FEEDBACK_MAX_CHARS = 3000
 
 export type FeedbackType = "Bug" | "Idea" | "Other"
@@ -25,7 +26,7 @@ export interface FeedbackSubmitResult {
 }
 
 export function useFeedbackStatus() {
-  return useFrappeGetCall<{ message: FeedbackStatus }>(
+  return useFrappeGetQuery<{ message: FeedbackStatus }>(
     "setu.api.feedback.get_feedback_status",
     undefined,
     FEEDBACK_STATUS_KEY
@@ -83,7 +84,10 @@ export function hasFeedbackContent(html: string): boolean {
 }
 
 export function newFeedbackSubmissionId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID()
   }
   // Fallback RFC 4122 v4 UUID using Web Crypto.

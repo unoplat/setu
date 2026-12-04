@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { defaultFilter } from "cmdk"
-import { useSWRConfig } from "frappe-react-sdk"
+import { useQueryClient } from "@tanstack/react-query"
 import { FolderIcon } from "lucide-react"
 
 import { HotkeyHint } from "@/components/hotkey-hint"
@@ -47,7 +47,7 @@ import { useProjects } from "@/lib/projects"
 import {
   groupResults,
   isSearchable,
-  isSearchKey,
+  SEARCH_KEYS,
   nameLeads,
   recordValue,
   useRecordSearch,
@@ -95,19 +95,19 @@ export function SearchPalette() {
   const search = useRecordSearch(settled, opening, {
     revalidateOnFocus: !isMobile,
   })
-  const { mutate } = useSWRConfig()
+  const queryClient = useQueryClient()
 
   // Every open and close starts with an empty query (the store clears it).
-  // Opening also forgets every search answer: the cached data, and any request still in flight or
-  // held for deduping, so the first search of this opening is a new request
-  // and a late answer from before cannot land. `revalidate` refetches only a
-  // key still in use: none once the last closing's empty query has settled
-  // (SEARCH_DELAY_MS). The mutate runs synchronously, ahead of any search
-  // this opening makes: the store calls this in the event that opens it,
-  // whichever control did.
+  // Opening also forgets every search answer: the cached data, and any request
+  // still in flight, so the first search of this opening is a new request and
+  // a late answer from before cannot land. The reset refetches only a query
+  // still on screen: none once the last closing's empty query has settled
+  // (SEARCH_DELAY_MS). It runs synchronously, ahead of any search this opening
+  // makes: the store calls this in the event that opens it, whichever control
+  // did.
   usePaletteOpenChange((next) => {
     if (next) {
-      void mutate(isSearchKey, undefined, { revalidate: true })
+      void queryClient.resetQueries({ queryKey: SEARCH_KEYS })
       // On a phone the sidebar is a modal drawer; the palette replaces it
       // rather than opening over its focus trap.
       if (isMobile && openMobile) setOpenMobile(false)

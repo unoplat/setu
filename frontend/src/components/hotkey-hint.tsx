@@ -1,6 +1,7 @@
 import { formatForDisplay } from "@tanstack/react-hotkeys"
 
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { cn } from "@/lib/utils"
 import {
   chordTokens,
   formatBinding,
@@ -57,6 +58,13 @@ export function BindingKeys({
   )
 }
 
+/**
+ * Shortcut hints are for keyboards: below `md` (phones) HotkeyText and
+ * HotkeyHint render hidden. BindingKeys stays visible everywhere, so the
+ * Shortcuts settings screen still shows every binding.
+ */
+const PHONE_HIDDEN = "max-md:hidden"
+
 /** Inline text of a command's current binding ("⌘⇧E"); nothing when unbound. */
 export function HotkeyText({
   command,
@@ -67,7 +75,11 @@ export function HotkeyText({
 }) {
   const binding = useBinding(command)
   if (!binding) return null
-  return <span className={className}>{formatBinding(binding)}</span>
+  return (
+    <span className={cn(PHONE_HIDDEN, className)}>
+      {formatBinding(binding)}
+    </span>
+  )
 }
 
 /** Keycaps for a command's current binding; renders nothing when unbound. */
@@ -79,5 +91,7 @@ export function HotkeyHint({
   className?: string
 }) {
   const binding = useBinding(command)
-  return <BindingKeys binding={binding} className={className} />
+  return (
+    <BindingKeys binding={binding} className={cn(PHONE_HIDDEN, className)} />
+  )
 }

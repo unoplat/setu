@@ -11,6 +11,7 @@ export function GlobalCommands() {
   )
   useCommand("nav.projects", actions["nav.projects"] ?? noop)
   useCommand("nav.myTasks", actions["nav.myTasks"] ?? noop)
+  useCommand("nav.todos", actions["nav.todos"] ?? noop)
   useCommand("nav.inbox", actions["nav.inbox"] ?? noop)
   useCommand("nav.settings", actions["nav.settings"] ?? noop)
   useCommand("project.new", actions["project.new"] ?? noop)

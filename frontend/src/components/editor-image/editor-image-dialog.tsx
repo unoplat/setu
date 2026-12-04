@@ -14,11 +14,14 @@ import { openImageDialog, registerImageDialog } from "./open-image-dialog"
 export function EditorImageDialog({
   editor,
   publicOnly = false,
+  privateOnly = false,
   publicOnlyReason,
 }: {
   editor: Editor
   /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Force private uploads (e.g. personal todos). */
+  privateOnly?: boolean
   /** Optional explanation shown when `publicOnly` is set. */
   publicOnlyReason?: string
 }) {
@@ -35,6 +38,7 @@ export function EditorImageDialog({
       open={open}
       onOpenChange={setOpen}
       publicOnly={publicOnly}
+      privateOnly={privateOnly}
       publicOnlyReason={publicOnlyReason}
     />
   )

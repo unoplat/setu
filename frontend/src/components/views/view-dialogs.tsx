@@ -1,11 +1,7 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
 import { useMatchRoute, useNavigate } from "@tanstack/react-router"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { SquareCheckIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -42,6 +38,7 @@ import {
 } from "@/components/views/store"
 import { plural } from "@/lib/confirm-count"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { filterTasks } from "@/lib/task-filters"
 import { useMyTasks, useProjectTasks, type TaskSummary } from "@/lib/tasks"
 import { useViews, viewsKey } from "@/lib/views"
@@ -87,8 +84,8 @@ function useLast<T>(value: T | null): T | null {
 
 function RenameViewForm({ target }: { target: ViewTarget }) {
   const id = React.useId()
-  const { mutate } = useSWRConfig()
-  const { call } = useFrappePostCall<{ message: unknown }>(
+  const revalidate = useInvalidate()
+  const { call } = useFrappePost<{ message: unknown }>(
     "setu.api.view.update_view"
   )
   // Keyed by the view (ViewDialogs), so the name starts from the saved one
@@ -104,7 +101,7 @@ function RenameViewForm({ target }: { target: ViewTarget }) {
       }
       try {
         await call({ name: target.view.name, view_name })
-        await mutate(viewsKey(target.project))
+        await revalidate(viewsKey(target.project))
         closeRenameView()
       } catch (caught) {
         // Cleared by the next edit of the name.
@@ -196,8 +193,8 @@ function DeleteViewDialog({
   const { project, view } = target
   const navigate = useNavigate()
   const matchRoute = useMatchRoute()
-  const { mutate } = useSWRConfig()
-  const remove = useFrappePostCall<{ message: { name: string } }>(
+  const revalidate = useInvalidate()
+  const remove = useFrappePost<{ message: { name: string } }>(
     "setu.api.view.delete_view"
   )
 
@@ -224,7 +221,7 @@ function DeleteViewDialog({
         })
       }
     }
-    await mutate(viewsKey(project))
+    await revalidate(viewsKey(project))
     toast.success(`“${view.view_name}” deleted`, {
       description: "Your tasks and the board are as they were.",
     })
@@ -280,15 +277,15 @@ function MyTasksViewBody({ target }: { target: ViewTarget }) {
 
 function DeleteViewContent({
   target,
-  tasks: { data: tasks, error, mutate },
+  tasks: { data: tasks, error, refetch },
   all,
 }: {
   target: ViewTarget
   /** The Board's Tasks, as useProjectTasks or useMyTasks has them. */
   tasks: {
     data?: TaskSummary[]
-    error?: FrappeError
-    mutate: () => Promise<unknown>
+    error?: FrappeError | null
+    refetch: () => Promise<unknown>
   }
   /** What the Board is called without a view. */
   all: string
@@ -316,7 +313,7 @@ function DeleteViewContent({
               : `The ${plural(shown, "task")} it shows stay on ${all}, untouched`
         }
         error={error ?? undefined}
-        onRetry={() => void mutate()}
+        onRetry={() => void refetch()}
       />
       <ConfirmFooter
         tone="destructive"

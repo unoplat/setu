@@ -1,13 +1,14 @@
 import * as React from "react"
-import { useFrappePostCall, type FrappeError } from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 
 /**
  * One whitelisted method run as a user action (a button, not a form): the
  * call, whether it is running and its refusal live together here, so a
  * component does not keep its own `running` / `actionError` state beside
- * `useFrappePostCall`. Forms submit through TanStack Form instead
+ * `useFrappePost`. Forms submit through TanStack Form instead
  * (`@/lib/form`), with server errors in its error map.
  *
  * - `run` never rejects. It resolves to the response, or `undefined` when the
@@ -38,7 +39,7 @@ export function useServerAction<
   TResult,
   TParams extends Record<string, unknown> = Record<string, unknown>,
 >(method: string): ServerAction<TResult, TParams> {
-  const { call } = useFrappePostCall<TResult>(method)
+  const { call } = useFrappePost<TResult>(method)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   // State lags a render behind; the ref refuses a second click at once.

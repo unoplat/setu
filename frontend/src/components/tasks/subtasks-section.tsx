@@ -1,9 +1,5 @@
 import * as React from "react"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { Maximize2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -25,7 +21,8 @@ import {
 } from "@/components/ui/tooltip"
 import { useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import { isMilestoneProgressKey } from "@/lib/milestones"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import {
   projectTasksKey,
   taskActivityKey,
@@ -83,7 +80,7 @@ export function SubtasksSection({
   /** Whether this user may edit the Task, and so add Subtasks under it. */
   canAdd: boolean
 }) {
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const { tasks, total, done, loading } = useSubtasks(project, task.name)
   const [adding, setAdding] = React.useState(false)
   const [draft, setDraft] = React.useState<SubtaskDraft>(EMPTY_DRAFT)
@@ -98,9 +95,9 @@ export function SubtasksSection({
   // milestone, that milestone's progress.
   function refresh() {
     return Promise.all([
-      mutate(projectTasksKey(project)),
-      mutate(taskActivityKey(task.name)),
-      mutate(isMilestoneProgressKey),
+      revalidate(projectTasksKey(project)),
+      revalidate(taskActivityKey(task.name)),
+      revalidate(milestoneProgressFilter),
     ])
   }
 
@@ -350,7 +347,7 @@ function InlineSubtaskRow({
 }) {
   const { table } = useDataTable<LinkedTask, unknown>()
   const [focused, setFocused] = React.useState(false)
-  const { call, loading } = useFrappePostCall<{
+  const { call, loading } = useFrappePost<{
     message: { name: string; subject: string }
   }>("setu.api.task.create_task")
   useScope("subtask-row", focused)

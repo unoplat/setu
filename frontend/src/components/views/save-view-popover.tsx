@@ -1,11 +1,7 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { BookmarkIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -30,6 +26,7 @@ import {
 } from "@/components/views/form"
 import { openRenameView } from "@/components/views/store"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { compactFilters, type TaskFilters } from "@/lib/task-filters"
 import { viewsKey, type ViewRow } from "@/lib/views"
 
@@ -79,8 +76,8 @@ function SaveViewForm({
 }) {
   const id = React.useId()
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
-  const { call } = useFrappePostCall<{ message: ViewRow }>(
+  const revalidate = useInvalidate()
+  const { call } = useFrappePost<{ message: ViewRow }>(
     "setu.api.view.create_view"
   )
   // Mounted only while the popover is open, so the name starts empty.
@@ -96,7 +93,7 @@ function SaveViewForm({
       })
         // The list first, so the view's page finds it when it opens.
         .then(async ({ message }) => {
-          await mutate(viewsKey(project))
+          await revalidate(viewsKey(project))
           return message
         })
         .catch((caught: FrappeError) => {
@@ -179,11 +176,11 @@ function SaveViewForm({
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel
-          <Kbd>Esc</Kbd>
+          <Kbd className="max-md:hidden">Esc</Kbd>
         </Button>
         <Button type="submit" disabled={submitting || empty}>
           {submitting ? "Saving…" : "Save view"}
-          <Kbd>↵</Kbd>
+          <Kbd className="max-md:hidden">↵</Kbd>
         </Button>
       </div>
     </form>

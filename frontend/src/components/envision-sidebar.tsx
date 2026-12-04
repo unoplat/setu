@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
 import {
   BellIcon,
+  CircleCheckIcon,
   MessageSquareTextIcon,
   SettingsIcon,
   SquareCheckIcon,
@@ -12,6 +13,7 @@ import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
 import { NavUser } from "@/components/nav-user"
+import { NavTodoLists } from "@/components/todos/nav-todo-lists"
 import { UnreadBadge } from "@/components/unread-badge"
 import { NavMyTasksViews } from "@/components/views/nav-views"
 import {
@@ -33,6 +35,7 @@ import {
 } from "@/lib/inbox"
 import { EnvisionLogo } from "@/components/envision-logo"
 import { useProjects } from "@/lib/projects"
+import { useOpenTodoCount } from "@/lib/todos"
 
 // Paper: "Projects Sidebar — Empty" (00 — Empty Projects), built on the
 // shadcn sidebar-07 block (collapses to icons).
@@ -47,6 +50,13 @@ const NAV: readonly NavItem[] = [
     icon: <SquareCheckIcon />,
     command: "nav.myTasks",
     sub: <NavMyTasksViews />,
+  },
+  {
+    title: "My todos",
+    to: "/todos",
+    icon: <CircleCheckIcon />,
+    command: "nav.todos",
+    sub: <NavTodoLists />,
   },
   { title: "Inbox", to: "/inbox", icon: <BellIcon />, command: "nav.inbox" },
   {
@@ -72,18 +82,30 @@ const UNREAD_INBOX_ICON = (
   </span>
 )
 
-/** NAV with the Inbox's unread count; the other items as they are. */
-function withUnread(unread: number): readonly NavItem[] {
-  if (unread <= 0) return NAV
-  return NAV.map((item) =>
-    item.command === "nav.inbox"
-      ? {
-          ...item,
-          icon: UNREAD_INBOX_ICON,
-          badge: <UnreadBadge count={unread} />,
-        }
-      : item
-  )
+/** NAV with the Inbox's unread count and My todos' open count. */
+function withBadges(unread: number, openTodos: number): readonly NavItem[] {
+  if (unread <= 0 && openTodos <= 0) return NAV
+  return NAV.map((item) => {
+    if (item.command === "nav.inbox" && unread > 0) {
+      return {
+        ...item,
+        icon: UNREAD_INBOX_ICON,
+        badge: <UnreadBadge count={unread} />,
+      }
+    }
+    if (item.command === "nav.todos" && openTodos > 0) {
+      return {
+        ...item,
+        badge: (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            <span aria-hidden="true">{openTodos}</span>
+            <span className="sr-only">{openTodos} open</span>
+          </span>
+        ),
+      }
+    }
+    return item
+  })
 }
 
 /**
@@ -122,6 +144,7 @@ export function EnvisionSidebar({
 }: React.ComponentProps<typeof Sidebar>) {
   const { data: projects } = useProjects()
   const { data: counts } = useInboxCounts()
+  const openTodos = useOpenTodoCount()
   const { data: feedbackStatus } = useFeedbackStatus()
   const feedbackAvailable = Boolean(
     feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
@@ -150,7 +173,7 @@ export function EnvisionSidebar({
         <NavSearch />
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
-        <NavMain items={withUnread(counts?.message.unread ?? 0)} />
+        <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
       <SidebarFooter onClick={closeOnLinkTap}>

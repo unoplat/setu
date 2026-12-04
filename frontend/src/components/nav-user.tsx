@@ -1,5 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router"
-import { useFrappeAuth, useFrappeGetDoc } from "frappe-react-sdk"
+import { Link } from "@tanstack/react-router"
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
 import { resetClientState } from "@/lib/client-state"
@@ -19,18 +18,19 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useCurrentUser, useLogout } from "@/lib/auth"
+import { useFrappeDoc } from "@/lib/frappe-query"
 
 /** Signed-in Frappe identity. */
 export function NavUser() {
   const { isMobile } = useSidebar()
-  const router = useRouter()
-  const { currentUser, logout } = useFrappeAuth()
-  // A null key skips the fetch until the session user is known; otherwise the
-  // SDK requests /api/resource/User/ with an empty name on first render.
-  const { data: user } = useFrappeGetDoc<{ full_name?: string }>(
+  const { currentUser } = useCurrentUser()
+  const logout = useLogout()
+  // Skipped until the session user is known; otherwise it would request
+  // /api/resource/User/ with an empty name on first render.
+  const { data: user } = useFrappeDoc<{ full_name?: string }>(
     "User",
-    currentUser ?? undefined,
-    currentUser ? undefined : null
+    currentUser
   )
   const name = user?.full_name ?? currentUser ?? ""
   const email = currentUser ?? ""
@@ -41,10 +41,10 @@ export function NavUser() {
     .join("")
 
   async function handleLogout() {
+    // Clear session-scoped client stores, then sign out so the shared cache
+    // becomes Guest and App.tsx re-runs the route guards to redirect to login.
     resetClientState()
     await logout()
-    // Re-run route guards with the signed-out context so they redirect to login.
-    await router.invalidate()
   }
 
   const identity = (

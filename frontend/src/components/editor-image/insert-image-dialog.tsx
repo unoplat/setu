@@ -32,6 +32,7 @@ export function InsertImageDialog({
   open,
   onOpenChange,
   publicOnly = false,
+  privateOnly = false,
   publicOnlyReason,
 }: {
   editor: Editor
@@ -39,6 +40,8 @@ export function InsertImageDialog({
   onOpenChange: (open: boolean) => void
   /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Force private uploads (e.g. personal todos). */
+  privateOnly?: boolean
   /** Optional explanation shown when `publicOnly` is set. */
   publicOnlyReason?: string
 }) {
@@ -55,6 +58,7 @@ export function InsertImageDialog({
           <InsertImageForm
             editor={editor}
             publicOnly={publicOnly}
+            privateOnly={privateOnly}
             publicOnlyReason={publicOnlyReason}
             onDone={() => onOpenChange(false)}
           />
@@ -67,17 +71,19 @@ export function InsertImageDialog({
 function InsertImageForm({
   editor,
   publicOnly,
+  privateOnly,
   publicOnlyReason,
   onDone,
 }: {
   editor: Editor
   publicOnly: boolean
+  privateOnly: boolean
   publicOnlyReason?: string
   onDone: () => void
 }) {
   const [tab, setTab] = React.useState<Tab>("upload")
   const [isPrivate, setIsPrivate] = React.useState(false)
-  const effectivePrivate = publicOnly ? false : isPrivate
+  const effectivePrivate = privateOnly ? true : publicOnly ? false : isPrivate
   const [alt, setAlt] = React.useState("")
   const [url, setUrl] = React.useState("")
   const [reading, setReading] = React.useState(false)
@@ -182,6 +188,7 @@ function InsertImageForm({
             <VisibilityNotice
               isPrivate={effectivePrivate}
               publicOnly={publicOnly}
+              privateOnly={privateOnly}
               publicOnlyReason={publicOnlyReason}
               onPrivateChange={setIsPrivate}
               disabled={reading}
@@ -234,12 +241,14 @@ function InsertImageForm({
 function VisibilityNotice({
   isPrivate,
   publicOnly,
+  privateOnly,
   publicOnlyReason,
   onPrivateChange,
   disabled,
 }: {
   isPrivate: boolean
   publicOnly: boolean
+  privateOnly: boolean
   publicOnlyReason?: string
   onPrivateChange: (value: boolean) => void
   disabled: boolean
@@ -251,20 +260,24 @@ function VisibilityNotice({
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="grid flex-1 gap-0.5" aria-live="polite">
         <span className="text-sm font-semibold">
-          {isPrivate
-            ? "Only people who can open this"
-            : "Anyone with the link can view"}
+          {privateOnly
+            ? "Only you can view"
+            : isPrivate
+              ? "Only people who can open this"
+              : "Anyone with the link can view"}
         </span>
         <span className="text-xs text-muted-foreground">
           {publicOnly
             ? (publicOnlyReason ??
               "Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub.")
-            : isPrivate
-              ? "Will be visible only in Envision."
-              : "Will also be visible outside Envision, such as on GitHub."}
+            : privateOnly
+              ? "Images in personal todos are always stored privately."
+              : isPrivate
+                ? "Will be visible only in Envision."
+                : "Will also be visible outside Envision, such as on GitHub."}
         </span>
       </div>
-      {publicOnly ? null : (
+      {publicOnly || privateOnly ? null : (
         <div className="flex shrink-0 items-center gap-2">
           <Label htmlFor={switchId}>Private</Label>
           <Switch

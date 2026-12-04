@@ -17,16 +17,12 @@ import { RichTextColor } from "reactjs-tiptap-editor/color"
 import { RichTextColumn } from "reactjs-tiptap-editor/column"
 import { RichTextDetails } from "reactjs-tiptap-editor/details"
 import { RichTextEmoji } from "reactjs-tiptap-editor/emoji"
-import { RichTextFontFamily } from "reactjs-tiptap-editor/fontfamily"
-import { RichTextFontSize } from "reactjs-tiptap-editor/fontsize"
-import { RichTextFormatPainter } from "reactjs-tiptap-editor/formatpainter"
 import { RichTextHeading } from "reactjs-tiptap-editor/heading"
 import { RichTextHighlight } from "reactjs-tiptap-editor/highlight"
 import { RichTextRedo, RichTextUndo } from "reactjs-tiptap-editor/history"
 import { RichTextHorizontalRule } from "reactjs-tiptap-editor/horizontalrule"
 import { RichTextIndent } from "reactjs-tiptap-editor/indent"
 import { RichTextItalic } from "reactjs-tiptap-editor/italic"
-import { RichTextLineHeight } from "reactjs-tiptap-editor/lineheight"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
 import { RichTextMoreMark } from "reactjs-tiptap-editor/moremark"
 import { RichTextOrderedList } from "reactjs-tiptap-editor/orderedlist"
@@ -36,7 +32,6 @@ import { RichTextStrike } from "reactjs-tiptap-editor/strike"
 import { RichTextTable } from "reactjs-tiptap-editor/table"
 import { RichTextTaskList } from "reactjs-tiptap-editor/tasklist"
 import { RichTextAlign } from "reactjs-tiptap-editor/textalign"
-import { RichTextTextDirection } from "reactjs-tiptap-editor/textdirection"
 import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
@@ -64,9 +59,9 @@ import { descriptionSlashCommands } from "./slash-commands"
 // The description field of the Create Project form, in both of its layouts:
 // a bordered box in the compact dialog and the full writing surface of Paper's
 // "Expanded Description". `expanded` only changes what surrounds the document,
-// so one editor instance carries the draft across. The toolbar carries every
-// playground control whose result survives being saved as HTML in ERPNext
-// (see description-extensions.ts).
+// so one editor instance carries the draft across. All ERPNext-safe extensions
+// remain registered in description-extensions.ts for HTML round-tripping; the
+// toolbar keeps daily writing controls on one scrollable row.
 
 // Shown over a text selection. The package's default set assumes AI is
 // registered, so name the controls this editor has.
@@ -94,6 +89,7 @@ export default function DescriptionEditor({
   placeholder,
   autoFocus = false,
   publicImagesOnly = false,
+  privateImagesOnly = false,
   publicImagesReason,
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
@@ -110,8 +106,9 @@ export default function DescriptionEditor({
   expanded: boolean
   /**
    * The description as a field of a record page (Paper 09, 09b, 09c): an
-   * outlined box as tall as its text, with the "/" hint while it is empty or
-   * being written.
+   * outlined box as tall as its text, with the "/" hint only while it is
+   * empty. Tying the hint to focus made the box shrink as focus left, moving
+   * the Save bar below it out from under the pointer mid-click.
    */
   plain?: boolean
   /** The document's accessible name. */
@@ -122,6 +119,8 @@ export default function DescriptionEditor({
   autoFocus?: boolean
   /** Disallow private image uploads (GitHub-synced tasks or feedback). */
   publicImagesOnly?: boolean
+  /** Force private image uploads (personal todos). */
+  privateImagesOnly?: boolean
   /** Optional explanation shown in image/drawing dialogs when `publicImagesOnly` is set. */
   publicImagesReason?: string
 }) {
@@ -223,11 +222,8 @@ export default function DescriptionEditor({
             <span className="envision-rte-separator" />
             <RichTextSearchAndReplace />
             <RichTextClear />
-            <RichTextFormatPainter />
             <span className="envision-rte-separator" />
             <RichTextHeading />
-            <RichTextFontFamily />
-            <RichTextFontSize />
             <span className="envision-rte-separator" />
             <RichTextBold />
             <RichTextItalic />
@@ -241,8 +237,6 @@ export default function DescriptionEditor({
             <span className="envision-rte-separator" />
             <RichTextAlign />
             <RichTextIndent />
-            <RichTextLineHeight />
-            <RichTextTextDirection />
             <span className="envision-rte-separator" />
             <RichTextBulletList />
             <RichTextOrderedList />
@@ -257,10 +251,29 @@ export default function DescriptionEditor({
             <RichTextTable />
             <RichTextColumn />
             <RichTextDetails />
-            <span className="envision-rte-label">Rich text</span>
           </div>
         ) : null}
-        <EditorContent editor={editor} className="envision-rte-content" />
+        <EditorContent
+          editor={editor}
+          className="envision-rte-content"
+          onMouseDown={
+            expanded
+              ? (event) => {
+                  const el = event.currentTarget
+                  if (event.button !== 0 || event.target !== el) return
+                  const rect = el.getBoundingClientRect()
+                  if (
+                    event.clientX >= rect.left + el.clientWidth ||
+                    event.clientY >= rect.top + el.clientHeight
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
+                  editor.commands.focus("end")
+                }
+              : undefined
+          }
+        />
         <RichTextBubbleText buttonBubble={selectionControls} />
         <RichTextBubbleLink />
         <RichTextBubbleImage />
@@ -273,11 +286,13 @@ export default function DescriptionEditor({
       <EditorImageDialog
         editor={editor}
         publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
         publicOnlyReason={publicImagesReason}
       />
       <EditorExcalidrawDialog
         editor={editor}
         publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
         publicOnlyReason={publicImagesReason}
       />
       {/* Outside the provider: the package redefines the colour variables
@@ -285,7 +300,7 @@ export default function DescriptionEditor({
       {plain && !expanded ? (
         <div
           aria-hidden
-          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-focus-within/field:flex group-has-[.is-editor-empty]/field:flex"
+          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-has-[.is-editor-empty]/field:flex"
           onMouseDown={(event) => {
             event.preventDefault()
             editor.commands.focus("end")

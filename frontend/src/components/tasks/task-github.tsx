@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useSWRConfig } from "frappe-react-sdk"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   CheckIcon,
   CircleAlertIcon,
@@ -19,9 +19,11 @@ import { RailGroup } from "@/components/record-detail"
 import { Button } from "@/components/ui/button"
 import { useServerAction } from "@/hooks/use-server-action"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useInvalidate } from "@/lib/frappe-query"
 import {
   LINK_STATE_LABELS,
   isActiveLink,
+  taskGitHubKey,
   useTaskGitHub,
   type LinkState,
   type TaskGitHub,
@@ -65,8 +67,9 @@ export function TaskGitHubPanel({
   /** The Project's name (its id). */
   project: string
 }) {
-  const { mutate: revalidate } = useSWRConfig()
-  const { data, error, isLoading, mutate } = useTaskGitHub(task)
+  const queryClient = useQueryClient()
+  const revalidate = useInvalidate()
+  const { data, error, isLoading, refetch } = useTaskGitHub(task)
   const view = data?.message
 
   const retry = useServerAction<{ message: TaskGitHub }>(
@@ -91,12 +94,12 @@ export function TaskGitHubPanel({
     void retry.run(
       { task },
       {
-        onSuccess: async (response) => {
-          await mutate(response, { revalidate: false })
+        onSuccess: (response) => {
+          queryClient.setQueryData(taskGitHubKey(task), response)
           void revalidate(taskActivityKey(task))
         },
         // A refusal usually means the state moved on: show the current one.
-        onError: () => void mutate(),
+        onError: () => void refetch(),
       }
     )
   }
@@ -114,7 +117,7 @@ export function TaskGitHubPanel({
           variant="ghost"
           size="sm"
           className="self-start"
-          onClick={() => void mutate()}
+          onClick={() => void refetch()}
         >
           Try again
         </Button>

@@ -310,8 +310,11 @@ export const CreateLinkForm = withForm({
             <div className="flex flex-col gap-1">
               <span className="text-sm">Changes stay in your link draft</span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="createLink.collapseDescription" /> to
-                return to the form · Your link isn’t added yet
+                <span className="max-md:hidden">
+                  <HotkeyText command="createLink.collapseDescription" /> to
+                  return to the form ·{" "}
+                </span>
+                Your link isn’t added yet
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />
@@ -323,9 +326,9 @@ export const CreateLinkForm = withForm({
               aria-live="polite"
             >
               {state === "ready" ? (
-                <>
+                <span className="max-md:hidden">
                   <HotkeyText command="createLink.submit" /> to add
-                </>
+                </span>
               ) : state === "creating" ? (
                 "Adding the link…"
               ) : null}

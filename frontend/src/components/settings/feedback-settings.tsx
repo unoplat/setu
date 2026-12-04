@@ -1,10 +1,6 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
-import {
-  useFrappeAuth,
-  useFrappePostCall,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -39,8 +35,10 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group"
+import { useCurrentUser } from "@/lib/auth"
 import { useFeedbackStatus, type FeedbackStatus } from "@/lib/feedback"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 
 import {
   enrollEmailFormOptions,
@@ -60,7 +58,7 @@ import {
 } from "./feedback-settings-store"
 
 export function FeedbackSettings() {
-  const { data, error, isLoading, mutate } = useFeedbackStatus()
+  const { data, error, isLoading, refetch } = useFeedbackStatus()
   const status = data?.message
 
   return (
@@ -89,13 +87,13 @@ export function FeedbackSettings() {
             {frappeErrorMessage(error)}
           </p>
           <div>
-            <Button variant="outline" size="sm" onClick={() => void mutate()}>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
               Retry
             </Button>
           </div>
         </div>
       ) : status?.can_manage ? (
-        <ManageFeedback status={status} onRefresh={() => mutate()} />
+        <ManageFeedback status={status} onRefresh={() => refetch()} />
       ) : (
         <p className="text-sm text-muted-foreground">
           An administrator can connect Envision feedback for this site.
@@ -189,10 +187,10 @@ function EnrollEmailForm({
   editingEmail: boolean
   onRefresh: Refresh
 }) {
-  const { currentUser } = useFrappeAuth()
+  const { currentUser } = useCurrentUser()
   const prefilledUserEmail = prefillableEmail(currentUser)
   const actions = useFeedbackSettingsActions()
-  const startCall = useFrappePostCall<{ message: FeedbackStatus }>(
+  const startCall = useFrappePost<{ message: FeedbackStatus }>(
     "setu.api.feedback.start_enrollment"
   )
 
@@ -367,10 +365,10 @@ function VerifyCodeForm({
     Math.max(0, Math.ceil((resendAvailableAt - now) / 1000))
   )
 
-  const startCall = useFrappePostCall<{ message: FeedbackStatus }>(
+  const startCall = useFrappePost<{ message: FeedbackStatus }>(
     "setu.api.feedback.start_enrollment"
   )
-  const completeCall = useFrappePostCall<{ message: FeedbackStatus }>(
+  const completeCall = useFrappePost<{ message: FeedbackStatus }>(
     "setu.api.feedback.complete_enrollment"
   )
 
@@ -506,7 +504,7 @@ function ConnectedCard({
   onRefresh: Refresh
 }) {
   const actions = useFeedbackSettingsActions()
-  const disconnectCall = useFrappePostCall<{ message: FeedbackStatus }>(
+  const disconnectCall = useFrappePost<{ message: FeedbackStatus }>(
     "setu.api.feedback.disconnect"
   )
   const [confirmingDisconnect, setConfirmingDisconnect] = React.useState(false)

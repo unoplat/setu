@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
 import { Link } from "@tanstack/react-router"
-import { useFrappePostCall, type FrappeError } from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { MessageSquareTextIcon, SettingsIcon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -25,6 +25,7 @@ import {
   type FeedbackSubmitResult,
 } from "@/lib/feedback"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 
 import { FeedbackForm } from "./feedback-form"
 import { feedbackFormOptions, useAppForm } from "./form"
@@ -234,7 +235,7 @@ function FeedbackDraft({
   const submissionIdRef = React.useRef(initialSubmissionId)
   const rotateOnEditRef = React.useRef(false)
 
-  const { call } = useFrappePostCall<{
+  const { call } = useFrappePost<{
     message: FeedbackSubmitResult
   }>("setu.api.feedback.submit")
 
