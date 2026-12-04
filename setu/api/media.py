@@ -244,6 +244,8 @@ def store_feedback_images(html: str, doctype: str, name: str) -> str:
 		return f"{prefix}{quote}{url}{quote}"
 
 	return _DATA_IMAGE.sub(replace, html)
+
+
 def store_image(
 	uri: str,
 	doctype: str,
