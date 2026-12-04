@@ -30,6 +30,8 @@ import { queryKeys } from "@/lib/query-keys"
 export interface Todo {
   name: string
   title: string
+  /** Linked Envision Todo List name, or null when "Not in a list". */
+  todo_list: string | null
   /** Rich text HTML from DescriptionEditor, or "" when empty. */
   description: string
   /** ISO day ("YYYY-MM-DD"), or null when unset. */
@@ -45,11 +47,29 @@ export interface Todo {
   modified: string
 }
 
-/** Matches the Frappe `Data` column limit on `Envision Todo.title`. */
+export interface TodoList {
+  name: string
+  title: string
+  /** Optional plain-text note shown under the list heading, or "". */
+  notes: string
+  open_count: number
+  done_count: number
+  total_count: number
+  /** ISO datetime with offset. */
+  creation: string
+  /** ISO datetime with offset. */
+  modified: string
+}
+
+/** Matches the Frappe `Data` column limit on `Envision Todo.title` and `Envision Todo List.title`. */
 export const TODO_TITLE_MAX_LENGTH = 140
+export const TODO_LIST_TITLE_MAX_LENGTH = 140
 
 /** The list: open todos + todos done in the last 7 days, as a bare array. */
 export const TODOS_KEY = queryKeys.todos.list
+
+/** The user's personal todo lists with all-time counts, as a bare array. */
+export const TODO_LISTS_KEY = queryKeys.todos.lists
 
 /** One todo, cached as Frappe sends it (`{ message }`). */
 export function todoKey(name: string) {
@@ -66,10 +86,25 @@ function fetchTodos(call: FrappeConfig["call"]) {
     .then((response) => response.message)
 }
 
+function fetchTodoLists(call: FrappeConfig["call"]) {
+  return call
+    .get<{ message: TodoList[] }>("setu.api.todo.list_todo_lists")
+    .then((response) => response.message)
+}
+
 /** Open todos + todos completed in the last 7 days, cached as the bare list. */
 export function useTodos() {
   const { call } = useFrappe()
   return useQuery({ queryKey: TODOS_KEY, queryFn: () => fetchTodos(call) })
+}
+
+/** Personal todo lists with all-time open/done counts, cached as a bare array. */
+export function useTodoLists() {
+  const { call } = useFrappe()
+  return useQuery({
+    queryKey: TODO_LISTS_KEY,
+    queryFn: () => fetchTodoLists(call),
+  })
 }
 
 /** Single todo detail (refetches on focus for conflict detection). */
@@ -133,6 +168,28 @@ function writeSaved(queryClient: QueryClient, saved: Todo) {
   })
 }
 
+/** Adjust cached open/done/total counts for one todo list optimistically. */
+function adjustListCounts(
+  queryClient: QueryClient,
+  listName: string | null | undefined,
+  delta: { open?: number; done?: number }
+) {
+  if (!listName) return
+  queryClient.setQueryData<TodoList[]>(TODO_LISTS_KEY, (current) =>
+    current?.map((list) => {
+      if (list.name !== listName) return list
+      const open_count = Math.max(0, list.open_count + (delta.open ?? 0))
+      const done_count = Math.max(0, list.done_count + (delta.done ?? 0))
+      return {
+        ...list,
+        open_count,
+        done_count,
+        total_count: open_count + done_count,
+      }
+    })
+  )
+}
+
 /**
  * Refetch the list only when no other todo mutation is still running
  * (called from a mutation's own onSettled, where it still counts as one).
@@ -143,6 +200,7 @@ function writeSaved(queryClient: QueryClient, saved: Todo) {
 function invalidateTodosWhenIdle(queryClient: QueryClient) {
   if (queryClient.isMutating({ mutationKey: TODO_MUTATIONS }) === 1) {
     void queryClient.invalidateQueries({ queryKey: TODOS_KEY })
+    void queryClient.invalidateQueries({ queryKey: TODO_LISTS_KEY })
   }
 }
 
@@ -159,6 +217,7 @@ export function useCreateTodo() {
       description?: string
       start_date?: string
       end_date?: string
+      todo_list?: string | null
     }) =>
       call
         .post<{ message: Todo }>("setu.api.todo.create_todo", {
@@ -166,6 +225,7 @@ export function useCreateTodo() {
           description: input.description || undefined,
           start_date: input.start_date || undefined,
           end_date: input.end_date || undefined,
+          todo_list: input.todo_list || undefined,
         })
         .then((response) => response.message),
     onSuccess: async (created) => {
@@ -173,6 +233,7 @@ export function useCreateTodo() {
       queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
         current ? [created, ...current] : [created]
       )
+      adjustListCounts(queryClient, created.todo_list, { open: 1 })
     },
     onSettled: () => invalidateTodosWhenIdle(queryClient),
   })
@@ -242,6 +303,7 @@ export function useSetTodoDone() {
           // A refetch in flight would land over the optimistic row.
           await Promise.all([
             queryClient.cancelQueries({ queryKey: TODOS_KEY }),
+            queryClient.cancelQueries({ queryKey: TODO_LISTS_KEY }),
             queryClient.cancelQueries({ queryKey: todoKey(target.name) }),
           ])
           const previous =
@@ -259,6 +321,13 @@ export function useSetTodoDone() {
             is_done: optimistic.is_done,
             completed_on: optimistic.completed_on,
           }))
+          if (previous.is_done !== nextDone) {
+            adjustListCounts(
+              queryClient,
+              previous.todo_list,
+              nextDone ? { open: -1, done: 1 } : { open: 1, done: -1 }
+            )
+          }
           return { previous, optimistic }
         },
         onSuccess: (saved) => {
@@ -270,13 +339,27 @@ export function useSetTodoDone() {
         onError: (error, { todo: target, done: nextDone }, context) => {
           if (context?.previous) {
             const { previous, optimistic } = context
+            let rolledBack = false
             // Only if the row still shows this call's change.
-            patchListItem(queryClient, target.name, (current) =>
-              current.is_done === optimistic.is_done &&
-              current.completed_on === optimistic.completed_on
-                ? previous
-                : current
-            )
+            patchListItem(queryClient, target.name, (current) => {
+              if (
+                current.is_done === optimistic.is_done &&
+                current.completed_on === optimistic.completed_on
+              ) {
+                rolledBack = true
+                return previous
+              }
+              return current
+            })
+            if (rolledBack && previous.is_done !== optimistic.is_done) {
+              adjustListCounts(
+                queryClient,
+                previous.todo_list,
+                optimistic.is_done
+                  ? { open: 1, done: -1 }
+                  : { open: -1, done: 1 }
+              )
+            }
             void queryClient.invalidateQueries({
               queryKey: todoKey(target.name),
             })
@@ -308,12 +391,32 @@ export function useUpdateTodo() {
       description?: string
       start_date?: string
       end_date?: string
+      todo_list?: string
       modified?: string
     }) =>
       call
         .post<{ message: Todo }>("setu.api.todo.update_todo", input)
         .then((response) => response.message),
-    onSuccess: (saved) => writeSaved(queryClient, saved),
+    onSuccess: (saved) => {
+      const previous =
+        queryClient
+          .getQueryData<Todo[]>(TODOS_KEY)
+          ?.find((item) => item.name === saved.name) ??
+        queryClient.getQueryData<{ message: Todo }>(todoKey(saved.name))
+          ?.message
+      writeSaved(queryClient, saved)
+      if (previous && previous.todo_list !== saved.todo_list) {
+        const deltaRemove = saved.is_done ? { done: -1 } : { open: -1 }
+        const deltaAdd = saved.is_done ? { done: 1 } : { open: 1 }
+        adjustListCounts(queryClient, previous.todo_list, deltaRemove)
+        adjustListCounts(queryClient, saved.todo_list, deltaAdd)
+      }
+    },
+    onSettled: (_data, _error, variables) => {
+      if (variables.todo_list !== undefined) {
+        invalidateTodosWhenIdle(queryClient)
+      }
+    },
   })
   return mutateAsync
 }
@@ -331,11 +434,99 @@ export function useDeleteTodo() {
         }>("setu.api.todo.delete_todo", { name })
         .then((response) => response.message),
     onSuccess: (_deleted, name) => {
+      const previous =
+        queryClient
+          .getQueryData<Todo[]>(TODOS_KEY)
+          ?.find((item) => item.name === name) ??
+        queryClient.getQueryData<{ message: Todo }>(todoKey(name))?.message
       queryClient.removeQueries({ queryKey: todoKey(name), exact: true })
       queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
         current?.filter((item) => item.name !== name)
       )
+      if (previous?.todo_list) {
+        adjustListCounts(
+          queryClient,
+          previous.todo_list,
+          previous.is_done ? { done: -1 } : { open: -1 }
+        )
+      }
     },
+    onSettled: () => invalidateTodosWhenIdle(queryClient),
+  })
+  return mutateAsync
+}
+
+/** Create a personal todo list and append it to the lists cache. */
+export function useCreateTodoList() {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "lists", "create"],
+    mutationFn: (input: { title: string; notes?: string }) =>
+      call
+        .post<{ message: TodoList }>("setu.api.todo.create_todo_list", {
+          title: input.title,
+          notes: input.notes || undefined,
+        })
+        .then((response) => response.message),
+    onSuccess: async (created) => {
+      await queryClient.cancelQueries({ queryKey: TODO_LISTS_KEY })
+      queryClient.setQueryData<TodoList[]>(TODO_LISTS_KEY, (current) =>
+        current ? [...current, created] : [created]
+      )
+    },
+    onSettled: () => invalidateTodosWhenIdle(queryClient),
+  })
+  return mutateAsync
+}
+
+/** Update a personal todo list's title and/or notes. */
+export function useUpdateTodoList() {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "lists", "update"],
+    mutationFn: (input: { name: string; title?: string; notes?: string }) =>
+      call
+        .post<{ message: TodoList }>("setu.api.todo.update_todo_list", input)
+        .then((response) => response.message),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<TodoList[]>(TODO_LISTS_KEY, (current) =>
+        current?.map((item) => (item.name === saved.name ? saved : item))
+      )
+    },
+  })
+  return mutateAsync
+}
+
+/** Permanently delete a personal todo list and every todo inside it. */
+export function useDeleteTodoList() {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationKey: ["todos", "lists", "delete"],
+    mutationFn: (name: string) =>
+      call
+        .post<{
+          message: { name: string; title: string; deleted_todos: number }
+        }>("setu.api.todo.delete_todo_list", { name })
+        .then((response) => response.message),
+    onSuccess: (_deleted, name) => {
+      const removedTodos =
+        queryClient
+          .getQueryData<Todo[]>(TODOS_KEY)
+          ?.filter((item) => item.todo_list === name) ?? []
+      for (const todo of removedTodos) {
+        queryClient.removeQueries({ queryKey: todoKey(todo.name), exact: true })
+      }
+      queryClient.setQueryData<Todo[]>(TODOS_KEY, (current) =>
+        current?.filter((item) => item.todo_list !== name)
+      )
+      queryClient.setQueryData<TodoList[]>(TODO_LISTS_KEY, (current) =>
+        current?.filter((item) => item.name !== name)
+      )
+    },
+    onSettled: () => invalidateTodosWhenIdle(queryClient),
   })
   return mutateAsync
 }
@@ -437,6 +628,88 @@ export function groupTodos(
       today: todayCount,
       overdue: overdueCount,
       doneThisWeek: doneThisWeekCount,
+    },
+  }
+}
+
+export interface TodoListGroup extends GroupedTodos {
+  /** Null represents the "Not in a list" section at the bottom. */
+  list: TodoList | null
+}
+
+export interface GroupedTodosByList {
+  lists: TodoListGroup[]
+  loose: TodoListGroup
+  totals: {
+    open: number
+    today: number
+    overdue: number
+    doneThisWeek: number
+    listCount: number
+    activeListCount: number
+    looseOpen: number
+  }
+}
+
+/**
+ * Partition todos into named list groups (preserving creation order) plus a
+ * trailing "Not in a list" group, with Overdue / Today / Upcoming / Done inside
+ * each group.
+ */
+export function groupTodosByList(
+  todos: readonly Todo[],
+  todoLists: readonly TodoList[],
+  pendingUndo: ReadonlySet<string> = new Set(),
+  now = new Date()
+): GroupedTodosByList {
+  const buckets = new Map<string, Todo[]>()
+  for (const list of todoLists) {
+    buckets.set(list.name, [])
+  }
+  const looseTodos: Todo[] = []
+
+  for (const todo of todos) {
+    const bucket = todo.todo_list ? buckets.get(todo.todo_list) : undefined
+    if (bucket) {
+      bucket.push(todo)
+    } else {
+      looseTodos.push(todo)
+    }
+  }
+
+  let open = 0
+  let today = 0
+  let overdue = 0
+  let doneThisWeek = 0
+  let activeListCount = 0
+
+  const lists: TodoListGroup[] = todoLists.map((list) => {
+    const grouped = groupTodos(buckets.get(list.name) ?? [], pendingUndo, now)
+    open += grouped.counts.open
+    today += grouped.counts.today
+    overdue += grouped.counts.overdue
+    doneThisWeek += grouped.counts.doneThisWeek
+    if (grouped.counts.open > 0) activeListCount += 1
+    return { list, ...grouped }
+  })
+
+  const looseGrouped = groupTodos(looseTodos, pendingUndo, now)
+  open += looseGrouped.counts.open
+  today += looseGrouped.counts.today
+  overdue += looseGrouped.counts.overdue
+  doneThisWeek += looseGrouped.counts.doneThisWeek
+
+  return {
+    lists,
+    loose: { list: null, ...looseGrouped },
+    totals: {
+      open,
+      today,
+      overdue,
+      doneThisWeek,
+      listCount: todoLists.length,
+      activeListCount,
+      looseOpen: looseGrouped.counts.open,
     },
   }
 }

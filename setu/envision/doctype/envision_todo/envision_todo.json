@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "title",
+  "todo_list",
   "description",
   "section_break_dates",
   "start_date",
@@ -24,6 +25,14 @@
    "in_list_view": 1,
    "label": "Title",
    "reqd": 1
+  },
+  {
+   "fieldname": "todo_list",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Todo List",
+   "options": "Envision Todo List",
+   "search_index": 1
   },
   {
    "fieldname": "description",
@@ -75,7 +84,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 19:19:00.000000",
+ "modified": "2026-12-04 11:20:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision Todo",

@@ -3,6 +3,7 @@ import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Checkbox } from "@/components/ui/checkbox"
+import { PopoverContent } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
 /**
@@ -178,11 +179,46 @@ function TodoDatesRowButton({
   )
 }
 
+/** Desktop "List" selector pill in TodoDetailPanel, highlighted while open. */
+function TodoListTriggerButton({
+  active = false,
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
+  active?: boolean
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={cn(
+        "w-fit max-w-full",
+        active && "border-primary ring-2 ring-primary/15",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+/** Flush popover surface hosting the searchable todo list command menu. */
+function TodoListPopoverContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof PopoverContent>) {
+  return (
+    <PopoverContent className={cn("w-64 gap-0 p-0", className)} {...props} />
+  )
+}
+
 export {
   TodoDateChipButton,
   TodoDateSlotButton,
   TodoDatesRowButton,
   TodoFabButton,
+  TodoListPopoverContent,
+  TodoListTriggerButton,
   TodoRangeCalendar,
   TodoTick,
 }

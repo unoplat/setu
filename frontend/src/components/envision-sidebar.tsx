@@ -11,6 +11,7 @@ import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
 import { NavUser } from "@/components/nav-user"
+import { NavTodoLists } from "@/components/todos/nav-todo-lists"
 import { UnreadBadge } from "@/components/unread-badge"
 import { NavMyTasksViews } from "@/components/views/nav-views"
 import {
@@ -51,6 +52,7 @@ const NAV: readonly NavItem[] = [
     to: "/todos",
     icon: <CircleCheckIcon />,
     command: "nav.todos",
+    sub: <NavTodoLists />,
   },
   { title: "Inbox", to: "/inbox", icon: <BellIcon />, command: "nav.inbox" },
   {

@@ -4,16 +4,22 @@ import { Link } from "@tanstack/react-router"
 import {
   ArrowRightIcon,
   CalendarIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   EllipsisIcon,
+  ListIcon,
   LockIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { TodoDatesRowButton, TodoTick } from "@/components/app-ui/todo-controls"
+import {
+  TodoDatesRowButton,
+  TodoListTriggerButton,
+  TodoTick,
+} from "@/components/app-ui/todo-controls"
 import {
   ConfirmDialog,
   ConfirmFooter,
@@ -31,6 +37,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
@@ -50,18 +57,22 @@ import {
   useDeleteTodo,
   useRefreshTodo,
   useTodo,
+  useTodoLists,
+  useTodos,
   useUpdateTodo,
   type Todo,
 } from "@/lib/todos"
 import { cn } from "@/lib/utils"
 
 import { TodoDateRangePicker } from "./todo-date-picker"
+import { TodoListPicker } from "./todo-list-picker"
 
 interface TodoFormValues {
   title: string
   description: string
   start_date: string
   end_date: string
+  todo_list: string
 }
 
 function todoValues(todo: Todo): TodoFormValues {
@@ -70,6 +81,7 @@ function todoValues(todo: Todo): TodoFormValues {
     description: todo.description,
     start_date: todo.start_date ?? "",
     end_date: todo.end_date ?? "",
+    todo_list: todo.todo_list ?? "",
   }
 }
 
@@ -120,10 +132,25 @@ export function TodoDetailPanel({
   const refreshTodo = useRefreshTodo()
   const updateTodo = useUpdateTodo()
   const deleteTodo = useDeleteTodo()
+  const { data: todoLists } = useTodoLists()
+  const { data: allTodos } = useTodos()
 
   const [expanded, setExpanded] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
+  const [listPickerOpen, setListPickerOpen] = React.useState(false)
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null)
+
+  const looseCount = React.useMemo(() => {
+    if (!allTodos) return 0
+    const listIds = new Set((todoLists ?? []).map((item) => item.name))
+    let count = 0
+    for (const item of allTodos) {
+      if (!item.is_done && (!item.todo_list || !listIds.has(item.todo_list))) {
+        count += 1
+      }
+    }
+    return count
+  }, [allTodos, todoLists])
 
   // Latest server `modified` for conflict checks, plus a one-shot flag when
   // the user picks "Keep mine" to overwrite a conflict.
@@ -173,16 +200,29 @@ export function TodoDetailPanel({
   )
 
   useScope("todo")
-  const inQuickAdd = useScopeStack().includes("todo-quick-add")
+  const scopeStack = useScopeStack()
+  const inOtherForm =
+    scopeStack.includes("todo-quick-add") ||
+    scopeStack.includes("todo-list-form")
   useCommand("todo.toggleDescription", () => setExpanded((value) => !value))
   useCommand("todo.collapseDescription", () => setExpanded(false), {
     enabled: expanded,
   })
-  useCommand("todo.save", () => void saveAll(), { enabled: !inQuickAdd })
+  useCommand("todo.save", () => void saveAll(), { enabled: !inOtherForm })
 
   const liveTitle = useSelector(form.store, (state) => state.values.title)
   const startDate = useStore(form.store, (state) => state.values.start_date)
   const endDate = useStore(form.store, (state) => state.values.end_date)
+  const currentListId = useStore(form.store, (state) => state.values.todo_list)
+
+  const currentList = React.useMemo(
+    () =>
+      currentListId
+        ? ((todoLists ?? []).find((item) => item.name === currentListId) ??
+          null)
+        : null,
+    [todoLists, currentListId]
+  )
 
   const dateHint = React.useMemo(
     () => formatTodoDetailHint(startDate, endDate, todo.is_done),
@@ -192,6 +232,11 @@ export function TodoDetailPanel({
   function handleDatesChange(next: { start_date: string; end_date: string }) {
     form.setFieldValue("start_date", next.start_date)
     form.setFieldValue("end_date", next.end_date)
+    void flush()
+  }
+
+  function handleListChange(nextList: string | null) {
+    form.setFieldValue("todo_list", nextList ?? "")
     void flush()
   }
 
@@ -224,6 +269,11 @@ export function TodoDetailPanel({
         <TooltipContent>Todo actions</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => setListPickerOpen(true)}>
+          <ListIcon />
+          Move to list…
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
           onClick={() => setDeleting(true)}
@@ -484,6 +534,56 @@ export function TodoDetailPanel({
                 ) : null}
               </div>
             )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              List
+            </span>
+
+            <TodoListPicker
+              value={currentListId || null}
+              lists={todoLists ?? []}
+              looseCount={looseCount}
+              open={listPickerOpen}
+              onOpenChange={setListPickerOpen}
+              onChange={handleListChange}
+              title="Move to list"
+              subtitle={liveTitle.trim() || todo.title}
+              trigger={
+                isPage ? (
+                  <TodoDatesRowButton>
+                    <span className="flex min-w-0 items-center gap-2.5 truncate">
+                      <ListIcon className="size-4 shrink-0 text-muted-foreground" />
+                      <span
+                        className={cn(
+                          "truncate font-medium",
+                          currentList
+                            ? "text-foreground"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {currentList ? currentList.title : "Not in a list"}
+                      </span>
+                    </span>
+                    <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                  </TodoDatesRowButton>
+                ) : (
+                  <TodoListTriggerButton active={listPickerOpen}>
+                    <ListIcon className="text-muted-foreground" />
+                    <span
+                      className={cn(
+                        "truncate",
+                        !currentList && "text-muted-foreground"
+                      )}
+                    >
+                      {currentList ? currentList.title : "Not in a list"}
+                    </span>
+                    <ChevronDownIcon className="size-3.5 text-muted-foreground" />
+                  </TodoListTriggerButton>
+                )
+              }
+            />
           </div>
 
           <form.Field name="description">

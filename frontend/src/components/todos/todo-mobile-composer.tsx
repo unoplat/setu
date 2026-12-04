@@ -2,6 +2,8 @@ import * as React from "react"
 import type { FrappeError } from "frappe-react-sdk"
 import {
   CalendarIcon,
+  ChevronDownIcon,
+  ListIcon,
   LoaderCircleIcon,
   Maximize2Icon,
   Minimize2Icon,
@@ -36,9 +38,11 @@ import {
   TODO_TITLE_MAX_LENGTH,
   useCreateTodo,
   type Todo,
+  type TodoList,
 } from "@/lib/todos"
 
 import { TodoDateRangePicker } from "./todo-date-picker"
+import { TodoListPicker } from "./todo-list-picker"
 
 const DescriptionEditor = React.lazy(
   () => import("@/components/create-project/description-editor")
@@ -54,10 +58,20 @@ const DescriptionEditor = React.lazy(
 export function TodoMobileComposer({
   open,
   onOpenChange,
+  lists = [],
+  looseCount = 0,
+  defaultList = null,
+  onOpenFab,
   onCreated,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  lists?: readonly TodoList[]
+  looseCount?: number
+  /** Pre-selected list when opened from "+ Add a todo" inside a list section. */
+  defaultList?: string | null
+  /** Called when the floating + button is tapped (defaults to opening with no list). */
+  onOpenFab?: () => void
   onCreated?: (todo: Todo) => void
 }) {
   const createTodo = useCreateTodo()
@@ -68,9 +82,21 @@ export function TodoMobileComposer({
   const [fullEditorOpen, setFullEditorOpen] = React.useState(false)
   const [startDate, setStartDate] = React.useState("")
   const [endDate, setEndDate] = React.useState("")
+  const [listOverride, setListOverride] = React.useState<
+    string | null | undefined
+  >(undefined)
   const [submitting, setSubmitting] = React.useState(false)
 
   const titleRef = React.useRef<HTMLTextAreaElement>(null)
+  const selectedList = listOverride === undefined ? defaultList : listOverride
+
+  const selectedListObj = React.useMemo(
+    () =>
+      selectedList
+        ? (lists.find((item) => item.name === selectedList) ?? null)
+        : null,
+    [lists, selectedList]
+  )
 
   const hasDates = Boolean(endDate)
   const canSubmit = Boolean(title.trim()) && !submitting
@@ -93,6 +119,12 @@ export function TodoMobileComposer({
     setFullEditorOpen(false)
     setStartDate("")
     setEndDate("")
+    setListOverride(undefined)
+  }
+
+  function handleDrawerOpenChange(next: boolean) {
+    if (!next) setListOverride(undefined)
+    onOpenChange(next)
   }
 
   function openFullEditor() {
@@ -122,6 +154,7 @@ export function TodoMobileComposer({
         description: html,
         start_date: startDate || undefined,
         end_date: endDate || undefined,
+        todo_list: selectedList ?? undefined,
       })
       reset()
       onOpenChange(false)
@@ -143,7 +176,13 @@ export function TodoMobileComposer({
             render={
               <TodoFabButton
                 aria-label="New todo"
-                onClick={() => onOpenChange(true)}
+                onClick={() => {
+                  if (onOpenFab) {
+                    onOpenFab()
+                  } else {
+                    onOpenChange(true)
+                  }
+                }}
               />
             }
           >
@@ -153,7 +192,7 @@ export function TodoMobileComposer({
         </Tooltip>
       </div>
 
-      <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
+      <Drawer open={open} onOpenChange={handleDrawerOpenChange} showSwipeHandle>
         <DrawerContent className="md:hidden">
           <form
             noValidate
@@ -163,8 +202,30 @@ export function TodoMobileComposer({
               void submit()
             }}
           >
-            <div className="flex shrink-0 items-center justify-between px-5 pt-2 pb-2">
-              <DrawerTitle>New todo</DrawerTitle>
+            <div className="flex shrink-0 items-center justify-between gap-2 px-5 pt-2 pb-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <DrawerTitle className="shrink-0">New todo</DrawerTitle>
+                <TodoListPicker
+                  value={selectedList}
+                  lists={lists}
+                  looseCount={looseCount}
+                  onChange={setListOverride}
+                  title="Choose list"
+                  trigger={
+                    <TodoDateChipButton
+                      active={Boolean(selectedListObj)}
+                      size="xs"
+                      className="max-w-44"
+                    >
+                      <ListIcon />
+                      <span className="truncate">
+                        {selectedListObj ? selectedListObj.title : "No list"}
+                      </span>
+                      <ChevronDownIcon className="size-3 opacity-70" />
+                    </TodoDateChipButton>
+                  }
+                />
+              </div>
               <Tooltip>
                 <TooltipTrigger
                   render={

@@ -83,6 +83,8 @@ export const queryKeys = {
     all: ["todos"] as const,
     /** Open todos + todos done in the last 7 days (bare Todo[]). */
     list: ["todos", "list"] as const,
+    /** Personal todo lists with all-time open/done counts (bare TodoList[]). */
+    lists: ["todos", "lists"] as const,
     detail: (name: string) => ["todos", "detail", name] as const,
   },
 

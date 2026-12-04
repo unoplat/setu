@@ -1,6 +1,11 @@
 import * as React from "react"
 import type { FrappeError } from "frappe-react-sdk"
-import { CalendarIcon, LoaderCircleIcon, PlusIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  ListIcon,
+  LoaderCircleIcon,
+  PlusIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { TodoDateChipButton } from "@/components/app-ui/todo-controls"
@@ -14,10 +19,12 @@ import {
   TODO_TITLE_MAX_LENGTH,
   useCreateTodo,
   type Todo,
+  type TodoList,
 } from "@/lib/todos"
 import { cn } from "@/lib/utils"
 
 import { TodoDateRangePicker } from "./todo-date-picker"
+import { TodoListPicker } from "./todo-list-picker"
 
 /**
  * Desktop inline quick-add composer at the top of My todos. Hidden on phones,
@@ -29,24 +36,59 @@ import { TodoDateRangePicker } from "./todo-date-picker"
  */
 export function TodoQuickAdd({
   inputRef,
+  lists = [],
+  looseCount = 0,
+  fixedList,
+  defaultExpanded = false,
   onCreated,
+  onCancel,
 }: {
   inputRef?: React.RefObject<HTMLInputElement | null>
+  lists?: readonly TodoList[]
+  looseCount?: number
+  /**
+   * When defined (including `null` for "Not in a list"), pins created todos to
+   * that list and hides the list chip (used by inline "+ Add a todo" inside a
+   * list section).
+   */
+  fixedList?: string | null
+  defaultExpanded?: boolean
   onCreated?: (todo: Todo) => void
+  onCancel?: () => void
 }) {
+  const isFixedList = fixedList !== undefined
   const createTodo = useCreateTodo()
-  const [focused, setFocused] = React.useState(false)
-  const [expanded, setExpanded] = React.useState(false)
+  const [focused, setFocused] = React.useState(defaultExpanded)
+  const [expanded, setExpanded] = React.useState(defaultExpanded)
   const [pickerOpen, setPickerOpen] = React.useState(false)
+  const [listPickerOpen, setListPickerOpen] = React.useState(false)
   const [title, setTitle] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [startDate, setStartDate] = React.useState("")
   const [endDate, setEndDate] = React.useState("")
+  const [selectedList, setSelectedList] = React.useState<string | null>(
+    fixedList ?? null
+  )
   const [submitting, setSubmitting] = React.useState(false)
 
   const containerRef = React.useRef<HTMLFormElement>(null)
   const localTitleRef = React.useRef<HTMLInputElement>(null)
   const titleRef = inputRef ?? localTitleRef
+
+  React.useEffect(() => {
+    if (defaultExpanded) {
+      titleRef.current?.focus()
+    }
+  }, [defaultExpanded, titleRef])
+
+  const effectiveList = isFixedList ? fixedList : selectedList
+  const selectedListObj = React.useMemo(
+    () =>
+      effectiveList
+        ? (lists.find((item) => item.name === effectiveList) ?? null)
+        : null,
+    [lists, effectiveList]
+  )
 
   const hasDates = Boolean(endDate)
   const canSubmit = Boolean(title.trim()) && !submitting
@@ -56,7 +98,9 @@ export function TodoQuickAdd({
     setDescription("")
     setStartDate("")
     setEndDate("")
+    if (!isFixedList) setSelectedList(null)
     setPickerOpen(false)
+    setListPickerOpen(false)
     setExpanded(false)
   }
 
@@ -70,12 +114,15 @@ export function TodoQuickAdd({
         description: plainTextToHtml(description),
         start_date: startDate || undefined,
         end_date: endDate || undefined,
+        todo_list: effectiveList ?? undefined,
       })
       setTitle("")
       setDescription("")
       setStartDate("")
       setEndDate("")
+      if (!isFixedList) setSelectedList(null)
       setPickerOpen(false)
+      setListPickerOpen(false)
       onCreated?.(created)
       titleRef.current?.focus()
     } catch (error) {
@@ -91,24 +138,59 @@ export function TodoQuickAdd({
     const next = event.relatedTarget as Node | null
     if (next && containerRef.current?.contains(next)) return
     setFocused(false)
-    if (pickerOpen) return
-    if (!title.trim() && !description.trim() && !startDate && !endDate) {
-      setExpanded(false)
+    if (pickerOpen || listPickerOpen) return
+    if (
+      !title.trim() &&
+      !description.trim() &&
+      !startDate &&
+      !endDate &&
+      (isFixedList || !selectedList)
+    ) {
+      if (defaultExpanded && onCancel) {
+        onCancel()
+      } else {
+        setExpanded(false)
+      }
     }
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLFormElement>) {
-    if (event.key === "Escape" && !pickerOpen) {
+    if (event.key === "Escape" && !pickerOpen && !listPickerOpen) {
       event.preventDefault()
       reset()
       titleRef.current?.blur()
+      onCancel?.()
     }
   }
 
-  useScope("todo-quick-add", focused || pickerOpen)
+  useScope("todo-quick-add", focused || pickerOpen || listPickerOpen)
   useCommand("todo.quickAdd", () => void submit(), {
-    enabled: focused && !pickerOpen,
+    enabled: focused && !pickerOpen && !listPickerOpen,
   })
+
+  const listChip = !isFixedList ? (
+    <TodoListPicker
+      value={selectedList}
+      lists={lists}
+      looseCount={looseCount}
+      open={listPickerOpen}
+      onOpenChange={setListPickerOpen}
+      onChange={setSelectedList}
+      align={expanded ? "start" : "end"}
+      trigger={
+        <TodoDateChipButton
+          active={Boolean(selectedListObj)}
+          size="xs"
+          onClick={() => setExpanded(true)}
+        >
+          <ListIcon />
+          <span className="max-w-32 truncate">
+            {selectedListObj ? selectedListObj.title : "No list"}
+          </span>
+        </TodoDateChipButton>
+      }
+    />
+  ) : null
 
   const dateChip = (
     <TodoDateChipButton
@@ -176,18 +258,21 @@ export function TodoQuickAdd({
           className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
         {expanded ? null : (
-          <TodoDateRangePicker
-            startDate={startDate}
-            endDate={endDate}
-            open={pickerOpen}
-            onOpenChange={setPickerOpen}
-            onChange={({ start_date, end_date }) => {
-              setStartDate(start_date)
-              setEndDate(end_date)
-            }}
-            align="end"
-            trigger={dateChip}
-          />
+          <div className="flex shrink-0 items-center gap-1.5">
+            {listChip}
+            <TodoDateRangePicker
+              startDate={startDate}
+              endDate={endDate}
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              onChange={({ start_date, end_date }) => {
+                setStartDate(start_date)
+                setEndDate(end_date)
+              }}
+              align="end"
+              trigger={dateChip}
+            />
+          </div>
         )}
       </div>
 
@@ -203,18 +288,21 @@ export function TodoQuickAdd({
             className="w-full bg-transparent text-compact text-foreground outline-none placeholder:text-muted-foreground/80"
           />
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <TodoDateRangePicker
-              startDate={startDate}
-              endDate={endDate}
-              open={pickerOpen}
-              onOpenChange={setPickerOpen}
-              onChange={({ start_date, end_date }) => {
-                setStartDate(start_date)
-                setEndDate(end_date)
-              }}
-              align="start"
-              trigger={dateChip}
-            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {listChip}
+              <TodoDateRangePicker
+                startDate={startDate}
+                endDate={endDate}
+                open={pickerOpen}
+                onOpenChange={setPickerOpen}
+                onChange={({ start_date, end_date }) => {
+                  setStartDate(start_date)
+                  setEndDate(end_date)
+                }}
+                align="start"
+                trigger={dateChip}
+              />
+            </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-muted-foreground max-md:hidden">
                 Esc to cancel

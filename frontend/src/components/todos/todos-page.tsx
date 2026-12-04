@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CircleCheckIcon,
+  ListPlusIcon,
   MenuIcon,
   PlusIcon,
   RotateCwIcon,
@@ -40,9 +41,25 @@ import {
 } from "@/components/ui/tooltip"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import { groupTodos, useSetTodoDone, useTodos, type Todo } from "@/lib/todos"
+import {
+  groupTodos,
+  groupTodosByList,
+  useSetTodoDone,
+  useTodoLists,
+  useTodos,
+  type Todo,
+} from "@/lib/todos"
 import { cn } from "@/lib/utils"
 
+import { TodoListFormDrawer, TodoListInlineForm } from "./todo-list-form"
+import {
+  LOOSE_LIST_KEY,
+  readCollapsedLists,
+  subscribeTodoListJump,
+  todoListDomId,
+  writeCollapsedLists,
+} from "./todo-list-jump"
+import { TodoListSection } from "./todo-list-section"
 import { TodoMobileComposer } from "./todo-mobile-composer"
 import { TodoQuickAdd } from "./todo-quick-add"
 import { TodoRow } from "./todo-row"
@@ -57,6 +74,7 @@ export function TodosPage() {
   const { toggleSidebar } = useSidebar()
   const isMobile = useIsMobile()
   const { data: todos, error, isLoading, refetch } = useTodos()
+  const { data: todoLists } = useTodoLists()
   const setTodoDone = useSetTodoDone()
   const detailMatch = useMatch({
     from: "/_authenticated/_shell/todos/$todo",
@@ -65,7 +83,12 @@ export function TodosPage() {
   const selectedName = detailMatch?.params.todo ?? null
 
   const [showDone, setShowDone] = React.useState(false)
+  const [creatingList, setCreatingList] = React.useState(false)
   const [mobileAddOpen, setMobileAddOpen] = React.useState(false)
+  const [mobileAddList, setMobileAddList] = React.useState<string | null>(null)
+  const [collapsedLists, setCollapsedLists] = React.useState<Set<string>>(() =>
+    readCollapsedLists()
+  )
   const [pendingUndoIds, setPendingUndoIds] = React.useState<string[]>([])
 
   const quickAddInputRef = React.useRef<HTMLInputElement>(null)
@@ -141,6 +164,67 @@ export function TodosPage() {
     [handleToggleDone, clearUndoTimer]
   )
 
+  React.useEffect(() => {
+    return subscribeTodoListJump((listKey) => {
+      setCollapsedLists((current) => {
+        if (!current.has(listKey)) return current
+        const next = new Set(current)
+        next.delete(listKey)
+        writeCollapsedLists(next)
+        return next
+      })
+      requestAnimationFrame(() => {
+        const target = document.getElementById(todoListDomId(listKey))
+        target?.scrollIntoView({ behavior: "smooth", block: "start" })
+      })
+    })
+  }, [])
+
+  const toggleListCollapsed = React.useCallback((listKey: string) => {
+    setCollapsedLists((current) => {
+      const next = new Set(current)
+      if (next.has(listKey)) {
+        next.delete(listKey)
+      } else {
+        next.add(listKey)
+      }
+      writeCollapsedLists(next)
+      return next
+    })
+  }, [])
+
+  const handleMobileAddInList = React.useCallback((listName: string | null) => {
+    setMobileAddList(listName)
+    setMobileAddOpen(true)
+  }, [])
+
+  const handleListDeleted = React.useCallback(
+    (deletedListName: string) => {
+      setCollapsedLists((current) => {
+        if (!current.has(deletedListName)) return current
+        const next = new Set(current)
+        next.delete(deletedListName)
+        writeCollapsedLists(next)
+        return next
+      })
+      if (todos) {
+        for (const item of todos) {
+          if (item.todo_list === deletedListName) {
+            clearUndoTimer(item.name)
+            if (selectedName === item.name) {
+              void navigate({
+                to: "/todos",
+                replace: true,
+                ignoreBlocker: true,
+              })
+            }
+          }
+        }
+      }
+    },
+    [todos, selectedName, clearUndoTimer, navigate]
+  )
+
   const pendingUndoSet = React.useMemo(
     () => new Set(pendingUndoIds),
     [pendingUndoIds]
@@ -149,6 +233,16 @@ export function TodosPage() {
     () => groupTodos(todos ?? [], pendingUndoSet),
     [todos, pendingUndoSet]
   )
+  const groupedByList = React.useMemo(
+    () => groupTodosByList(todos ?? [], todoLists ?? [], pendingUndoSet),
+    [todos, todoLists, pendingUndoSet]
+  )
+  const hasLists = (todoLists?.length ?? 0) > 0
+  const hasLooseSection =
+    groupedByList.loose.overdue.length > 0 ||
+    groupedByList.loose.today.length > 0 ||
+    groupedByList.loose.upcoming.length > 0 ||
+    (showDone && groupedByList.loose.done.length > 0)
   const todayHeadingDate = React.useMemo(
     () => format(new Date(), "EEE, MMM d"),
     []
@@ -158,7 +252,8 @@ export function TodosPage() {
     grouped.overdue.length > 0 ||
     grouped.today.length > 0 ||
     grouped.upcoming.length > 0
-  const isCompletelyEmpty = !hasOpenRows && grouped.done.length === 0
+  const isCompletelyEmpty =
+    !hasLists && !hasOpenRows && grouped.done.length === 0
 
   return (
     <TodosLayoutContext.Provider value={layoutContext}>
@@ -192,25 +287,43 @@ export function TodosPage() {
             My todos
           </h1>
         </div>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant={showDone ? "secondary" : "ghost"}
-                size="icon-touch"
-                aria-label={showDone ? "Hide done" : "Show done"}
-                aria-pressed={showDone}
-                onClick={() => setShowDone((value) => !value)}
-              />
-            }
-          >
-            <CircleCheckIcon className="size-5" strokeWidth={1.75} />
-          </TooltipTrigger>
-          <TooltipContent>
-            {showDone ? "Hide done" : "Show done"}
-          </TooltipContent>
-        </Tooltip>
+        <div className="flex shrink-0 items-center">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-touch"
+                  aria-label="New list"
+                  onClick={() => setCreatingList(true)}
+                />
+              }
+            >
+              <ListPlusIcon className="size-5" strokeWidth={1.75} />
+            </TooltipTrigger>
+            <TooltipContent>New list</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant={showDone ? "secondary" : "ghost"}
+                  size="icon-touch"
+                  aria-label={showDone ? "Hide done" : "Show done"}
+                  aria-pressed={showDone}
+                  onClick={() => setShowDone((value) => !value)}
+                />
+              }
+            >
+              <CircleCheckIcon className="size-5" strokeWidth={1.75} />
+            </TooltipTrigger>
+            <TooltipContent>
+              {showDone ? "Hide done" : "Show done"}
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </header>
 
       <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4 max-md:hidden">
@@ -255,8 +368,20 @@ export function TodosPage() {
                   Private to you.{" "}
                   <span className="font-medium text-foreground">
                     {grouped.counts.open} open
-                  </span>{" "}
-                  · {grouped.counts.today} today ·{" "}
+                  </span>
+                  {hasLists && groupedByList.totals.activeListCount > 0 ? (
+                    <>
+                      {" "}
+                      in {groupedByList.totals.activeListCount}{" "}
+                      {groupedByList.totals.activeListCount === 1
+                        ? "list"
+                        : "lists"}
+                      {groupedByList.totals.looseOpen > 0
+                        ? ` and ${groupedByList.totals.looseOpen} loose`
+                        : ""}
+                    </>
+                  ) : null}{" "}
+                  ·{" "}
                   <span
                     className={
                       grouped.counts.overdue > 0
@@ -265,22 +390,43 @@ export function TodosPage() {
                     }
                   >
                     {grouped.counts.overdue} overdue
-                  </span>
+                  </span>{" "}
+                  · {grouped.counts.today} today
                 </p>
               </div>
-              <Button
-                type="button"
-                variant={showDone ? "secondary" : "outline"}
-                size="sm"
-                aria-pressed={showDone}
-                onClick={() => setShowDone((value) => !value)}
-              >
-                <CircleCheckIcon />
-                Show done
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant={showDone ? "secondary" : "outline"}
+                  size="sm"
+                  aria-pressed={showDone}
+                  onClick={() => setShowDone((value) => !value)}
+                >
+                  <CircleCheckIcon />
+                  Show done
+                </Button>
+                <ActionButton
+                  tone="inverse"
+                  onClick={() => setCreatingList(true)}
+                >
+                  <PlusIcon data-icon="inline-start" />
+                  New list
+                </ActionButton>
+              </div>
             </div>
 
-            <TodoQuickAdd inputRef={quickAddInputRef} />
+            <TodoQuickAdd
+              inputRef={quickAddInputRef}
+              lists={todoLists ?? []}
+              looseCount={groupedByList.totals.looseOpen}
+            />
+
+            {creatingList && !isMobile ? (
+              <TodoListInlineForm
+                onSaved={() => setCreatingList(false)}
+                onCancel={() => setCreatingList(false)}
+              />
+            ) : null}
 
             {isLoading && !todos ? (
               <div className="flex flex-col gap-2 pt-2">
@@ -333,7 +479,7 @@ export function TodosPage() {
                     size="md"
                     onClick={() => {
                       if (isMobile) {
-                        setMobileAddOpen(true)
+                        handleMobileAddInList(null)
                       } else {
                         quickAddInputRef.current?.focus()
                       }
@@ -342,8 +488,55 @@ export function TodosPage() {
                     <PlusIcon data-icon="inline-start" />
                     Add a todo
                   </ActionButton>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setCreatingList(true)}
+                  >
+                    <ListPlusIcon />
+                    New list
+                  </Button>
                 </PageEmptyActions>
               </Empty>
+            ) : hasLists ? (
+              <div className="flex flex-col gap-8 pt-1">
+                {groupedByList.lists.map((group) => {
+                  const listKey = group.list!.name
+                  return (
+                    <TodoListSection
+                      key={listKey}
+                      group={group}
+                      collapsed={collapsedLists.has(listKey)}
+                      onToggleCollapse={() => toggleListCollapsed(listKey)}
+                      showDone={showDone}
+                      selectedName={selectedName}
+                      isMobile={isMobile}
+                      pendingUndoSet={pendingUndoSet}
+                      onSelectTodo={selectTodo}
+                      onToggleDone={handleToggleDone}
+                      onUndo={handleUndo}
+                      onMobileAddInList={handleMobileAddInList}
+                      onListDeleted={handleListDeleted}
+                    />
+                  )
+                })}
+
+                {hasLooseSection ? (
+                  <TodoListSection
+                    group={groupedByList.loose}
+                    collapsed={collapsedLists.has(LOOSE_LIST_KEY)}
+                    onToggleCollapse={() => toggleListCollapsed(LOOSE_LIST_KEY)}
+                    showDone={showDone}
+                    selectedName={selectedName}
+                    isMobile={isMobile}
+                    pendingUndoSet={pendingUndoSet}
+                    onSelectTodo={selectTodo}
+                    onToggleDone={handleToggleDone}
+                    onUndo={handleUndo}
+                    onMobileAddInList={handleMobileAddInList}
+                  />
+                ) : null}
+              </div>
             ) : (
               <div className="flex flex-col gap-6 pt-1">
                 {!hasOpenRows ? (
@@ -482,8 +675,17 @@ export function TodosPage() {
         <TodoMobileComposer
           open={mobileAddOpen}
           onOpenChange={setMobileAddOpen}
+          lists={todoLists ?? []}
+          looseCount={groupedByList.totals.looseOpen}
+          defaultList={mobileAddList}
+          onOpenFab={() => handleMobileAddInList(null)}
         />
       ) : null}
+
+      <TodoListFormDrawer
+        open={creatingList && isMobile}
+        onOpenChange={setCreatingList}
+      />
     </TodosLayoutContext.Provider>
   )
 }
