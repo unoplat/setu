@@ -36,6 +36,9 @@ import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
+import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
+import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
+import { ExcalidrawToolbarButton } from "@/components/editor-excalidraw/excalidraw-toolbar-button"
 import {
   EditorImageDialog,
   ImageToolbarButton,
@@ -45,10 +48,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
 
-import {
-  descriptionEditorOptions,
-  descriptionFieldEditorOptions,
-} from "./description-extensions"
+import { buildDescriptionEditorOptions } from "./description-extensions"
 import {
   editorDescription,
   replaceDocument,
@@ -86,8 +86,11 @@ export default function DescriptionEditor({
   expanded,
   plain = false,
   label = "Project description",
+  placeholder,
+  autoFocus = false,
   publicImagesOnly = false,
   privateImagesOnly = false,
+  publicImagesReason,
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -110,16 +113,25 @@ export default function DescriptionEditor({
   plain?: boolean
   /** The document's accessible name. */
   label?: string
-  /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
+  /** Optional custom placeholder text for non-project callers such as feedback. */
+  placeholder?: string
+  /** Focus the editor on initial mount in the compact layout. */
+  autoFocus?: boolean
+  /** Disallow private image uploads (GitHub-synced tasks or feedback). */
   publicImagesOnly?: boolean
   /** Force private image uploads (personal todos). */
   privateImagesOnly?: boolean
+  /** Optional explanation shown in image/drawing dialogs when `publicImagesOnly` is set. */
+  publicImagesReason?: string
 }) {
   const { resolvedTheme } = useTheme()
 
   // `value` follows every keystroke, but it only seeds the document: handing
   // the live value back to useEditor would re-apply the options on each render.
   const [initialContent] = React.useState(() => editorDescription(value))
+  const [editorOptions] = React.useState(() =>
+    buildDescriptionEditorOptions({ plain, placeholder })
+  )
   // Fixed for the editor's life, like the content: new options on a later
   // render would be re-applied to the editor.
   const [editorProps] = React.useState(() => ({
@@ -127,7 +139,7 @@ export default function DescriptionEditor({
   }))
 
   const editor = useEditor({
-    ...(plain ? descriptionFieldEditorOptions : descriptionEditorOptions),
+    ...editorOptions,
     content: initialContent,
     editorProps,
     // Only real edits emit an update, so an untouched editor never dirties
@@ -173,8 +185,8 @@ export default function DescriptionEditor({
 
   // Changing layout unmounts the control that asked for it, so bring focus
   // back to the document, where the selection is still in place. The compact
-  // layout leaves the first focus to the project name.
-  const focusedLayout = React.useRef(false)
+  // layout leaves the first focus to the project name unless `autoFocus` is set.
+  const focusedLayout = React.useRef<boolean | null>(autoFocus ? null : false)
   React.useEffect(() => {
     if (!editor || focusedLayout.current === expanded) return
     const frame = requestAnimationFrame(() => {
@@ -232,6 +244,7 @@ export default function DescriptionEditor({
             <span className="envision-rte-separator" />
             <RichTextLink />
             <ImageToolbarButton editor={editor} />
+            <ExcalidrawToolbarButton editor={editor} />
             <RichTextBlockquote />
             <RichTextHorizontalRule />
             <RichTextCodeBlock />
@@ -264,6 +277,7 @@ export default function DescriptionEditor({
         <RichTextBubbleText buttonBubble={selectionControls} />
         <RichTextBubbleLink />
         <RichTextBubbleImage />
+        <ExcalidrawImageBubble editor={editor} />
         <RichTextBubbleTable />
         <RichTextBubbleColumns />
         <RichTextBubbleCodeBlock />
@@ -273,6 +287,13 @@ export default function DescriptionEditor({
         editor={editor}
         publicOnly={publicImagesOnly}
         privateOnly={privateImagesOnly}
+        publicOnlyReason={publicImagesReason}
+      />
+      <EditorExcalidrawDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+        publicOnlyReason={publicImagesReason}
       />
       {/* Outside the provider: the package redefines the colour variables
           for everything inside it. Clicking the hint writes at the end. */}

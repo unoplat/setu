@@ -15,9 +15,12 @@ import { MatchedText, RecordIcon } from "@/components/search/search-parts"
 import {
   closePalette,
   setPaletteOpen,
+  setPaletteQuery,
   togglePalette,
   usePaletteOpen,
   usePaletteOpenChange,
+  usePaletteOpening,
+  usePaletteQuery,
 } from "@/components/search/store"
 import {
   Command,
@@ -38,6 +41,7 @@ import {
   useCommand,
   type CommandDefinition,
 } from "@/lib/commands"
+import { useFeedbackStatus } from "@/lib/feedback"
 import { displayHost } from "@/lib/links"
 import { useProjects } from "@/lib/projects"
 import {
@@ -75,13 +79,17 @@ const SEARCH_DELAY_MS = 150
 export function SearchPalette() {
   const open = usePaletteOpen()
   const { isMobile, openMobile, setOpenMobile } = useSidebar()
-  const [query, setQuery] = React.useState("")
+  const query = usePaletteQuery()
   const [selected, setSelected] = React.useState("")
   const navigate = useNavigate()
   const actions = useCommandActions()
   const { data: projects } = useProjects()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   // Counts openings, so an answer kept from an earlier one is never shown.
-  const [opening, setOpening] = React.useState(0)
+  const opening = usePaletteOpening()
   const settled = useDebounce(query, SEARCH_DELAY_MS)
   // On a phone the app regaining focus is mostly the keyboard closing.
   const search = useRecordSearch(settled, opening, {
@@ -89,17 +97,16 @@ export function SearchPalette() {
   })
   const queryClient = useQueryClient()
 
-  // Every open and close starts with an empty query. Opening also forgets
-  // every search answer: the cached data, and any request still in flight,
-  // so the first search of this opening is a new request and a late answer
-  // from before cannot land. The reset refetches only a query still on
-  // screen: none once the last closing's empty query has settled
-  // (SEARCH_DELAY_MS). It runs synchronously, ahead of any search this
-  // opening makes: the store calls this in the event that opens it,
-  // whichever control did.
+  // Every open and close starts with an empty query (the store clears it).
+  // Opening also forgets every search answer: the cached data, and any request
+  // still in flight, so the first search of this opening is a new request and
+  // a late answer from before cannot land. The reset refetches only a query
+  // still on screen: none once the last closing's empty query has settled
+  // (SEARCH_DELAY_MS). It runs synchronously, ahead of any search this opening
+  // makes: the store calls this in the event that opens it, whichever control
+  // did.
   usePaletteOpenChange((next) => {
     if (next) {
-      setOpening((count) => count + 1)
       void queryClient.resetQueries({ queryKey: SEARCH_KEYS })
       // On a phone the sidebar is a modal drawer; the palette replaces it
       // rather than opening over its focus trap.
@@ -109,7 +116,6 @@ export function SearchPalette() {
     } else {
       leaveSearchEntry()
     }
-    setQuery("")
   })
   usePhoneSearchHistory()
   // A phone layout that takes over while Search is open (a phone rotated to
@@ -132,7 +138,8 @@ export function SearchPalette() {
       (command) =>
         command.inPalette &&
         command.group === group &&
-        shows(command.title, [command.description])
+        (command.id !== "feedback.open" || feedbackAvailable) &&
+        shows(command.title, [command.description, ...(command.keywords ?? [])])
     ),
   })).filter((entry) => entry.commands.length > 0)
 
@@ -264,7 +271,7 @@ export function SearchPalette() {
         open={open}
         onOpenChange={setPaletteOpen}
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={setPaletteQuery}
         highlighted={highlighted}
         onHighlight={setSelected}
         projects={matchingProjects}
@@ -300,7 +307,7 @@ export function SearchPalette() {
       >
         <CommandInput
           value={query}
-          onValueChange={setQuery}
+          onValueChange={setPaletteQuery}
           placeholder="Search tasks, modules, milestones, links & actions…"
         />
         <CommandList className="max-h-[min(28rem,60vh)]">

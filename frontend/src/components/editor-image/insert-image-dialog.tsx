@@ -33,14 +33,17 @@ export function InsertImageDialog({
   onOpenChange,
   publicOnly = false,
   privateOnly = false,
+  publicOnlyReason,
 }: {
   editor: Editor
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Disallow private uploads (e.g. GitHub-synced tasks and subtasks). */
+  /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
   /** Force private uploads (e.g. personal todos). */
   privateOnly?: boolean
+  /** Optional explanation shown when `publicOnly` is set. */
+  publicOnlyReason?: string
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,6 +59,7 @@ export function InsertImageDialog({
             editor={editor}
             publicOnly={publicOnly}
             privateOnly={privateOnly}
+            publicOnlyReason={publicOnlyReason}
             onDone={() => onOpenChange(false)}
           />
         ) : null}
@@ -68,11 +72,13 @@ function InsertImageForm({
   editor,
   publicOnly,
   privateOnly,
+  publicOnlyReason,
   onDone,
 }: {
   editor: Editor
   publicOnly: boolean
   privateOnly: boolean
+  publicOnlyReason?: string
   onDone: () => void
 }) {
   const [tab, setTab] = React.useState<Tab>("upload")
@@ -183,6 +189,7 @@ function InsertImageForm({
               isPrivate={effectivePrivate}
               publicOnly={publicOnly}
               privateOnly={privateOnly}
+              publicOnlyReason={publicOnlyReason}
               onPrivateChange={setIsPrivate}
               disabled={reading}
             />
@@ -235,12 +242,14 @@ function VisibilityNotice({
   isPrivate,
   publicOnly,
   privateOnly,
+  publicOnlyReason,
   onPrivateChange,
   disabled,
 }: {
   isPrivate: boolean
   publicOnly: boolean
   privateOnly: boolean
+  publicOnlyReason?: string
   onPrivateChange: (value: boolean) => void
   disabled: boolean
 }) {
@@ -259,7 +268,8 @@ function VisibilityNotice({
         </span>
         <span className="text-xs text-muted-foreground">
           {publicOnly
-            ? "Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub."
+            ? (publicOnlyReason ??
+              "Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub.")
             : privateOnly
               ? "Images in personal todos are always stored privately."
               : isPrivate

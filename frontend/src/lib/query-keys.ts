@@ -106,6 +106,10 @@ export const queryKeys = {
     query: (text: string) => ["search", text] as const,
   },
 
+  feedback: {
+    status: ["feedback", "status"] as const,
+  },
+
   github: {
     connection: ["github", "connection"] as const,
     project: (project: string) => ["github", "project", project] as const,

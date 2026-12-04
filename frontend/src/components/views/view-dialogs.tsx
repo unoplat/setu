@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useSelector } from "@tanstack/react-form"
 import { useMatchRoute, useNavigate } from "@tanstack/react-router"
 import type { FrappeError } from "frappe-react-sdk"
 import { SquareCheckIcon, Trash2Icon } from "lucide-react"
@@ -21,6 +22,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  submitOnce,
+  useAppForm,
+  viewNameError,
+  viewNameFormOptions,
+  viewNameSchema,
+} from "@/components/views/form"
 import {
   closeDeleteView,
   closeRenameView,
@@ -77,32 +85,52 @@ function useLast<T>(value: T | null): T | null {
 function RenameViewForm({ target }: { target: ViewTarget }) {
   const id = React.useId()
   const revalidate = useInvalidate()
-  const [name, setName] = React.useState(target.view.view_name)
-  const [error, setError] = React.useState<string | null>(null)
-  const { call, loading } = useFrappePost<{ message: unknown }>(
+  const { call } = useFrappePost<{ message: unknown }>(
     "setu.api.view.update_view"
   )
-  const trimmed = name.trim()
-
-  async function rename(event: React.FormEvent) {
-    event.preventDefault()
-    if (loading || !trimmed) return
-    if (trimmed === target.view.view_name) {
-      closeRenameView()
-      return
-    }
-    setError(null)
-    try {
-      await call({ name: target.view.name, view_name: trimmed })
-      await revalidate(viewsKey(target.project))
-      closeRenameView()
-    } catch (caught) {
-      setError(frappeErrorMessage(caught as FrappeError))
-    }
-  }
+  // Keyed by the view (ViewDialogs), so the name starts from the saved one
+  // each time the dialog opens; no prop syncing.
+  const form = useAppForm({
+    ...viewNameFormOptions,
+    defaultValues: { view_name: target.view.view_name },
+    onSubmit: async ({ value, formApi }) => {
+      const { view_name } = viewNameSchema.parse(value)
+      if (view_name === target.view.view_name) {
+        closeRenameView()
+        return
+      }
+      try {
+        await call({ name: target.view.name, view_name })
+        await revalidate(viewsKey(target.project))
+        closeRenameView()
+      } catch (caught) {
+        // Cleared by the next edit of the name.
+        formApi.setErrorMap({
+          onSubmit: {
+            form: frappeErrorMessage(caught as FrappeError),
+            fields: {},
+          },
+        })
+      }
+    },
+  })
+  const submitting = useSelector(form.store, (state) => state.isSubmitting)
+  const empty = useSelector(
+    form.store,
+    (state) => !state.values.view_name.trim()
+  )
+  const error = useSelector(form.store, viewNameError)
 
   return (
-    <form onSubmit={(event) => void rename(event)} className="contents">
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        void submitOnce(form)
+      }}
+      className="contents"
+    >
       <DialogHeader>
         <DialogTitle>Rename view</DialogTitle>
         <DialogDescription>
@@ -111,20 +139,23 @@ function RenameViewForm({ target }: { target: ViewTarget }) {
       </DialogHeader>
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>Name</Label>
-        <Input
-          id={id}
-          autoFocus
-          autoComplete="off"
-          maxLength={140}
-          value={name}
-          onFocus={(event) => event.target.select()}
-          onChange={(event) => {
-            setName(event.target.value)
-            setError(null)
-          }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-        />
+        <form.Field name="view_name">
+          {(field) => (
+            <Input
+              id={id}
+              name={field.name}
+              autoFocus
+              autoComplete="off"
+              maxLength={140}
+              value={field.state.value}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `${id}-error` : undefined}
+            />
+          )}
+        </form.Field>
         {error ? (
           <p
             id={`${id}-error`}
@@ -139,13 +170,13 @@ function RenameViewForm({ target }: { target: ViewTarget }) {
         <Button
           type="button"
           variant="outline"
-          disabled={loading}
+          disabled={submitting}
           onClick={closeRenameView}
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={loading || !trimmed}>
-          {loading ? "Renaming…" : "Rename"}
+        <Button type="submit" disabled={submitting || empty}>
+          {submitting ? "Renaming…" : "Rename"}
         </Button>
       </DialogFooter>
     </form>

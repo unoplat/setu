@@ -3,10 +3,12 @@ import { Link, useRouter } from "@tanstack/react-router"
 import {
   BellIcon,
   CircleCheckIcon,
+  MessageSquareTextIcon,
   SettingsIcon,
   SquareCheckIcon,
 } from "lucide-react"
 
+import { openFeedback } from "@/components/feedback/store"
 import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
@@ -25,11 +27,13 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useFeedbackStatus } from "@/lib/feedback"
 import {
   useInboxCounts,
   useInboxEvents,
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
+import { EnvisionLogo } from "@/components/envision-logo"
 import { useProjects } from "@/lib/projects"
 import { useOpenTodoCount } from "@/lib/todos"
 
@@ -141,9 +145,14 @@ export function EnvisionSidebar({
   const { data: projects } = useProjects()
   const { data: counts } = useInboxCounts()
   const openTodos = useOpenTodoCount()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
+  const { isMobile, setOpenMobile } = useSidebar()
   const closeOnLinkTap = useCloseMobileSidebarOnNavigate()
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -151,13 +160,13 @@ export function EnvisionSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link to="/" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
-                E
-              </div>
-              <div className="grid flex-1 text-start text-sm leading-tight">
-                <span className="truncate font-medium">Envision</span>
-                <span className="truncate text-xs">Project work</span>
-              </div>
+              <EnvisionLogo
+                aria-hidden
+                className="size-8 rounded-lg ring-1 ring-sidebar-border"
+              />
+              <span className="flex-1 truncate text-start text-sm font-medium">
+                Envision
+              </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -168,6 +177,24 @@ export function EnvisionSidebar({
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
       <SidebarFooter onClick={closeOnLinkTap}>
+        {feedbackAvailable ? (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Submit feedback"
+                onClick={(event) => {
+                  const trigger = event.currentTarget
+                  if (isMobile) setOpenMobile(false)
+                  openFeedback(trigger)
+                }}
+                className="text-muted-foreground hover:text-sidebar-accent-foreground"
+              >
+                <MessageSquareTextIcon />
+                <span className="truncate">Submit feedback</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        ) : null}
         <NavUser />
       </SidebarFooter>
       <SidebarRail />

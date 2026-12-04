@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
+import { resetClientState } from "@/lib/client-state"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -40,8 +41,9 @@ export function NavUser() {
     .join("")
 
   async function handleLogout() {
-    // The session becomes Guest in the shared cache; App.tsx then re-runs the
-    // route guards, which redirect to login.
+    // Clear session-scoped client stores, then sign out so the shared cache
+    // becomes Guest and App.tsx re-runs the route guards to redirect to login.
+    resetClientState()
     await logout()
   }
 
