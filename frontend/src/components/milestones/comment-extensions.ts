@@ -21,11 +21,10 @@ import {
 
 const MAX_SUGGESTIONS = 8
 
-/** One row of Desk's mention search, frappe.desk.search.get_names_for_mentions. */
+/** One row of Envision's mention search, setu.api.user.search_mentions. */
 interface MentionCandidate {
   id: string
   value: string
-  is_group?: boolean
 }
 
 export interface MentionSuggestion {
@@ -34,10 +33,8 @@ export interface MentionSuggestion {
 }
 
 /**
- * Who "@" offers: the same search Desk's comment box uses, so it only lists
- * people with "Allowed In Mentions" on, who are also the only ones Frappe
- * notifies. User Groups are left out: Frappe expands a group only from
- * `data-is-group="true"`, which Tiptap's mention node does not write.
+ * Who "@" offers: enabled Envision members with "Allowed In Mentions" on
+ * (Decision D8), who are also the only ones Frappe notifies.
  * Rejects when the request fails, so a failed search isn't shown as nobody.
  */
 export async function searchMentions(
@@ -45,11 +42,10 @@ export async function searchMentions(
   query: string
 ): Promise<MentionSuggestion[]> {
   const response = await call.get<{ message: MentionCandidate[] }>(
-    "frappe.desk.search.get_names_for_mentions",
-    { search_term: query }
+    "setu.api.user.search_mentions",
+    { search_term: query, page_length: MAX_SUGGESTIONS }
   )
   return response.message
-    .filter((candidate) => !candidate.is_group)
     .slice(0, MAX_SUGGESTIONS)
     .map((candidate) => ({
       id: candidate.id,

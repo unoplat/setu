@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
 
+from setu.access import has_envision_access
 from setu.github import delta as github_delta
 
 # One Task's link to one GitHub Issue (docs/adr/0008). It holds the Issue's
@@ -48,11 +49,15 @@ class EnvisionGitHubIssueSync(Document):
 			frappe.throw(_("Delta has entries outside its vocabulary: {0}").format(", ".join(unknown)))
 
 
+def _can_read_issue_sync(user: str) -> bool:
+	return has_envision_access(user) or "System Manager" in frappe.get_roles(user)
+
+
 def has_permission(doc, ptype="read", user=None) -> bool:
-	"""Read-only, scoped to the Task (or, once it is cleared, the Project).
-	Any falsey return, including None, denies."""
+	"""Read-only, scoped to Envision members or System Managers who can read the Task
+	(or, once cleared, the Project). Any falsey return, including None, denies."""
 	user = user or frappe.session.user
-	if user == "Guest" or ptype not in ("read", "report"):
+	if not _can_read_issue_sync(user) or ptype not in ("read", "report"):
 		return False
 	if doc.task:
 		return bool(frappe.has_permission("Task", "read", doc=doc.task, user=user))
@@ -63,7 +68,7 @@ def get_permission_query_conditions(user=None):
 	"""Desk, REST lists and reports obey the same scope as reads: Frappe builds
 	the Task and Project subqueries, user permissions and sharing included."""
 	user = user or frappe.session.user
-	if user == "Guest" or not frappe.has_permission("Task", "read", user=user):
+	if not _can_read_issue_sync(user) or not frappe.has_permission("Task", "read", user=user):
 		return "1=0"
 	tasks = DatabaseQuery("Task", user=user).execute(
 		fields=["name"], order_by="", limit_page_length=0, run=False

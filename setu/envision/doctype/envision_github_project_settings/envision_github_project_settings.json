@@ -167,7 +167,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-04 12:00:00.000000",
+ "modified": "2026-12-04 11:40:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision GitHub Project Settings",
@@ -175,8 +175,12 @@
  "owner": "Administrator",
  "permissions": [
   {
-   "role": "System Manager",
-   "read": 1
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Envision Administrator"
   }
  ],
  "sort_field": "creation",

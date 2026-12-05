@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
+import { useFrappeAuth } from "frappe-react-sdk"
 import { BellIcon, SettingsIcon, SquareCheckIcon } from "lucide-react"
 
 import { NavMain, type NavItem } from "@/components/nav-main"
@@ -25,6 +26,7 @@ import {
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
 import { EnvisionLogo } from "@/components/envision-logo"
+import { useAccess } from "@/lib/access"
 import { useProjects } from "@/lib/projects"
 
 // Paper: "Projects Sidebar — Empty" (00 — Empty Projects), built on the
@@ -113,7 +115,11 @@ function useCloseMobileSidebarOnNavigate() {
 export function EnvisionSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
-  const { data: projects } = useProjects()
+  const { currentUser } = useFrappeAuth()
+  const { access } = useAccess(currentUser)
+  const canReadProjects = access?.canReadProjects ?? true
+  const canCreateProjects = access?.canCreateProjects ?? true
+  const { data: projects } = useProjects(canReadProjects)
   const { data: counts } = useInboxCounts()
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
@@ -139,7 +145,10 @@ export function EnvisionSidebar({
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
         <NavMain items={withUnread(counts?.message.unread ?? 0)} />
-        <NavProjects projects={projects ?? []} />
+        <NavProjects
+          projects={projects ?? []}
+          canCreate={canCreateProjects}
+        />
       </SidebarContent>
       <SidebarFooter onClick={closeOnLinkTap}>
         <NavUser />

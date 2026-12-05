@@ -73,7 +73,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-05 00:50:00.000000",
+ "modified": "2026-12-04 11:40:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision Link",
@@ -88,19 +88,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "System Manager",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Projects Manager",
+   "role": "Envision Administrator",
    "share": 1,
    "write": 1
   },
@@ -111,7 +99,7 @@
    "print": 1,
    "read": 1,
    "report": 1,
-   "role": "Projects User",
+   "role": "Envision User",
    "share": 1,
    "write": 1
   }

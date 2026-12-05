@@ -2,7 +2,10 @@ from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
+from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
+
+from setu.access import has_envision_access
 
 # A Link is a web address the team keeps with a project (its docs, dashboards,
 # design files), shown as a door on the project's Links board. ERPNext has no
@@ -46,3 +49,30 @@ def web_host(url: str) -> str:
 			frappe.ValidationError,
 		)
 	return host
+
+
+def has_permission(doc, ptype="read", user=None) -> bool:
+	"""Restrict role and share permissions by Envision access and Project access.
+	True lets Frappe continue checking role and user permissions; any falsey
+	return, including None, denies."""
+	user = user or frappe.session.user
+	if not has_envision_access(user):
+		return False
+	if not doc.project:
+		return ptype == "create"
+	return bool(frappe.has_permission("Project", "read", doc=doc.project, user=user))
+
+
+def get_permission_query_conditions(user=None):
+	"""Desk, REST lists and reports must obey the same Project scope as reads.
+
+	Let Frappe build the Project subquery, including user permissions, sharing
+	and ERPNext's own query hook, rather than duplicating its access model.
+	"""
+	user = user or frappe.session.user
+	if not has_envision_access(user) or not frappe.has_permission("Project", "read", user=user):
+		return "1=0"
+	query = DatabaseQuery("Project", user=user).execute(
+		fields=["name"], order_by="", limit_page_length=0, run=False
+	)
+	return f"`tabEnvision Link`.`project` in ({query})"

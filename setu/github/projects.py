@@ -21,6 +21,7 @@ import re
 import frappe
 from frappe import _
 
+from setu.access import is_envision_admin
 from setu.github import client, connection, delta, link_state, links, store
 from setu.github.client import GitHubError
 
@@ -32,7 +33,6 @@ ROUTE_FIELDS = [
 	"sync_enabled",
 	"activated_on",
 ]
-MANAGER_ROLES = ("System Manager", "Projects Manager")
 REPOSITORY_FIELDS = [
 	"name",
 	"full_name",
@@ -74,21 +74,18 @@ def inactive_message(reason: str) -> str:
 
 
 def is_route_manager() -> bool:
-	user = frappe.session.user
-	if user == "Guest":
-		return False
-	return user == "Administrator" or bool(set(MANAGER_ROLES) & set(frappe.get_roles(user)))
+	return is_envision_admin()
 
 
 def require_route_permission(project: str | None):
-	"""Changing a route needs a manager role AND write access to the Project.
+	"""Changing a route needs Envision Administrator AND write access to the Project.
 
 	A route whose Project is already gone (it should not exist; Project delete
 	removes it) may still be removed by a manager, so it can never be stuck.
 	"""
 	if not is_route_manager():
 		frappe.throw(
-			_("Only a System Manager or Projects Manager can change a project's GitHub repository."),
+			_("Only an Envision Administrator can change a project's GitHub repository."),
 			frappe.PermissionError,
 		)
 	if not project or not frappe.db.exists("Project", project):

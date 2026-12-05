@@ -1,7 +1,6 @@
 import * as React from "react"
 import {
   useFrappeAuth,
-  useFrappeGetDoc,
   useFrappePostCall,
   useSWRConfig,
 } from "frappe-react-sdk"
@@ -25,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAccess } from "@/lib/access"
 import type { Assignee } from "@/lib/assignees"
 import {
   useActivity,
@@ -334,10 +334,7 @@ function CommentComposer({
   onPosted: () => void
 }) {
   const { currentUser } = useFrappeAuth()
-  const { data: user } = useFrappeGetDoc<{
-    full_name?: string
-    user_image?: string | null
-  }>("User", currentUser ?? undefined, currentUser ? undefined : null)
+  const { access } = useAccess(currentUser)
   const [content, setContent] = React.useState("")
   const [focused, setFocused] = React.useState(false)
   // A new key mounts an empty editor once a comment is posted.
@@ -367,8 +364,8 @@ function CommentComposer({
 
   const me: Assignee = {
     name: currentUser ?? "",
-    full_name: user?.full_name ?? currentUser ?? "",
-    user_image: user?.user_image ?? null,
+    full_name: access?.fullName ?? currentUser ?? "",
+    user_image: access?.userImage ?? null,
   }
 
   return (

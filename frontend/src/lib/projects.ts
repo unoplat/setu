@@ -13,7 +13,7 @@ export const PROJECTS_KEY = "envision:projects"
  * Projects listed in the sidebar and on the Projects landing screen: open
  * projects flagged as managed in Envision.
  */
-export function useProjects() {
+export function useProjects(enabled = true) {
   return useFrappeGetDocList<ProjectSummary>(
     "Project",
     {
@@ -25,6 +25,6 @@ export function useProjects() {
       orderBy: { field: "modified", order: "desc" },
       limit: 50,
     },
-    PROJECTS_KEY
+    enabled ? PROJECTS_KEY : null
   )
 }

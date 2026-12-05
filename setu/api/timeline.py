@@ -7,6 +7,8 @@ from frappe.desk.form.document_follow import _follow_document
 from frappe.desk.form.load import add_comments, get_versions
 from frappe.utils import get_datetime, get_fullname, get_system_timezone, markdown, sanitize_html, strip_html
 
+from setu.access import validate_member_users
+from setu.github import bot as github_bot
 from setu.github import store
 
 # The Activity section of Envision's record pages (Paper: 06d, 07d): the same
@@ -208,6 +210,38 @@ def validate_quote(doc, method=None):
 	doc.envision_quote_content = sanitize_html(
 		original.content or "", always_sanitize=True, disallowed_tags=["form", "input", "button"]
 	)
+
+
+# Envision-owned record types whose comments may only @mention Envision members.
+ENVISION_COMMENT_DOCTYPES = ("Board Message", "Envision Module", "Envision Link")
+
+
+def validate_mentions(doc, method=None):
+	"""Comment validate hook (D8): on an Envision record, an @mention must name
+	an enabled Envision member. Frappe's ``Comment.after_insert`` notifies and
+	emails every mentioned user, so an unchecked mention would send Envision
+	content to someone outside Envision. Refusing here stops the comment before
+	``after_insert`` runs. Comments on Tasks of non-Envision projects, and
+	comments brought in from GitHub, are left alone."""
+	if doc.comment_type != "Comment" or not doc.content or github_bot.inbound():
+		return
+	if not is_envision_record(doc.reference_doctype, doc.reference_name):
+		return
+
+	from frappe.desk.notifications import extract_mentions
+
+	mentions = extract_mentions(doc.content)
+	if mentions:
+		validate_member_users(mentions, label=_("Mentioned user"))
+
+
+def is_envision_record(doctype: str | None, name: str | None) -> bool:
+	if doctype in ENVISION_COMMENT_DOCTYPES:
+		return True
+	if doctype != "Task" or not name:
+		return False
+	project = frappe.db.get_value("Task", name, "project")
+	return bool(project and frappe.db.get_value("Project", project, "envision_enabled"))
 
 
 def release_quotes(doc, method=None):

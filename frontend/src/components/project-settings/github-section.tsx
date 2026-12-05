@@ -48,8 +48,8 @@ import {
 } from "./enable-github-sync-dialog"
 
 // Project Settings → GitHub (docs/adr/0007, 0008). Everyone who can read
-// the Project sees its repository and how sync is doing. Only a System
-// Manager or Projects Manager with write access to it (`can_manage`, which
+// the Project sees its repository and how sync is doing. Only an Envision
+// Administrator with write access to it (`can_manage`, which
 // the server checks again on every action) connects a repository, turns
 // sync on after the warnings, turns it off, retries or disconnects. Connecting
 // never turns sync on, and nothing here changes a Task's repository.
@@ -108,8 +108,8 @@ export function GitHubSection({
       <ConnectRepository project={project} onConnected={show} />
     ) : (
       <p className="text-sm leading-5 text-muted-foreground">
-        This project isn't connected to a GitHub repository. A System Manager or
-        Projects Manager can connect one.
+        This project isn&apos;t connected to a GitHub repository. An Envision
+        Administrator can connect one.
       </p>
     )
   } else {
@@ -204,9 +204,9 @@ function ConnectRepository({
   if (!repositories.length) {
     return (
       <p className="text-sm leading-5 text-muted-foreground">
-        No repository is available. A System Manager connects this site's GitHub
-        App and gives it access to repositories in Settings → GitHub.
-        Repositories other projects use aren't listed.
+        No repository is available. An Envision Administrator connects this
+        site&apos;s GitHub App and gives it access to repositories in Settings →
+        GitHub. Repositories other projects use aren&apos;t listed.
       </p>
     )
   }

@@ -97,7 +97,7 @@ export function GitHubSettings({ result }: { result?: GitHubResult }) {
         <ManageGitHub connection={data.message} onRefresh={() => mutate()} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          A System Manager can connect GitHub for this site.
+          An Envision Administrator can connect GitHub for this site.
         </p>
       )}
     </section>
