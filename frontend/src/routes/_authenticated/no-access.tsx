@@ -1,5 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router"
-import { useFrappeAuth } from "frappe-react-sdk"
+import { createFileRoute } from "@tanstack/react-router"
 
 import { EnvisionLogo } from "@/components/envision-logo"
 import { Button } from "@/components/ui/button"
@@ -11,18 +10,19 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import { useLogout } from "@/lib/auth"
+import { resetClientState } from "@/lib/client-state"
 
 export const Route = createFileRoute("/_authenticated/no-access")({
   component: NoAccessPage,
 })
 
 function NoAccessPage() {
-  const router = useRouter()
-  const { logout } = useFrappeAuth()
+  const logout = useLogout()
 
   async function handleSignOut() {
+    resetClientState()
     await logout()
-    await router.invalidate()
   }
 
   return (

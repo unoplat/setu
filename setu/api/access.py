@@ -21,8 +21,12 @@ def get_access() -> dict:
 	permission to render the user menu.
 	"""
 	user = frappe.session.user
-	info = frappe.get_cached_value("User", user, ("full_name", "user_image")) or (user, None)
-	full_name, user_image = info
+	info = frappe.get_cached_value("User", user, ("full_name", "user_image", "user_type")) or (
+		user,
+		None,
+		None,
+	)
+	full_name, user_image, user_type = info
 	has_access = has_envision_access(user)
 	is_admin = is_envision_admin(user) if has_access else False
 	return {
@@ -35,4 +39,5 @@ def get_access() -> dict:
 		"role_label": envision_role_label(user),
 		"can_read_projects": bool(has_access and frappe.has_permission("Project", "read", user=user)),
 		"can_create_projects": bool(has_access and frappe.has_permission("Project", "create", user=user)),
+		"can_open_desk": bool(user == "Administrator" or user_type != "Website User"),
 	}

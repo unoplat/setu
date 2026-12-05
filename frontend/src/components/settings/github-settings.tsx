@@ -1,6 +1,5 @@
 import * as React from "react"
 import { Combobox } from "@base-ui/react/combobox"
-import { useFrappePostCall } from "frappe-react-sdk"
 import {
   ExternalLinkIcon,
   GitBranchIcon,
@@ -25,6 +24,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group"
+import { useServerAction } from "@/hooks/use-server-action"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
@@ -52,7 +52,7 @@ const CALLBACK_MESSAGES: Record<GitHubResult, string> = {
 }
 
 export function GitHubSettings({ result }: { result?: GitHubResult }) {
-  const { data, error, isLoading, mutate } = useGitHubConnection()
+  const { data, error, isLoading, refetch } = useGitHubConnection()
 
   return (
     <section className="grid gap-4" aria-labelledby="github-heading">
@@ -89,12 +89,15 @@ export function GitHubSettings({ result }: { result?: GitHubResult }) {
           <p role="alert" className="text-sm text-destructive">
             {frappeErrorMessage(error)}
           </p>
-          <Button variant="outline" size="sm" onClick={() => void mutate()}>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Retry
           </Button>
         </div>
       ) : data?.message.can_manage ? (
-        <ManageGitHub connection={data.message} onRefresh={() => mutate()} />
+        <ManageGitHub
+          connection={data.message}
+          onRefresh={() => refetch({ throwOnError: true })}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           An Envision Administrator can connect GitHub for this site.
@@ -184,18 +187,17 @@ function ManageGitHub({
   connection: ManagedGitHubConnection
   onRefresh: () => Promise<unknown>
 }) {
-  const create = useFrappePostCall<{ message: GitHubManifestSubmission }>(
+  const create = useServerAction<{ message: GitHubManifestSubmission }>(
     "setu.api.github.start_app_creation"
   )
-  const install = useFrappePostCall<{ message: { url: string } }>(
+  const install = useServerAction<{ message: { url: string } }>(
     "setu.api.github.get_install_url"
   )
-  const refresh = useFrappePostCall("setu.api.github.refresh_connection")
-  const rebind = useFrappePostCall("setu.api.github.confirm_site_url")
-  const disconnect = useFrappePostCall("setu.api.github.disconnect")
+  const refresh = useServerAction("setu.api.github.refresh_connection")
+  const rebind = useServerAction("setu.api.github.confirm_site_url")
+  const disconnect = useServerAction("setu.api.github.disconnect")
   const [confirmingDisconnect, setConfirmingDisconnect] = React.useState(false)
   const [confirmingRebind, setConfirmingRebind] = React.useState(false)
-  const [actionError, setActionError] = React.useState<string | null>(null)
   const [leaving, setLeaving] = React.useState(false)
 
   React.useEffect(() => {
@@ -206,6 +208,45 @@ function ManageGitHub({
     window.addEventListener("pageshow", onPageShow)
     return () => window.removeEventListener("pageshow", onPageShow)
   }, [])
+
+  /**
+   * After an action succeeds, load the connection again. A failed reload
+   * shows as that action's error: the action itself went through.
+   */
+  async function reload() {
+    await onRefresh().catch(() => {
+      throw new Error(
+        "The action completed, but connection status could not be refreshed. Reload this page."
+      )
+    })
+  }
+
+  const form = useAppForm({
+    defaultValues: { owner_type: "Organization", organization: "" },
+    onSubmit: async ({ value }) => {
+      if (leaving) return
+      // A refusal, or GitHub failing to open, shows as `create.error`.
+      await create.run(
+        {
+          owner_type: value.owner_type,
+          organization: value.organization.trim(),
+        },
+        {
+          onSuccess: (response) => {
+            setLeaving(true)
+            try {
+              submitGitHubManifest(response.message)
+            } catch (error) {
+              setLeaving(false)
+              throw error instanceof Error
+                ? error
+                : new Error("Could not open GitHub.")
+            }
+          },
+        }
+      )
+    },
+  })
 
   const busy =
     leaving ||
@@ -221,54 +262,12 @@ function ManageGitHub({
     (repository) => repository.available
   )
   const ready = !connection.configuration_error && !connection.url_changed
-  const requestError =
+  const actionError =
     create.error ||
     install.error ||
     refresh.error ||
     rebind.error ||
     disconnect.error
-
-  async function run(action: () => Promise<unknown>) {
-    setActionError(null)
-    try {
-      await action()
-    } catch {
-      // The SDK error is rendered below. Do not leave a rejected event promise.
-      return
-    }
-    await onRefresh().catch(() => {
-      setActionError(
-        "The action completed, but connection status could not be refreshed. Reload this page."
-      )
-    })
-  }
-
-  const form = useAppForm({
-    defaultValues: { owner_type: "Organization", organization: "" },
-    onSubmit: async ({ value }) => {
-      if (leaving) return
-      setActionError(null)
-      // SDK failures are rendered from its hook state; don't read that state
-      // from this async closure, where it may still contain a previous error.
-      const response = await create
-        .call({
-          owner_type: value.owner_type,
-          organization: value.organization.trim(),
-        })
-        .catch(() => null)
-      if (!response) return
-
-      setLeaving(true)
-      try {
-        submitGitHubManifest(response.message)
-      } catch (error) {
-        setLeaving(false)
-        setActionError(
-          error instanceof Error ? error.message : "Could not open GitHub."
-        )
-      }
-    },
-  })
 
   return (
     <div className="grid gap-4 rounded-2xl border p-4">
@@ -282,9 +281,9 @@ function ManageGitHub({
           Public site: {connection.public_url}
         </p>
       ) : null}
-      {requestError || actionError ? (
+      {actionError ? (
         <p role="alert" className="text-sm text-destructive">
-          {actionError || (requestError && frappeErrorMessage(requestError))}
+          {actionError}
         </p>
       ) : null}
 
@@ -422,10 +421,13 @@ function ManageGitHub({
               size="sm"
               disabled={busy || !ready}
               onClick={() =>
-                void run(async () => {
-                  const response = await install.call({})
-                  window.location.assign(response.message.url)
-                })
+                void install.run(
+                  {},
+                  {
+                    onSuccess: (response) =>
+                      window.location.assign(response.message.url),
+                  }
+                )
               }
             >
               {activeInstallations.length
@@ -467,7 +469,10 @@ function ManageGitHub({
                 size="sm"
                 disabled={busy}
                 onClick={() =>
-                  void run(() => rebind.call({ setup_url_updated: true }))
+                  void rebind.run(
+                    { setup_url_updated: true },
+                    { onSuccess: reload }
+                  )
                 }
               >
                 I updated the Setup URL — confirm new address
@@ -490,7 +495,7 @@ function ManageGitHub({
                 size="sm"
                 disabled={busy}
                 onClick={() => {
-                  rebind.reset()
+                  rebind.clearError()
                   setConfirmingRebind(true)
                 }}
               >
@@ -525,7 +530,7 @@ function ManageGitHub({
                 size="sm"
                 variant="ghost"
                 disabled={busy || !ready}
-                onClick={() => void run(() => refresh.call({}))}
+                onClick={() => void refresh.run({}, { onSuccess: reload })}
               >
                 <RefreshCwIcon />
                 {refresh.loading ? "Refreshing…" : "Refresh"}
@@ -569,7 +574,7 @@ function ManageGitHub({
             size="sm"
             disabled={busy || !ready}
             onClick={() => {
-              disconnect.reset()
+              disconnect.clearError()
               setConfirmingDisconnect(true)
             }}
           >
@@ -608,7 +613,7 @@ function ManageGitHub({
           ) : null}
           {disconnect.error ? (
             <p role="alert" className="text-sm text-destructive">
-              {frappeErrorMessage(disconnect.error)}
+              {disconnect.error}
             </p>
           ) : null}
           <AlertDialogFooter>
@@ -617,10 +622,15 @@ function ManageGitHub({
               variant="destructive"
               disabled={busy}
               onClick={() =>
-                void run(async () => {
-                  await disconnect.call({})
-                  setConfirmingDisconnect(false)
-                })
+                void disconnect.run(
+                  {},
+                  {
+                    onSuccess: async () => {
+                      setConfirmingDisconnect(false)
+                      await reload()
+                    },
+                  }
+                )
               }
             >
               {disconnect.loading ? "Disconnecting…" : "Disconnect"}
@@ -648,7 +658,7 @@ function ManageGitHub({
           </AlertDialogHeader>
           {rebind.error ? (
             <p role="alert" className="text-sm text-destructive">
-              {frappeErrorMessage(rebind.error)}
+              {rebind.error}
             </p>
           ) : null}
           <AlertDialogFooter>
@@ -656,12 +666,17 @@ function ManageGitHub({
             <Button
               disabled={busy}
               onClick={() =>
-                void run(async () => {
-                  // The same confirmation as a changed address: it rebinds
-                  // the site and re-registers the webhook URL.
-                  await rebind.call({ setup_url_updated: true })
-                  setConfirmingRebind(false)
-                })
+                // The same confirmation as a changed address: it rebinds the
+                // site and re-registers the webhook URL.
+                void rebind.run(
+                  { setup_url_updated: true },
+                  {
+                    onSuccess: async () => {
+                      setConfirmingRebind(false)
+                      await reload()
+                    },
+                  }
+                )
               }
             >
               {rebind.loading ? "Confirming…" : "This site owns it"}

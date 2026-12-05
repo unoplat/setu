@@ -63,7 +63,7 @@ export function EnableGitHubSyncDialog({
   const current = preview.data?.message
   const [error, setError] = React.useState<string | null>(null)
   // The form is made while the dialog is closed; read what is current now.
-  const refreshPreview = preview.mutate
+  const refreshPreview = preview.refetch
   const latest = React.useRef({
     onEnabled,
     onOpenChange,
@@ -150,7 +150,7 @@ export function EnableGitHubSyncDialog({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => void preview.mutate()}
+              onClick={() => void preview.refetch()}
             >
               Try again
             </Button>

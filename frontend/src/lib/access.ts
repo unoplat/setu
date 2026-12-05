@@ -1,6 +1,5 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
-
-export const ACCESS_KEY = "envision:access"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 export interface AccessPayload {
   version: number
@@ -12,6 +11,7 @@ export interface AccessPayload {
   role_label: "Administrator" | "Member" | null
   can_read_projects: boolean
   can_create_projects: boolean
+  can_open_desk: boolean
 }
 
 export interface AccessState {
@@ -23,14 +23,18 @@ export interface AccessState {
   roleLabel: "Administrator" | "Member" | null
   canReadProjects: boolean
   canCreateProjects: boolean
+  canOpenDesk: boolean
 }
 
 export function useAccess(user?: string | null) {
-  const result = useFrappeGetCall<{ message: AccessPayload }>(
+  const result = useFrappeGetQuery<{ message: AccessPayload }>(
     "setu.api.access.get_access",
     undefined,
-    user ? `${ACCESS_KEY}:${user}` : null,
-    { revalidateOnFocus: true }
+    queryKeys.auth.access(user ?? ""),
+    {
+      enabled: Boolean(user),
+      refetchOnWindowFocus: true,
+    }
   )
 
   const payload = result.data?.message
@@ -44,6 +48,7 @@ export function useAccess(user?: string | null) {
         roleLabel: payload.role_label,
         canReadProjects: payload.can_read_projects,
         canCreateProjects: payload.can_create_projects,
+        canOpenDesk: payload.can_open_desk,
       }
     : null
 

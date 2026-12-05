@@ -1,4 +1,5 @@
 import { useCallback, useId } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import type { FrappeError } from "frappe-react-sdk"
 import { CheckCheckIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -18,6 +19,7 @@ import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   inboxHasMore,
   inboxItems,
+  inboxKey,
   useInbox,
   useInboxCounts,
   useInboxEvents,
@@ -25,6 +27,7 @@ import {
   withRead,
   type InboxItem,
   type InboxPage as InboxPageData,
+  type InboxPages,
   type InboxRecord,
 } from "@/lib/inbox"
 import {
@@ -45,51 +48,49 @@ export function InboxPage() {
   const filter = useInboxFilter()
   const unreadOnly = useInboxUnreadOnly()
   const project = useInboxProject()
-  const {
-    data: pages,
-    error,
-    isLoading,
-    mutate,
-    size,
-    setSize,
-  } = useInbox({ filter, unreadOnly, project })
+  const queryClient = useQueryClient()
+  const inbox = useInbox({ filter, unreadOnly, project })
+  const pages = inbox.data?.pages
+  const { error, isLoading, refetch } = inbox
   const { data: counts } = useInboxCounts(project)
   const { markRecordRead, markAllRead } = useMarkInboxRead()
 
   // A new notification, or a read in another tab, refreshes every page shown.
   const refresh = useCallback(() => {
-    void mutate()
-  }, [mutate])
+    void refetch()
+  }, [refetch])
   useInboxEvents(refresh)
 
   /**
    * Shows the record's rows, or every row, read at once; the server's answer
-   * then refreshes the pages, and a failure puts them back as they were.
+   * then refreshes the pages, and a failure refetches them as they are (a
+   * refetch rather than a snapshot, so a read marked meanwhile is kept).
    * "Mark all read" keeps to the project picked, as the rows on screen do.
    */
   const markRead = useCallback(
-    (record?: InboxRecord) => {
-      const request = record
-        ? markRecordRead(record.kind, record.name)
-        : markAllRead(project)
-      mutate(
-        request.then(() => undefined),
-        {
-          optimisticData: (current) => withRead(current, record) ?? [],
-          populateCache: false,
-          rollbackOnError: true,
-          revalidate: true,
-        }
-      ).catch((failure: FrappeError) => {
+    async (record?: InboxRecord) => {
+      const key = inboxKey({ filter, unreadOnly, project })
+      // A refetch in flight would land over the rows shown read.
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData<InboxPages>(key, (current) =>
+        withRead(current, record)
+      )
+      try {
+        await (record
+          ? markRecordRead(record.kind, record.name)
+          : markAllRead(project))
+      } catch (failure) {
         toast.error(
           record
             ? `“${record.title ?? "Deleted item"}” could not be marked read`
             : "Your inbox could not be marked read",
-          { description: frappeErrorMessage(failure) }
+          { description: frappeErrorMessage(failure as FrappeError) }
         )
-      })
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: key })
+      }
     },
-    [markRecordRead, markAllRead, mutate, project]
+    [queryClient, markRecordRead, markAllRead, filter, unreadOnly, project]
   )
 
   const filtered = filter !== "all" || unreadOnly || project !== null
@@ -125,7 +126,7 @@ export function InboxPage() {
                 variant="outline"
                 size="sm"
                 disabled={!counts || counts.message.unread === 0}
-                onClick={() => markRead()}
+                onClick={() => void markRead()}
               >
                 <CheckCheckIcon />
                 Mark all read
@@ -138,10 +139,10 @@ export function InboxPage() {
             error={error}
             loading={isLoading}
             filtered={filtered}
-            loadingMore={pages !== undefined && pages[size - 1] === undefined}
+            loadingMore={inbox.isFetchingNextPage}
             onRetry={refresh}
-            onLoadMore={() => void setSize(size + 1)}
-            onMarkRead={markRead}
+            onLoadMore={() => void inbox.fetchNextPage()}
+            onMarkRead={(record) => void markRead(record)}
           />
         </div>
       </main>
@@ -166,7 +167,7 @@ function InboxBody({
   onMarkRead,
 }: {
   pages: InboxPageData[] | undefined
-  error: FrappeError | undefined
+  error: FrappeError | null
   loading: boolean
   filtered: boolean
   loadingMore: boolean

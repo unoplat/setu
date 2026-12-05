@@ -1,6 +1,5 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useFrappeGetDoc } from "frappe-react-sdk"
 import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -11,6 +10,7 @@ import { LinksEmpty } from "@/components/links/links-empty"
 import { ProjectHeader } from "@/components/project-header"
 import { Skeleton } from "@/components/ui/skeleton"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappeDoc } from "@/lib/frappe-query"
 import { useLinks, type LinkSummary } from "@/lib/links"
 
 // Paper: Links 01 — Empty Links page, the Add link dialog (02, 02a, 02b), and
@@ -24,12 +24,12 @@ export const Route = createFileRoute(
 function LinksPage() {
   const { name } = Route.useParams()
   const navigate = Route.useNavigate()
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
   const projectName = project?.project_name ?? name
-  const { data, error, isLoading, mutate } = useLinks(name)
+  const { data, error, isLoading, refetch } = useLinks(name)
   const [adding, setAdding] = React.useState(false)
   // Paper 03: the link this visit added is ringed until the page is left.
   const [created, setCreated] = React.useState<string | null>(null)
@@ -38,7 +38,7 @@ function LinksPage() {
 
   async function onCreated(link: LinkSummary) {
     // It exists either way; a failed refresh still announces it.
-    await mutate().catch(() => undefined)
+    await refetch()
     setCreated(link.name)
     toast.success(`“${link.link_name}” added`, {
       description: `Everyone on ${projectName} can open it from Links.`,

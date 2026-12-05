@@ -167,6 +167,8 @@ permission_query_conditions = {
 	"Envision Link": "setu.envision.doctype.envision_link.envision_link.get_permission_query_conditions",
 	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.get_permission_query_conditions",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.get_permission_query_conditions",
+	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.get_permission_query_conditions",
+	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.get_permission_query_conditions",
 	"Envision GitHub Project Settings": "setu.envision.doctype.envision_github_project_settings.envision_github_project_settings.get_permission_query_conditions",
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.get_permission_query_conditions",
 }
@@ -176,6 +178,8 @@ has_permission = {
 	"Envision Link": "setu.envision.doctype.envision_link.envision_link.has_permission",
 	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.has_permission",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.has_permission",
+	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.has_permission",
+	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.has_permission",
 	"Envision GitHub Project Settings": "setu.envision.doctype.envision_github_project_settings.envision_github_project_settings.has_permission",
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.has_permission",
 }
@@ -242,6 +246,9 @@ doc_events = {
 	},
 	"Envision Module": {**_search_index_events, **_inline_image_events},
 	"Envision Link": {**_search_index_events, **_inline_image_events},
+	# Personal todos stay out of the ⌘K search index, but still store and
+	# prune inline images added in the rich text description editor.
+	"Envision Todo": {**_inline_image_events},
 	# Frappe's rename leaves the old name in each document's _user_tags.
 	"Tag": {
 		"after_rename": "setu.api.task.rename_tag",

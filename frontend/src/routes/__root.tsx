@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query"
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router"
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools"
 import { NuqsAdapter } from "nuqs/adapters/tanstack-router"
@@ -6,6 +7,8 @@ import type { AuthState } from "@/lib/auth"
 
 interface RouterContext {
   auth: AuthState
+  /** The app's one Query cache (lib/query-client.ts), for loaders and guards. */
+  queryClient: QueryClient
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

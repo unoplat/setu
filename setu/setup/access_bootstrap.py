@@ -25,6 +25,8 @@ ENVISION_CONTENT_DOCTYPES = (
 	"Envision Link",
 	"Envision Link Type",
 	"Envision View",
+	"Envision Todo",
+	"Envision Todo List",
 )
 
 

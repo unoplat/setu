@@ -1,10 +1,5 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import {
@@ -24,11 +19,7 @@ import type { ProjectChoice } from "@/components/views/task-filter-bar"
 import { useAssignees, type Assignee } from "@/lib/assignees"
 import { useBoardView, useBoardViewActions } from "@/lib/board-view"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import {
-  isMilestoneProgressKey,
-  useMilestoneOptions,
-  type MilestoneOption,
-} from "@/lib/milestones"
+import { useMilestoneOptions, type MilestoneOption } from "@/lib/milestones"
 import { useProjects } from "@/lib/projects"
 import {
   filterTasks,
@@ -43,15 +34,13 @@ import {
   columnStatus,
   MY_TASKS_KEY,
   projectTasksKey,
-  taskActivityKey,
-  taskKey,
   taskMove,
   toProjectRowsData,
+  useMoveTask,
   useMyTasks,
   useTags,
   type MyTask,
   type TaskCardData,
-  type TaskDetail,
   type TaskMove,
 } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
@@ -112,7 +101,6 @@ export function MyTasksBoard({
   const { data: milestoneOptions } = useMilestoneOptions()
   const { data: openProjects } = useProjects()
   const { data: people } = useAssignees()
-  const { mutate } = useSWRConfig()
 
   // Each view remembers its collapsed columns and rows, apart from All my
   // tasks (lib/board-view.ts).
@@ -173,37 +161,14 @@ export function MyTasksBoard({
     (next: KanbanData) => boardChanged(boardKey, board, next),
     [board, boardChanged, boardKey]
   )
-  const { call: updateTask } = useFrappePostCall<{ message: TaskDetail }>(
-    "setu.api.task.update_task"
-  )
   // One move of one Task, as ProjectBoard's moveTask: shown at once, saved,
   // and taken back if the save fails. Resolves to whether it was saved.
+  const move = useMoveTask<MyTask>(MY_TASKS_KEY)
   const moveTask = React.useCallback(
-    (task: MyTask, move: TaskMove): Promise<boolean> =>
-      mutate<MyTask[] | undefined, unknown>(
-        MY_TASKS_KEY,
-        updateTask({ name: task.name, ...move }),
-        {
-          optimisticData: (_committed, displayed) =>
-            displayed && applyTaskMove(displayed, task.name, move),
-          populateCache: false,
-        }
-      )
-        .then(() => {
-          // The Task's Project Board too, besides what a move there updates.
-          void mutate(projectTasksKey(task.project))
-          void mutate(isMilestoneProgressKey)
-          void mutate(taskKey(task.name))
-          void mutate(taskActivityKey(task.name))
-          return true
-        })
-        .catch((error: FrappeError) => {
-          toast.error(`“${task.subject}” could not be moved`, {
-            description: frappeErrorMessage(error),
-          })
-          return false
-        }),
-    [mutate, updateTask]
+    // The Task's Project Board too, besides what a move there updates.
+    (task: MyTask, change: TaskMove) =>
+      move(task, change, [projectTasksKey(task.project)]),
+    [move]
   )
   const onItemMove = React.useCallback<
     NonNullable<KanbanBoardProps["onItemMove"]>
