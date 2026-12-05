@@ -176,7 +176,13 @@ export function EnvisionSidebar({
         <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
         <NavProjects projects={projects ?? []} />
       </SidebarContent>
-      <SidebarFooter onClick={closeOnLinkTap}>
+      {/* Paper: "Sidebar footer · Feedback + identity". One hairline above
+          the pair, inset to the menu's edges, so feedback and identity read
+          as one group apart from Projects. */}
+      <SidebarFooter
+        onClick={closeOnLinkTap}
+        className="mx-2 gap-0.5 border-t border-sidebar-border px-0"
+      >
         {feedbackAvailable ? (
           <SidebarMenu>
             <SidebarMenuItem>

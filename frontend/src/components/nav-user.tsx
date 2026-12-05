@@ -53,14 +53,20 @@ export function NavUser() {
     await logout()
   }
 
+  // Paper: "Frappe Identity Footer". A small avatar on the sidebar's accent
+  // surface keeps the name in the same lane as the menu labels above it.
   const identity = (
     <>
-      <Avatar>
-        <AvatarFallback>{initials}</AvatarFallback>
+      <Avatar size="sm">
+        <AvatarFallback className="bg-sidebar-accent font-semibold text-sidebar-accent-foreground group-data-[size=sm]/avatar:text-[10px]">
+          {initials}
+        </AvatarFallback>
       </Avatar>
-      <div className="grid flex-1 text-start text-sm leading-tight">
-        <span className="truncate font-medium">{name}</span>
-        <span className="truncate text-xs">{email}</span>
+      <div className="grid min-w-0 flex-1 text-start">
+        <span className="truncate text-compact font-medium">{name}</span>
+        <span className="truncate text-meta text-muted-foreground">
+          {email}
+        </span>
       </div>
     </>
   )
@@ -71,11 +77,14 @@ export function NavUser() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />
+              <SidebarMenuButton
+                size="lg"
+                className="h-12 gap-2 ps-2 aria-expanded:bg-muted group-data-[collapsible=icon]:justify-center"
+              />
             }
           >
             {identity}
-            <ChevronsUpDownIcon className="ms-auto size-4" />
+            <ChevronsUpDownIcon className="ms-auto size-4 text-muted-foreground" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-fit"
