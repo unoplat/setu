@@ -164,8 +164,7 @@ def bootstrap_envision_access() -> list[str]:
 		)
 
 	warnings: list[str] = [
-		f"Skipped {user_name} (roles managed by Role Profile: {', '.join(profiles)}). "
-		f"Add {ENVISION_ADMIN} to that profile in Desk."
+		f"Skipped {user_name} (roles managed by Role Profile: {', '.join(profiles)}). Add {ENVISION_ADMIN} to that profile in Desk."
 		for user_name, profiles in skipped_profiles
 	]
 	warnings += [
