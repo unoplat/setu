@@ -22,17 +22,21 @@ import type { ProjectSummary } from "@/lib/projects"
 // sections beneath it, and after them the Custom Views this user saved on it.
 export function NavProjects({
   projects,
+  canCreate = true,
 }: {
   projects: readonly ProjectSummary[]
+  canCreate?: boolean
 }) {
   const matchRoute = useMatchRoute()
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Projects</SidebarGroupLabel>
-      <SidebarGroupAction title="New project" onClick={openCreateProject}>
-        <PlusIcon />
-        <span className="sr-only">New project</span>
-      </SidebarGroupAction>
+      {canCreate ? (
+        <SidebarGroupAction title="New project" onClick={openCreateProject}>
+          <PlusIcon />
+          <span className="sr-only">New project</span>
+        </SidebarGroupAction>
+      ) : null}
       <SidebarMenu>
         {projects.map((item) => {
           const params = { name: item.name }

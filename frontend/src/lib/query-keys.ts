@@ -15,6 +15,10 @@ export const queryKeys = {
   auth: {
     /** The signed-in Frappe user id, or null for Guest. */
     currentUser: ["auth", "current-user"] as const,
+    /** Prefix for all Envision access queries. */
+    accessAll: ["auth", "access"] as const,
+    /** Layer 1 Envision access state for a signed-in user. */
+    access: (user: string) => ["auth", "access", user] as const,
   },
 
   /** `frappe.client` documents read with `db.getDoc` (a User, a Project). */

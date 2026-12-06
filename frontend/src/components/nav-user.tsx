@@ -6,7 +6,6 @@ import {
   SettingsIcon,
 } from "lucide-react"
 
-import { resetClientState } from "@/lib/client-state"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -23,22 +22,19 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useAccess } from "@/lib/access"
 import { FRAPPE_DESK_HREF, useCurrentUser, useLogout } from "@/lib/auth"
-import { useFrappeDoc } from "@/lib/frappe-query"
+import { resetClientState } from "@/lib/client-state"
 
 /** Signed-in Frappe identity. */
 export function NavUser() {
   const { isMobile } = useSidebar()
   const { currentUser } = useCurrentUser()
   const logout = useLogout()
-  // Skipped until the session user is known; otherwise it would request
-  // /api/resource/User/ with an empty name on first render.
-  const { data: user } = useFrappeDoc<{
-    full_name?: string
-    user_type?: string
-  }>("User", currentUser)
-  const canOpenDesk = user?.user_type !== "Website User"
-  const name = user?.full_name ?? currentUser ?? ""
+  const { access } = useAccess(currentUser)
+  const canOpenDesk = access?.canOpenDesk ?? true
+  const name = access?.fullName ?? currentUser ?? ""
+  const subtitle = access?.roleLabel ?? currentUser ?? ""
   const email = currentUser ?? ""
   const initials = name
     .split(/\s+/)
@@ -65,7 +61,7 @@ export function NavUser() {
       <div className="grid min-w-0 flex-1 text-start">
         <span className="truncate text-compact font-medium">{name}</span>
         <span className="truncate text-meta text-muted-foreground">
-          {email}
+          {subtitle}
         </span>
       </div>
     </>
@@ -79,7 +75,7 @@ export function NavUser() {
             render={
               <SidebarMenuButton
                 size="lg"
-                className="h-12 gap-2 ps-2 aria-expanded:bg-muted group-data-[collapsible=icon]:justify-center"
+                className="h-12 gap-2 ps-2 group-data-[collapsible=icon]:justify-center aria-expanded:bg-muted"
               />
             }
           >
@@ -95,7 +91,15 @@ export function NavUser() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
-                  {identity}
+                  <Avatar>
+                    <AvatarFallback>{initials}</AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 text-start text-sm leading-tight">
+                    <span className="truncate font-medium">{name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {email}
+                    </span>
+                  </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>

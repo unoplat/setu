@@ -12,6 +12,7 @@ from frappe.utils import now_datetime
 from frappe.utils.password import remove_encrypted_password
 from githubkit_schemas.v2022_11_28.models import Installation, SimpleUser
 
+from setu.access import is_envision_admin
 from setu.github import client, issues, link_state, store
 from setu.github.client import GitHubError
 
@@ -61,12 +62,14 @@ def connection_lock(timeout: int = 660, blocking_timeout: int = 10):
 
 
 def is_manager() -> bool:
-	return frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles()
+	return is_envision_admin()
 
 
 def require_manager():
 	if frappe.session.user == "Guest" or not is_manager():
-		frappe.throw(_("Only a System Manager can manage the GitHub connection."), frappe.PermissionError)
+		frappe.throw(
+			_("Only an Envision Administrator can manage the GitHub connection."), frappe.PermissionError
+		)
 
 
 def public_url() -> str:

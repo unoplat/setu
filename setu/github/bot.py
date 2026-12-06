@@ -10,16 +10,35 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
+from frappe import _
 
-BOT_USER = "envision-github@bot.invalid"
+# RFC 2606 reserved non-deliverable domain; Frappe v16.63+ rejects `.invalid`
+# in `User.validate_email_domain`, whereas `.example` passes normal validation.
+BOT_USER = "envision-github@setu.example"
+LEGACY_BOT_USER = "envision-github@bot.invalid"
 # Set while a GitHub change is being saved, so the Task hooks do not send the
 # same change straight back to GitHub.
 INBOUND_FLAG = "in_github_sync"
 
 
+def _assert_bot_user(user_name: str) -> None:
+	"""Verify an existing User is Envision's disabled, role-less GitHub sync bot."""
+	info = frappe.db.get_value("User", user_name, ("enabled", "user_type"), as_dict=True)
+	has_roles = bool(frappe.db.exists("Has Role", {"parent": user_name, "parenttype": "User"}))
+	if not info or info.enabled or info.user_type != "Website User" or has_roles:
+		frappe.throw(
+			_(
+				"Existing User {0} is not Envision's disabled, role-less GitHub sync bot. "
+				"Resolve the account collision before continuing."
+			).format(frappe.bold(user_name)),
+			frappe.ValidationError,
+		)
+
+
 def ensure_bot_user() -> None:
 	"""after_install and after_migrate: create the user once, never alter it."""
 	if frappe.db.exists("User", BOT_USER):
+		_assert_bot_user(BOT_USER)
 		return
 	user = frappe.get_doc(
 		{

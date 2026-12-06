@@ -7,6 +7,8 @@ from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
 from frappe.utils import sanitize_html
 
+from setu.access import has_envision_access
+
 
 class BoardMessage(Document):
 	"""A durable project message. Tags, replies, files and follows are native
@@ -31,10 +33,10 @@ class BoardMessage(Document):
 
 
 def has_permission(doc, ptype="read", user=None) -> bool:
-	"""Restrict role permissions by Project access. True lets Frappe continue
-	checking role and user permissions; any falsey return, including None, denies."""
+	"""Restrict role permissions by Envision access and Project access. True lets Frappe
+	continue checking role and user permissions; any falsey return, including None, denies."""
 	user = user or frappe.session.user
-	if user == "Guest":
+	if not has_envision_access(user):
 		return False
 	if not doc.project:
 		return ptype == "create"
@@ -48,7 +50,7 @@ def get_permission_query_conditions(user=None):
 	and ERPNext's own query hook, rather than duplicating its access model.
 	"""
 	user = user or frappe.session.user
-	if user == "Guest" or not frappe.has_permission("Project", "read", user=user):
+	if not has_envision_access(user) or not frappe.has_permission("Project", "read", user=user):
 		return "1=0"
 	query = DatabaseQuery("Project", user=user).execute(
 		fields=["name"], order_by="", limit_page_length=0, run=False

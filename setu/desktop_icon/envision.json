@@ -7,9 +7,16 @@
  "link": "/envision",
  "link_type": "External",
  "logo_url": "/assets/setu/images/envision.svg",
- "modified": "2026-10-03 19:13:01.000000",
+ "modified": "2026-12-04 11:36:00.000000",
  "name": "Envision",
  "owner": "Administrator",
- "roles": [],
+ "roles": [
+  {
+   "role": "Envision User"
+  },
+  {
+   "role": "Envision Administrator"
+  }
+ ],
  "standard": 1
 }

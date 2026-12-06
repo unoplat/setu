@@ -5,6 +5,7 @@ from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils import add_to_date, get_datetime, get_system_timezone, now_datetime
 
+from setu.access import envision_endpoint
 from setu.api.milestone import as_date
 from setu.api.timeline import timestamp
 
@@ -39,6 +40,7 @@ DONE_WINDOW_DAYS = 7
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_todos() -> list[dict]:
 	"""The signed-in user's open todos plus those completed in the last 7 days."""
 	frappe.has_permission("Envision Todo", "read", throw=True)
@@ -63,12 +65,14 @@ def list_todos() -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_todo(name: str) -> dict:
 	"""One personal todo, after the owner-only permission check."""
 	return todo_detail(todo_doc(name, "read").as_dict())
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_todo(
 	title: str,
 	description: str | None = None,
@@ -89,6 +93,7 @@ def create_todo(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_todo(
 	name: str,
 	title: str | None = None,
@@ -129,6 +134,7 @@ def update_todo(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def set_done(name: str, done: bool | int | str) -> dict:
 	"""Mark a personal todo done or open (used by both ticking and Undo).
 
@@ -144,6 +150,7 @@ def set_done(name: str, done: bool | int | str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_todo(name: str) -> dict:
 	"""Permanently delete a personal todo."""
 	doc = todo_doc(name, "delete")
@@ -156,6 +163,7 @@ def delete_todo(name: str) -> dict:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_todo_lists() -> list[dict]:
 	"""The signed-in user's personal todo lists with all-time open/done counts."""
 	frappe.has_permission("Envision Todo List", "read", throw=True)
@@ -172,6 +180,7 @@ def list_todo_lists() -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_todo_list(title: str, notes: str | None = None) -> dict:
 	"""Create a personal todo list for the signed-in user."""
 	frappe.has_permission("Envision Todo List", "create", throw=True)
@@ -183,6 +192,7 @@ def create_todo_list(title: str, notes: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_todo_list(
 	name: str,
 	title: str | None = None,
@@ -201,6 +211,7 @@ def update_todo_list(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_todo_list(name: str) -> dict:
 	"""Permanently delete a personal todo list and every todo inside it."""
 	doc = todo_list_doc(name, "delete")

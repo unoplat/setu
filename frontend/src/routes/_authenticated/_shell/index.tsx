@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { FolderIcon, LayoutGridIcon, PlusIcon } from "lucide-react"
+import { FolderIcon, LayoutGridIcon, LockIcon, PlusIcon } from "lucide-react"
 
 import { openCreateProject } from "@/components/create-project/store"
 import { HotkeyHint } from "@/components/hotkey-hint"
@@ -13,6 +13,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { frappeErrorMessage } from "@/lib/frappe-error"
 import { useProjects } from "@/lib/projects"
 
 // Paper: "00 — Empty Projects" (Home Page). The Projects landing screen.
@@ -21,7 +22,11 @@ export const Route = createFileRoute("/_authenticated/_shell/")({
 })
 
 function ProjectsPage() {
-  const { data: projects, isLoading } = useProjects()
+  const { auth } = Route.useRouteContext()
+  const canReadProjects = auth.access?.canReadProjects ?? true
+  const canCreateProjects = auth.access?.canCreateProjects ?? true
+  const { data: projects, error, isLoading } = useProjects(canReadProjects)
+
   return (
     <>
       <header className="flex h-16 shrink-0 items-center justify-between border-b px-4">
@@ -29,14 +34,42 @@ function ProjectsPage() {
           <SidebarTrigger />
           <h1 className="text-sm font-medium">Projects</h1>
         </div>
-        <Button variant="outline" size="sm" onClick={openCreateProject}>
-          <PlusIcon />
-          New project
-          <HotkeyHint command="project.new" className="-me-1" />
-        </Button>
+        {canCreateProjects ? (
+          <Button variant="outline" size="sm" onClick={openCreateProject}>
+            <PlusIcon />
+            New project
+            <HotkeyHint command="project.new" className="-me-1" />
+          </Button>
+        ) : null}
       </header>
       <main className="flex flex-1 items-center justify-center p-6">
-        {isLoading ? null : projects?.length ? (
+        {!canReadProjects ? (
+          <Empty className="max-w-lg">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <LockIcon />
+              </EmptyMedia>
+              <EmptyTitle className="text-3xl font-semibold tracking-tight">
+                Project access required
+              </EmptyTitle>
+              <EmptyDescription className="text-base">
+                Your account can open Envision, but doesn&apos;t have permission
+                to view ERPNext Projects. Ask an administrator to assign you the
+                Projects User role in Frappe Desk.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : isLoading ? null : error ? (
+          <Empty className="max-w-lg">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <LayoutGridIcon />
+              </EmptyMedia>
+              <EmptyTitle>Couldn&apos;t load projects</EmptyTitle>
+              <EmptyDescription>{frappeErrorMessage(error)}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : projects?.length ? (
           <ProjectList projects={projects} />
         ) : (
           <Empty className="max-w-lg">
@@ -48,16 +81,19 @@ function ProjectsPage() {
                 No projects yet
               </EmptyTitle>
               <EmptyDescription className="text-base">
-                Create a project to bring tasks, milestones, and team updates
-                into one shared workspace.
+                {canCreateProjects
+                  ? "Create a project to bring tasks, milestones, and team updates into one shared workspace."
+                  : "Projects you have access to will appear here."}
               </EmptyDescription>
             </EmptyHeader>
-            <EmptyContent>
-              <Button size="lg" onClick={openCreateProject}>
-                <PlusIcon />
-                Create project
-              </Button>
-            </EmptyContent>
+            {canCreateProjects ? (
+              <EmptyContent>
+                <Button size="lg" onClick={openCreateProject}>
+                  <PlusIcon />
+                  Create project
+                </Button>
+              </EmptyContent>
+            ) : null}
           </Empty>
         )}
       </main>

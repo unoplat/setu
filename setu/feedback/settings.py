@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import get_url, now_datetime, validate_email_address
 
 import setu
+from setu.access import has_envision_access
 from setu.api import media
 from setu.feedback import client, content
 from setu.feedback.client import FeedbackClientError
@@ -29,8 +30,8 @@ def enrollment_lock(timeout: int = 60, blocking_timeout: int = 10):
 
 
 def can_manage_feedback() -> bool:
-	"""Admins with write permission on Envision Feedback Settings (System Manager by default)."""
-	if frappe.session.user == "Guest":
+	"""Envision users with write permission on Envision Feedback Settings."""
+	if not has_envision_access():
 		return False
 	if frappe.session.user == "Administrator":
 		return True

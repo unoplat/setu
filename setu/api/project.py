@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from setu.access import envision_endpoint, is_envision_admin
 from setu.api.board_message import delete_project_messages
 from setu.api.link import delete_project_links
 from setu.api.module import delete_project_modules
@@ -21,6 +22,7 @@ class ProjectHasTasksError(frappe.ValidationError):
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_project(project_name: str, description: str | None = None) -> dict:
 	"""Create an Envision-managed ERPNext Project from the Create Project dialog.
 
@@ -43,6 +45,7 @@ def create_project(project_name: str, description: str | None = None) -> dict:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_project_settings(name: str) -> dict:
 	"""What the Project Settings screen shows: the editable details plus the
 	facts that decide whether the Danger zone is offered at all."""
@@ -52,6 +55,7 @@ def get_project_settings(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_project(name: str, project_name: str, description: str | None = None) -> dict:
 	"""Save the General section of Project Settings. Returns the settings as
 	saved, since Frappe's HTML cleaning may change the description slightly."""
@@ -64,6 +68,7 @@ def update_project(name: str, project_name: str, description: str | None = None)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_project(name: str) -> dict:
 	"""Delete a Project from its Danger zone. ``guard_project_delete`` runs from
 	``on_trash`` and refuses when the user may not, or when tasks remain."""
@@ -81,12 +86,15 @@ def guard_project_delete(doc, method=None) -> None:
 	filter (a view filtering on it alone goes too; ``delete_project_views``), and so
 	do its GitHub repository route and Issue links."""
 	if not user_may_delete(doc):
-		frappe.throw(
-			_("Only the project creator or a Projects Manager can delete {0}.").format(
+		if is_envision_project(doc):
+			msg = _("Only the project creator or an Envision Administrator can delete {0}.").format(
 				frappe.bold(doc.project_name)
-			),
-			frappe.PermissionError,
-		)
+			)
+		else:
+			msg = _("Only the project creator or a Projects Manager can delete {0}.").format(
+				frappe.bold(doc.project_name)
+			)
+		frappe.throw(msg, frappe.PermissionError)
 	if task_count(doc.name):
 		frappe.throw(
 			_("{0} still has tasks. Move or delete them, then try again.").format(
@@ -106,6 +114,42 @@ def guard_project_delete(doc, method=None) -> None:
 	delete_project_views(doc.name)
 
 
+def guard_envision_enabled_change(doc, method=None) -> None:
+	"""``validate`` hook for Project (hooks.py): turning Envision off on an
+	existing Project is limited to whoever may delete an Envision project (its
+	creator or an Envision Administrator). Otherwise a Projects Manager could
+	untick ``envision_enabled`` in Desk and then delete the project, bypassing
+	``guard_project_delete`` and taking its Envision records with it."""
+	if doc.is_new() or doc.get("envision_enabled") or not doc.has_value_changed("envision_enabled"):
+		return
+	user = frappe.session.user
+	if user == "Administrator" or doc.owner == user or is_envision_admin(user):
+		return
+	frappe.throw(
+		_("Only the project creator or an Envision Administrator can disable Envision on {0}.").format(
+			frappe.bold(doc.project_name)
+		),
+		frappe.PermissionError,
+	)
+
+
+# Envision records that belong to a Project. Any of them makes the Project
+# Envision-managed for deletion, even with ``envision_enabled`` off.
+ENVISION_PROJECT_RECORDS = (
+	"Envision Module",
+	"Envision Link",
+	"Board Message",
+	"Envision View",
+	"Envision GitHub Project Settings",
+)
+
+
+def is_envision_project(doc) -> bool:
+	if doc.get("envision_enabled"):
+		return True
+	return any(frappe.db.exists(doctype, {"project": doc.name}) for doctype in ENVISION_PROJECT_RECORDS)
+
+
 def project_settings(doc) -> dict:
 	return {
 		"name": doc.name,
@@ -120,7 +164,11 @@ def user_may_delete(doc) -> bool:
 	user = frappe.session.user
 	if user == "Guest":
 		return False
-	return user == "Administrator" or doc.owner == user or DELETE_ROLE in frappe.get_roles(user)
+	if user == "Administrator" or doc.owner == user:
+		return True
+	if is_envision_project(doc):
+		return is_envision_admin(user)
+	return DELETE_ROLE in frappe.get_roles(user)
 
 
 def task_count(project: str) -> int:

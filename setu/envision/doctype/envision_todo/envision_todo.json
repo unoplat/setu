@@ -84,7 +84,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 11:20:00.000000",
+ "modified": "2026-12-06 02:15:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision Todo",
@@ -96,7 +96,7 @@
    "delete": 1,
    "if_owner": 1,
    "read": 1,
-   "role": "System Manager",
+   "role": "Envision Administrator",
    "write": 1
   },
   {
@@ -104,15 +104,7 @@
    "delete": 1,
    "if_owner": 1,
    "read": 1,
-   "role": "Projects Manager",
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "if_owner": 1,
-   "read": 1,
-   "role": "Projects User",
+   "role": "Envision User",
    "write": 1
   }
  ],

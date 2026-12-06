@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedShellRouteImport } from './routes/_authenticated/_shell'
+import { Route as AuthenticatedNoAccessRouteImport } from './routes/_authenticated/no-access'
 import { Route as AuthenticatedShellIndexRouteImport } from './routes/_authenticated/_shell/index'
 import { Route as AuthenticatedShellInboxRouteImport } from './routes/_authenticated/_shell/inbox'
 import { Route as AuthenticatedShellMyTasksRouteImport } from './routes/_authenticated/_shell/my-tasks'
@@ -38,6 +39,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 } as any)
 const AuthenticatedShellRoute = AuthenticatedShellRouteImport.update({
   id: '/_shell',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedNoAccessRoute = AuthenticatedNoAccessRouteImport.update({
+  id: '/no-access',
+  path: '/no-access',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedShellIndexRoute = AuthenticatedShellIndexRouteImport.update({
@@ -160,6 +166,7 @@ const AuthenticatedShellProjectsNameViewsViewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedShellIndexRoute
+  '/no-access': typeof AuthenticatedNoAccessRoute
   '/inbox': typeof AuthenticatedShellInboxRoute
   '/my-tasks': typeof AuthenticatedShellMyTasksRouteWithChildren
   '/settings': typeof AuthenticatedShellSettingsRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedShellIndexRoute
+  '/no-access': typeof AuthenticatedNoAccessRoute
   '/inbox': typeof AuthenticatedShellInboxRoute
   '/settings': typeof AuthenticatedShellSettingsRoute
   '/todos/$todo': typeof AuthenticatedShellTodosTodoRoute
@@ -203,6 +211,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/_authenticated/_shell': typeof AuthenticatedShellRouteWithChildren
+  '/_authenticated/no-access': typeof AuthenticatedNoAccessRoute
   '/_authenticated/_shell/inbox': typeof AuthenticatedShellInboxRoute
   '/_authenticated/_shell/my-tasks': typeof AuthenticatedShellMyTasksRouteWithChildren
   '/_authenticated/_shell/settings': typeof AuthenticatedShellSettingsRoute
@@ -228,6 +237,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/no-access'
     | '/inbox'
     | '/my-tasks'
     | '/settings'
@@ -250,6 +260,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/no-access'
     | '/inbox'
     | '/settings'
     | '/todos/$todo'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/_authenticated/_shell'
+    | '/_authenticated/no-access'
     | '/_authenticated/_shell/inbox'
     | '/_authenticated/_shell/my-tasks'
     | '/_authenticated/_shell/settings'
@@ -310,6 +322,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedShellRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/no-access': {
+      id: '/_authenticated/no-access'
+      path: '/no-access'
+      fullPath: '/no-access'
+      preLoaderRoute: typeof AuthenticatedNoAccessRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_shell/': {
@@ -554,10 +573,12 @@ const AuthenticatedShellRouteWithChildren =
 
 interface AuthenticatedRouteChildren {
   AuthenticatedShellRoute: typeof AuthenticatedShellRouteWithChildren
+  AuthenticatedNoAccessRoute: typeof AuthenticatedNoAccessRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedShellRoute: AuthenticatedShellRouteWithChildren,
+  AuthenticatedNoAccessRoute: AuthenticatedNoAccessRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

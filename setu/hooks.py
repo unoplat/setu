@@ -100,12 +100,15 @@ add_to_apps_screen = [
 # The GitHub integration user that changes from GitHub are saved as
 # (setu.github.bot); created once, disabled and without roles.
 after_install = [
+	"setu.setup.roles.setup_envision_roles",
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.github.bot.ensure_bot_user",
+	"setu.setup.access_bootstrap.after_install",
 ]
 after_migrate = [
+	"setu.setup.roles.sync_envision_roles",
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
@@ -160,6 +163,9 @@ before_uninstall = "setu.setup.uninstall.before_uninstall"
 
 permission_query_conditions = {
 	"Board Message": "setu.envision.doctype.board_message.board_message.get_permission_query_conditions",
+	"Envision Module": "setu.envision.doctype.envision_module.envision_module.get_permission_query_conditions",
+	"Envision Link": "setu.envision.doctype.envision_link.envision_link.get_permission_query_conditions",
+	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.get_permission_query_conditions",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.get_permission_query_conditions",
 	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.get_permission_query_conditions",
 	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.get_permission_query_conditions",
@@ -168,6 +174,9 @@ permission_query_conditions = {
 }
 has_permission = {
 	"Board Message": "setu.envision.doctype.board_message.board_message.has_permission",
+	"Envision Module": "setu.envision.doctype.envision_module.envision_module.has_permission",
+	"Envision Link": "setu.envision.doctype.envision_link.envision_link.has_permission",
+	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.has_permission",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.has_permission",
 	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.has_permission",
 	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.has_permission",
@@ -209,6 +218,7 @@ _inline_image_events = {
 doc_events = {
 	"Project": {
 		"before_rename": "setu.github.projects.guard_project_rename",
+		"validate": "setu.api.project.guard_envision_enabled_change",
 		"on_trash": "setu.api.project.guard_project_delete",
 		"on_change": "setu.search_maintenance.on_project_change",
 		**_inline_image_events,
@@ -267,7 +277,10 @@ doc_events = {
 	# sent to its GitHub Issue (setu.github.comments).
 	"Comment": {
 		"before_validate": "setu.api.media.store_comment_images",
-		"validate": "setu.api.timeline.validate_quote",
+		"validate": [
+			"setu.api.timeline.validate_quote",
+			"setu.api.timeline.validate_mentions",
+		],
 		"after_insert": "setu.github.comments.on_comment_insert",
 		"on_update": [
 			"setu.github.comments.on_comment_update",

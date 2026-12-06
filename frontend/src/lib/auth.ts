@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
+import type { AccessState } from "@/lib/access"
 import { useFrappe } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
@@ -8,13 +9,16 @@ import { queryKeys } from "@/lib/query-keys"
  * Auth state handed to the router via `RouterProvider` context.
  *
  * Frappe owns the session (cookie-based). `useCurrentUser` reports the
- * signed-in user id, or null for Guest. Route guards use this for
- * navigation only; the real access boundary is enforced by Frappe on the
+ * signed-in user id, or null for Guest, and `useAccess` fetches the Layer 1
+ * Envision access state (`setu.api.access.get_access`). Route guards use this
+ * for navigation only; the real access boundary is enforced by Frappe on the
  * server (see docs/adr/0001-reuse-erpnext-project-and-task-records.md).
  */
 export interface AuthState {
   /** Frappe user id (usually the email), or null when signed out. */
   currentUser: string | null
+  /** Envision app-level access state, or null when signed out / unavailable. */
+  access: AccessState | null
 }
 
 /** Frappe's own login page, which returns to `redirectTo` after sign-in. */
@@ -79,7 +83,9 @@ export function useLogout() {
     await queryClient.cancelQueries()
     queryClient.getMutationCache().clear()
     queryClient.removeQueries({
-      predicate: (query) => query.queryKey[0] !== queryKeys.auth.currentUser[0],
+      predicate: (query) =>
+        query.queryKey[0] !== queryKeys.auth.currentUser[0] ||
+        query.queryKey[1] !== queryKeys.auth.currentUser[1],
     })
     queryClient.setQueryData(queryKeys.auth.currentUser, null)
   }, [auth, queryClient])

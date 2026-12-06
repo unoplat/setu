@@ -100,7 +100,7 @@ export function GitHubSettings({ result }: { result?: GitHubResult }) {
         />
       ) : (
         <p className="text-sm text-muted-foreground">
-          A System Manager can connect GitHub for this site.
+          An Envision Administrator can connect GitHub for this site.
         </p>
       )}
     </section>

@@ -24,7 +24,7 @@ Envision is an open-source product planning app built on ERPNext and the Frappe 
 
 ## Operating Context
 
-Teams switch among Envision-enabled Projects from a persistent sidebar. Global navigation provides Home, My tasks, Inbox, and application Settings. Each Project exposes Tasks, Milestones, Modules, Links, Project Settings, and private Views; My tasks has private Views of its own. In the first version the signed-in user's Frappe identity and ERPNext role permissions determine what is available; Envision roles and Project membership arrive in the next version.
+Teams switch among Envision-enabled Projects from a persistent sidebar. Global navigation provides Home, My tasks, Inbox, and application Settings. Each Project exposes Tasks, Milestones, Modules, Links, Project Settings, and private Views; My tasks has private Views of its own. App-level access is gated by the `Envision User` and `Envision Administrator` roles managed in Frappe Desk (alongside ERPNext's standard Project and Task role permissions); per-Project membership arrives in Layer 2.
 
 The primary Project workflow is a Kanban Board. Modules appear as rows on the Board and statuses as columns. Users scan the Board, filter Tasks, open or move Cards, and add Tasks without leaving it.
 
@@ -34,7 +34,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 
 ### Navigation and personal work
 
-- Multi-Project navigation with expandable Project sections and visible signed-in identity. The Envision role label arrives with roles in the next version.
+- Multi-Project navigation with expandable Project sections and visible signed-in identity, including the Envision role label (`Administrator` or `Member`).
 - Global Home, My tasks, Inbox, and application Settings.
 - Project-scoped Tasks, Milestones, Modules, Links, Settings, and private Views.
 - My tasks shows the Tasks assigned to the signed-in user across every Envision-enabled Project, Done Tasks included, with private Views of its own.
@@ -82,15 +82,15 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 - Compact and comfortable density change spacing without changing Card content.
 - Selected, dragging, keyboard-focus, and overdue states must be explicit.
 
-### Deferred to the next version
+### Deferred to Layer 2 (per-Project membership)
 
-The first version has no Envision access model. Creating a Project is a single step (name and optional description), and access follows ERPNext's standard Project and Task role permissions. The following are deliberately out of the first version and planned for the next one:
+Layer 1 gates app-level access via Frappe Desk roles (`Envision User` and `Envision Administrator`) and leaves ERPNext's standard Project and Task role permissions unchanged. Creating a Project remains a single step (name and optional description). The following are planned for Layer 2:
 
-- Inviting people to a Project, during creation or afterwards.
-- Project membership and the roles Envision Administrator, Project Admin, Project Member, and Project Viewer.
-- Projects visible only to their members, and any Envision permission rules on Project or Task.
-- Restricting Task assignees to Project Members.
-- Controls, Settings options, and a sidebar role label that depend on an Envision role.
+- Inviting people to Envision or to a Project from inside Envision, during creation or afterwards.
+- Project membership and the per-project roles Project Admin, Project Member, and Project Viewer.
+- Projects visible only to their members, and Envision permission hooks on Project and Task.
+- Restricting Task assignees to Project Members (Layer 1 restricts them to Envision members).
+- Per-project role-dependent controls and Settings options.
 
 ### Product constraints and open decisions
 

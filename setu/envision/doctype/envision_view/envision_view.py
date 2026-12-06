@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from setu.access import has_envision_access
+
 # A Custom View (CONTEXT.md) is one person's saved set of Task filters, for a
 # project's board or, with no project, for My tasks. ERPNext's Kanban Board
 # record is shared, so Envision owns this one (docs/adr/0004). "Envision View"
@@ -102,7 +104,7 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 	(journey guardrail "Private to you"). True lets Frappe continue checking
 	role and user permissions; any falsey return, including None, denies."""
 	user = user or frappe.session.user
-	if user == "Guest":
+	if not has_envision_access(user):
 		return False
 	if ptype == "create" or doc.is_new():
 		return True
@@ -112,4 +114,6 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 def get_permission_query_conditions(user=None):
 	"""Desk lists, the REST API and reports show only one's own views."""
 	user = user or frappe.session.user
+	if not has_envision_access(user):
+		return "1=0"
 	return f"`tabEnvision View`.`owner` = {frappe.db.escape(user)}"

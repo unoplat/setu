@@ -14,7 +14,7 @@ export interface ProjectSummary {
  * projects flagged as managed in Envision. Cached under
  * `queryKeys.projects.list`, which a create, rename or delete invalidates.
  */
-export function useProjects() {
+export function useProjects(enabled = true) {
   const { db } = useFrappe()
   return useQuery({
     queryKey: queryKeys.projects.list,
@@ -28,5 +28,6 @@ export function useProjects() {
         orderBy: { field: "modified", order: "desc" },
         limit: 50,
       }),
+    enabled,
   })
 }

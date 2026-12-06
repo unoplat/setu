@@ -20,6 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAccess } from "@/lib/access"
 import type { Assignee } from "@/lib/assignees"
 import {
   useActivity,
@@ -35,7 +36,7 @@ import {
   type CommandScope,
 } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { cn } from "@/lib/utils"
 
 // Loaded lazily with the rest of the editor, the largest dependency.
@@ -328,10 +329,7 @@ function CommentComposer({
   onPosted: () => void
 }) {
   const { currentUser } = useCurrentUser()
-  const { data: user } = useFrappeDoc<{
-    full_name?: string
-    user_image?: string | null
-  }>("User", currentUser)
+  const { access } = useAccess(currentUser)
   const [content, setContent] = React.useState("")
   const [focused, setFocused] = React.useState(false)
   // A new key mounts an empty editor once a comment is posted.
@@ -361,8 +359,8 @@ function CommentComposer({
 
   const me: Assignee = {
     name: currentUser ?? "",
-    full_name: user?.full_name ?? currentUser ?? "",
-    user_image: user?.user_image ?? null,
+    full_name: access?.fullName ?? currentUser ?? "",
+    user_image: access?.userImage ?? null,
   }
 
   return (

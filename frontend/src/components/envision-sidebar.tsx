@@ -34,6 +34,8 @@ import {
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
 import { EnvisionLogo } from "@/components/envision-logo"
+import { useAccess } from "@/lib/access"
+import { useCurrentUser } from "@/lib/auth"
 import { useProjects } from "@/lib/projects"
 import { useOpenTodoCount } from "@/lib/todos"
 
@@ -142,7 +144,11 @@ function useCloseMobileSidebarOnNavigate() {
 export function EnvisionSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
-  const { data: projects } = useProjects()
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
+  const canReadProjects = access?.canReadProjects ?? true
+  const canCreateProjects = access?.canCreateProjects ?? true
+  const { data: projects } = useProjects(canReadProjects)
   const { data: counts } = useInboxCounts()
   const openTodos = useOpenTodoCount()
   const { data: feedbackStatus } = useFeedbackStatus()
@@ -174,7 +180,7 @@ export function EnvisionSidebar({
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
         <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
-        <NavProjects projects={projects ?? []} />
+        <NavProjects projects={projects ?? []} canCreate={canCreateProjects} />
       </SidebarContent>
       {/* Paper: "Sidebar footer · Feedback + identity". One hairline above
           the pair, inset to the menu's edges, so feedback and identity read

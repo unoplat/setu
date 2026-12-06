@@ -4,6 +4,7 @@ from frappe.desk.form.assign_to import add as assign_to
 from frappe.desk.form.assign_to import remove as remove_assignment
 from frappe.utils import getdate
 
+from setu.access import envision_endpoint, validate_member_users
 from setu.api.timeline import comment_on, document_activity, people_details, timestamp
 
 # A milestone is an ERPNext Task on the project with Is Milestone checked, not a
@@ -23,6 +24,7 @@ MILESTONE_FIELDS = [
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_milestones(project: str) -> list[dict]:
 	"""A project's milestones, by due date (Paper: 06 — Empty Milestones)."""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -40,6 +42,7 @@ def list_milestones(project: str) -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_milestone_options() -> list[dict]:
 	"""Every milestone on the Envision-enabled Projects the user can read, for
 	My tasks' Milestone filter: by project, then due date. Titles only; the
@@ -83,12 +86,14 @@ def envision_projects() -> dict[str, str]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_milestone(name: str) -> dict:
 	"""One milestone and its project's title (Paper: 06d — Milestone Detail)."""
 	return milestone_detail(milestone_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_milestone(
 	name: str,
 	subject: str | None = None,
@@ -153,6 +158,7 @@ def replace_assignee(task, assignee: str) -> None:
 	if assignee == (current or ""):
 		return
 	if assignee and assignee not in assigned:
+		validate_member_users([assignee], label=_("Assignee"))
 		assign_to(
 			{
 				"doctype": "Task",
@@ -166,18 +172,21 @@ def replace_assignee(task, assignee: str) -> None:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_milestone_activity(name: str) -> dict:
 	"""The milestone's timeline (06d: "Activity (Frappe form timeline)")."""
 	return document_activity(milestone_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def add_milestone_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a milestone (06d: "Comment"), as Desk's timeline does."""
 	return comment_on(milestone_doc(name, "read"), content, reply_to)
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def count_linked_tasks(name: str) -> dict:
 	"""How many Tasks a delete would leave with no milestone (Paper: Milestone
 	Delete 02). Counted as the milestone page lists them (``LIVE_TASKS``)."""
@@ -188,6 +197,7 @@ def count_linked_tasks(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_milestone(name: str) -> dict:
 	"""Delete a milestone for good (Paper: "Delete milestone journey").
 
@@ -242,6 +252,7 @@ def milestone_detail(task) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_milestone(
 	project: str,
 	subject: str,
@@ -269,6 +280,8 @@ def create_milestone(
 	# ERPNext refuses this too, but with a message about expected dates.
 	if start_date and getdate(start_date) > getdate(due_date):
 		frappe.throw(_("Start date cannot be after the due date."), frappe.exceptions.InvalidDates)
+	if assignee:
+		validate_member_users([assignee], label=_("Assignee"))
 
 	task = frappe.new_doc("Task")
 	task.project = project

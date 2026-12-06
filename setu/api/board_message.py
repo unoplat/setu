@@ -6,6 +6,7 @@ from frappe.desk.form.document_follow import (
 )
 from frappe.utils import cint, sbool, strip_html
 
+from setu.access import envision_endpoint
 from setu.api.task import clean_tags
 from setu.api.timeline import comment_on, document_activity, timestamp
 
@@ -24,6 +25,7 @@ MESSAGE_FIELDS = [
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_messages(project: str, category: str | None = None) -> list[dict]:
 	"""One Project's messages, pinned first and then newest first."""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -41,11 +43,13 @@ def list_messages(project: str, category: str | None = None) -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_message(name: str) -> dict:
 	return message_detail(message_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_message(
 	project: str,
 	title: str,
@@ -71,6 +75,7 @@ def create_message(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_message(
 	name: str,
 	title: str | None = None,
@@ -95,6 +100,7 @@ def update_message(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_message(name: str) -> dict:
 	doc = message_doc(name, "delete")
 	frappe.delete_doc("Board Message", doc.name)
@@ -102,16 +108,19 @@ def delete_message(name: str) -> dict:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_message_activity(name: str) -> dict:
 	return document_activity(message_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def add_message_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	return comment_on(message_doc(name), content, reply_to)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def set_following(name: str, following: bool | str) -> dict:
 	"""Only the session user's subscription; native Document Follow sends
 	change/comment emails according to their enabled notification settings."""

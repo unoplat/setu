@@ -3,6 +3,8 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, getdate, now_datetime
 
+from setu.access import has_envision_access
+
 # A personal todo (My todos): one person's private item, independent of any
 # Project or Task. Ownership is the standard ``owner`` column, and privacy is
 # enforced on the DocType (has_permission and get_permission_query_conditions
@@ -61,7 +63,7 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 	the role. True lets Frappe continue checking role and user permissions; any
 	falsey return, including None, denies."""
 	user = user or frappe.session.user
-	if user == "Guest":
+	if not has_envision_access(user):
 		return False
 	if ptype == "create" or doc.is_new():
 		return True
@@ -71,4 +73,6 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 def get_permission_query_conditions(user=None):
 	"""Desk lists, the REST API and reports show only one's own todos."""
 	user = user or frappe.session.user
+	if not has_envision_access(user):
+		return "1=0"
 	return f"`tabEnvision Todo`.`owner` = {frappe.db.escape(user)}"
