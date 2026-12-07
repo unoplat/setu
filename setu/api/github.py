@@ -2,8 +2,8 @@
 
 The callback and webhook paths are registered in each site's GitHub App; do
 not rename them. Project endpoints need Project read to view; changing a
-Project's repository or sync needs System Manager or Projects Manager and
-write access to the Project. Task endpoints need Task read to view and Task
+Project's repository or sync needs Envision Administrator and write access to
+the Project. Task endpoints need Task read to view and Task
 write to act (docs/adr/0008).
 """
 

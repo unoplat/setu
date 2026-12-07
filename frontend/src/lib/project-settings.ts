@@ -9,7 +9,7 @@ export interface ProjectSettings {
   description: string
   /** Tasks and subtasks still on the project; deleting is refused above 0. */
   task_count: number
-  /** Whether this user may delete the project (creator or Projects Manager). */
+  /** Whether this user may delete the project (an Envision Administrator). */
   can_delete: boolean
 }
 

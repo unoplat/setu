@@ -155,7 +155,7 @@ export interface SyncCounts {
 /** setu.api.github.get_project_github, for anyone who can read the Project. */
 export interface ProjectGitHub {
   project: string
-  /** A System Manager or Projects Manager with write access to the Project. */
+  /** An Envision Administrator with write access to the Project. */
   can_manage: boolean
   connected: boolean
   repository: ProjectRepository | null
