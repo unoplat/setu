@@ -106,6 +106,7 @@ after_install = [
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.github.bot.ensure_bot_user",
 	"setu.setup.access_bootstrap.after_install",
+	"setu.setup.permissions.grant_envision_docperms_on_install",
 ]
 after_migrate = [
 	"setu.setup.roles.sync_envision_roles",
@@ -113,6 +114,7 @@ after_migrate = [
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.github.bot.ensure_bot_user",
+	"setu.setup.permissions.grant_envision_docperms_on_migrate",
 ]
 
 # Uninstallation
@@ -161,7 +163,13 @@ before_uninstall = "setu.setup.uninstall.before_uninstall"
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
 # }
 
+# Layer 2 (setu.project_access): Envision projects and their Tasks are open to
+# Envision Administrators and the project's members; everything else keeps
+# ERPNext's role rules. Frappe combines these with ERPNext's own hooks.
 permission_query_conditions = {
+	"Project": "setu.project_access.get_project_permission_query_conditions",
+	"Task": "setu.project_access.get_task_permission_query_conditions",
+	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.get_permission_query_conditions",
 	"Board Message": "setu.envision.doctype.board_message.board_message.get_permission_query_conditions",
 	"Envision Module": "setu.envision.doctype.envision_module.envision_module.get_permission_query_conditions",
 	"Envision Link": "setu.envision.doctype.envision_link.envision_link.get_permission_query_conditions",
@@ -173,6 +181,9 @@ permission_query_conditions = {
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.get_permission_query_conditions",
 }
 has_permission = {
+	"Project": "setu.project_access.has_project_permission",
+	"Task": "setu.project_access.has_task_permission",
+	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.has_permission",
 	"Board Message": "setu.envision.doctype.board_message.board_message.has_permission",
 	"Envision Module": "setu.envision.doctype.envision_module.envision_module.has_permission",
 	"Envision Link": "setu.envision.doctype.envision_link.envision_link.has_permission",
@@ -225,6 +236,7 @@ doc_events = {
 		"after_rename": [
 			"setu.api.view.rename_project_filters",
 			"setu.search_maintenance.on_project_rename",
+			"setu.api.member.clear_member_cache_on_rename",
 		],
 	},
 	# GitHub Issue sync (setu.github.links, docs/adr/0008): Subtasks of
@@ -262,8 +274,19 @@ doc_events = {
 			"setu.github.links.on_tag_link_insert",
 		],
 	},
+	# A deleted user's memberships go with them, so they never block the delete;
+	# a rename moves the Link fields, and the member cache is rebuilt.
 	"User": {
-		"after_rename": "setu.api.view.rename_user_filters",
+		"on_trash": "setu.api.member.delete_user_memberships",
+		"after_rename": [
+			"setu.api.view.rename_user_filters",
+			"setu.api.member.clear_member_cache_on_rename",
+		],
+	},
+	# A share would open an Envision project to someone who is not a member
+	# (Frappe grants shared documents after a permission hook denies them).
+	"DocShare": {
+		"validate": "setu.project_access.validate_project_share",
 	},
 	# Frappe keeps a deleted File's blob while any File shares its content hash,
 	# even across the public and private folders. An editor image made public for
