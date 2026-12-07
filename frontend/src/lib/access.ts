@@ -1,3 +1,4 @@
+import { useCurrentUser } from "@/lib/auth"
 import { useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
@@ -56,4 +57,27 @@ export function useAccess(user?: string | null) {
     ...result,
     access,
   }
+}
+
+/**
+ * Whether the signed-in user may create Envision projects: only Envision
+ * Administrators (Layer 2). Every entry point (the sidebar's +, the Projects
+ * screen, the `project.new` shortcut and its palette action) asks this, and
+ * says no while access is still loading.
+ */
+/**
+ * Whether the signed-in user is an Envision Administrator, for actions whose
+ * list payloads carry no per-record flag (a Links board card's Delete). The
+ * server refuses anyone else regardless.
+ */
+export function useIsEnvisionAdmin(): boolean {
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
+  return access?.isAdmin ?? false
+}
+
+export function useCanCreateProjects(): boolean {
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
+  return access?.canCreateProjects ?? false
 }

@@ -138,6 +138,8 @@ export interface LinkDetail extends LinkSummary {
   added_by: Assignee | null
   /** Whether this user may edit it; read-only viewers get no editor. */
   can_write: boolean
+  /** Whether this user may delete it: Envision Administrators only. */
+  can_delete: boolean
 }
 
 /** Shared key so a create can invalidate the board that is on screen. */

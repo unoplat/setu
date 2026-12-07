@@ -15,7 +15,7 @@ import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { useMarkRecordRead } from "@/lib/inbox"
 import {
@@ -77,7 +77,7 @@ function MilestonePage() {
       />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <RecordPlaceholder loading={isLoading || (!data && !error)} withId>
-          {error && frappeExceptionType(error) !== "DoesNotExistError"
+          {error && !isNotAvailableError(error)
             ? frappeErrorMessage(error)
             : "This milestone doesn't exist in this project."}
         </RecordPlaceholder>
@@ -165,7 +165,7 @@ function MilestoneScreen({
         <MilestoneActions
           project={project}
           milestone={milestone}
-          canDelete={milestone.can_write}
+          canDelete={milestone.can_delete}
         />
       </ProjectHeader>
       <main className="flex min-h-0 flex-1 flex-col">

@@ -16,7 +16,7 @@ import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useInvalidate } from "@/lib/frappe-query"
 import { useMarkRecordRead } from "@/lib/inbox"
 import {
@@ -88,7 +88,7 @@ function LinkPage() {
       />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <RecordPlaceholder loading={isLoading || (!data && !error)}>
-          {error && frappeExceptionType(error) !== "DoesNotExistError"
+          {error && !isNotAvailableError(error)
             ? frappeErrorMessage(error)
             : "This link doesn't exist."}
         </RecordPlaceholder>
@@ -168,7 +168,7 @@ function LinkScreen({
           project={project}
           projectName={projectName}
           link={link}
-          canDelete={canWrite}
+          canDelete={link.can_delete}
         />
       </ProjectHeader>
       <main className="flex min-h-0 flex-1 flex-col">
