@@ -1,0 +1,43 @@
+[tools]
+# Keep uv aligned with .github/workflows/ci.yml.
+uv = "0.13.6"
+ruff = "0.17.6"
+ty = "1.2.0"
+
+[env]
+# Local Frappe Manager bench used to resolve frappe/erpnext imports for ty.
+FM_BENCH = "erpdev.localhost"
+
+[tasks.lint]
+description = "Lint Python code with ruff"
+run = "ruff check setu"
+
+[tasks.format]
+description = "Format Python code with ruff"
+run = "ruff format setu"
+
+[tasks.typecheck]
+description = "Type-check Python code with ty (uses the local Frappe bench when available)"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+BENCH="${FRAPPE_BENCH:-$HOME/frappe/sites/${FM_BENCH:-erpdev.localhost}/workspace/frappe-bench}"
+args=()
+if [ -d "$BENCH/apps/frappe" ]; then
+  args+=(--extra-search-path "$BENCH/apps/frappe")
+fi
+if [ -d "$BENCH/apps/erpnext" ]; then
+  args+=(--extra-search-path "$BENCH/apps/erpnext")
+fi
+for site_packages in "$BENCH"/env/lib/python*/site-packages; do
+  if [ -d "$site_packages" ]; then
+    args+=(--extra-search-path "$site_packages")
+    break
+  fi
+done
+if [ "$#" -gt 0 ]; then
+  exec ty check "${args[@]}" "$@"
+else
+  exec ty check "${args[@]}" setu
+fi
+'''
