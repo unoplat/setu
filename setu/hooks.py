@@ -245,7 +245,10 @@ doc_events = {
 	# A linked Task can't be renamed: its name is the marker in its Issue's body.
 	"Task": {
 		"before_rename": "setu.github.links.guard_task_rename",
-		"validate": "setu.api.task.validate_task_links",
+		"validate": [
+			"setu.project_access.guard_project_move",
+			"setu.api.task.validate_task_links",
+		],
 		"after_insert": "setu.github.links.on_task_insert",
 		"before_validate": "setu.api.media.store_record_images",
 		"on_update": [
@@ -256,8 +259,21 @@ doc_events = {
 		"on_trash": "setu.github.links.on_task_trash",
 		**_search_index_events,
 	},
-	"Envision Module": {**_search_index_events, **_inline_image_events},
-	"Envision Link": {**_search_index_events, **_inline_image_events},
+	# A record moves between projects only for someone who can open the one it
+	# leaves (setu.project_access.guard_project_move).
+	"Envision Module": {
+		"validate": "setu.project_access.guard_project_move",
+		**_search_index_events,
+		**_inline_image_events,
+	},
+	"Envision Link": {
+		"validate": "setu.project_access.guard_project_move",
+		**_search_index_events,
+		**_inline_image_events,
+	},
+	"Board Message": {
+		"validate": "setu.project_access.guard_project_move",
+	},
 	# Personal todos stay out of the ⌘K search index, but still store and
 	# prune inline images added in the rich text description editor.
 	"Envision Todo": {**_inline_image_events},

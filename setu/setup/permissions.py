@@ -69,7 +69,7 @@ def removed_roles(doctype: str) -> set[str]:
 	):
 		try:
 			before = (json.loads(changes) or {}).get("from") or {}
-		except (TypeError, ValueError):
+		except TypeError, ValueError:
 			continue
 		if not cint(before.get("permlevel")) and before.get("role"):
 			roles.add(before["role"])

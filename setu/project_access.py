@@ -158,6 +158,24 @@ def non_envision_list_condition(doctype: str, user: str) -> str:
 	return "1=1" if allowed else "1=0"
 
 
+def guard_project_move(doc, method=None) -> None:
+	"""``validate`` hook for Task, Envision Module, Envision Link and Board
+	Message: a record leaves an Envision project only for someone who can open
+	that project.
+
+	Frappe checks ``write`` on the values being saved, and ``frappe.client.set_value``
+	loads a record without checking it first. So without this, a member of one
+	project could set ``project`` on another project's record, by name alone,
+	and pull it into their own. The refusal names neither project.
+	"""
+	if doc.is_new() or doc.flags.ignore_permissions or not doc.has_value_changed("project"):
+		return
+	before = doc.get_doc_before_save()
+	source = before.get("project") if before else None
+	if is_envision_enabled(source) and not can_access_project(source):
+		frappe.throw(_("You cannot move this record to another project."), frappe.PermissionError)
+
+
 # Shares ---------------------------------------------------------------------
 
 
