@@ -33,3 +33,20 @@ export function frappeExceptionType(error: unknown): string | undefined {
 function stripHtml(text: string): string {
   return text.replace(/<[^>]+>/g, "").trim()
 }
+
+/**
+ * Whether a failed read means "you can't open this here": the record (or
+ * its project) is missing, or the user may not read it. Layer 2 answers a
+ * project the user is not a member of with a PermissionError and a missing
+ * one with DoesNotExistError; both read the same, so neither reveals the
+ * other. EnvisionAccessError (no Envision access at all) is left to the
+ * app-level `/no-access` redirect, and network failures to their own message.
+ */
+export function isNotAvailableError(error: unknown): boolean {
+  if (!error) return false
+  const type = frappeExceptionType(error)
+  if (type === "EnvisionAccessError") return false
+  if (type === "PermissionError" || type === "DoesNotExistError") return true
+  const status = (error as { httpStatus?: number }).httpStatus
+  return status === 403 || status === 404
+}
