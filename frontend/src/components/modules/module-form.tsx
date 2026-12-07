@@ -81,6 +81,7 @@ export const ModuleForm = withForm({
                     {(field) => (
                       <AssigneeCombobox
                         id="module-lead"
+                        project={module.project}
                         variant="inline"
                         value={field.state.value}
                         onChange={field.handleChange}

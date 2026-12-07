@@ -34,23 +34,27 @@ export interface MentionSuggestion {
 
 /**
  * Who "@" offers: enabled Envision members with "Allowed In Mentions" on
- * (Decision D8), who are also the only ones Frappe notifies.
+ * (Decision D8), who are also the only ones Frappe notifies. With a
+ * `project`, only the people who can open it (Layer 2).
  * Rejects when the request fails, so a failed search isn't shown as nobody.
  */
 export async function searchMentions(
   call: FrappeConfig["call"],
-  query: string
+  query: string,
+  project: string | null = null
 ): Promise<MentionSuggestion[]> {
   const response = await call.get<{ message: MentionCandidate[] }>(
     "setu.api.user.search_mentions",
-    { search_term: query, page_length: MAX_SUGGESTIONS }
+    {
+      search_term: query,
+      page_length: MAX_SUGGESTIONS,
+      ...(project ? { project } : {}),
+    }
   )
-  return response.message
-    .slice(0, MAX_SUGGESTIONS)
-    .map((candidate) => ({
-      id: candidate.id,
-      label: candidate.value || candidate.id,
-    }))
+  return response.message.slice(0, MAX_SUGGESTIONS).map((candidate) => ({
+    id: candidate.id,
+    label: candidate.value || candidate.id,
+  }))
 }
 
 // The suggestion plugin's render types, through the package's Mention, as

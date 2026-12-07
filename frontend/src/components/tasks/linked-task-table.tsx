@@ -95,7 +95,7 @@ function LinkedTaskTableInner({
   const [defaults] = React.useState(() => seedState(urlState))
   // The pickers' list, already loaded under a shared key; until it arrives a
   // row shows the assignee's id.
-  const { data: assignees } = useAssignees()
+  const { data: assignees } = useAssignees(project)
   const people = React.useMemo(
     () =>
       new Map(

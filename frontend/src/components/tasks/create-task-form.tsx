@@ -323,6 +323,7 @@ export const CreateTaskForm = withForm({
                   <FieldLabel htmlFor="task-assignees">Assignees</FieldLabel>
                   <AssigneesCombobox
                     id="task-assignees"
+                    project={project}
                     value={field.state.value}
                     onChange={field.handleChange}
                     onBlur={field.handleBlur}

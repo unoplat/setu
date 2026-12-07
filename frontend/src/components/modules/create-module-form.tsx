@@ -225,6 +225,7 @@ export const CreateModuleForm = withForm({
                 <FieldLabel htmlFor="module-lead">Lead</FieldLabel>
                 <AssigneeCombobox
                   id="module-lead"
+                  project={target}
                   value={field.state.value}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
