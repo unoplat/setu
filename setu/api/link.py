@@ -177,6 +177,8 @@ def link_detail(doc) -> dict:
 		"added_by": people.get(doc.owner),
 		# Read-only viewers see the screen without Save or the editor.
 		"can_write": bool(doc.has_permission("write")),
+		# Only Envision Administrators delete links.
+		"can_delete": bool(doc.has_permission("delete")),
 	}
 
 

@@ -3,7 +3,7 @@ from frappe import _
 from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
 
-from setu.access import has_envision_access, validate_member_users
+from setu.access import has_envision_access, is_envision_admin, validate_member_users
 
 # A Module is a lasting part of a project's product (Payments, Onboarding),
 # with an optional lead and a description, and no status or dates. ERPNext has
@@ -21,7 +21,7 @@ class EnvisionModule(Document):
 		# Desk or the REST API. Only checked when it changes, so a lead who
 		# later loses access does not block unrelated edits.
 		if self.lead and (self.is_new() or self.has_value_changed("lead")):
-			validate_member_users([self.lead], label=_("Module lead"))
+			validate_member_users([self.lead], label=_("Module lead"), project=self.project)
 
 	def validate_unique_name(self):
 		"""Journey guardrail "Missing or duplicate name": one name per project,
@@ -49,6 +49,9 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 	user = user or frappe.session.user
 	if not has_envision_access(user):
 		return False
+	# Members work in a project's modules; only admins delete them (Layer 2).
+	if ptype == "delete":
+		return is_envision_admin(user)
 	if not doc.project:
 		return ptype == "create"
 	return bool(frappe.has_permission("Project", "read", doc=doc.project, user=user))

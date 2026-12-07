@@ -143,7 +143,7 @@ def update_milestone(
 	return milestone_detail(task)
 
 
-def replace_assignee(task, assignee: str) -> None:
+def replace_assignee(task, assignee: str, project: str | None = None) -> None:
 	"""Make ``assignee`` the milestone's assignee, or nobody for ``""``.
 
 	Through Frappe's assignment API, as Desk's "Assign To" does, so the ToDo,
@@ -158,7 +158,7 @@ def replace_assignee(task, assignee: str) -> None:
 	if assignee == (current or ""):
 		return
 	if assignee and assignee not in assigned:
-		validate_member_users([assignee], label=_("Assignee"))
+		validate_member_users([assignee], label=_("Assignee"), project=project or task.project)
 		assign_to(
 			{
 				"doctype": "Task",
@@ -248,6 +248,8 @@ def milestone_detail(task) -> dict:
 		"modified": timestamp(task.modified),
 		# Read-only viewers see the screen without Save or the editor.
 		"can_write": bool(task.has_permission("write")),
+		# Only Envision Administrators delete an Envision project's milestones.
+		"can_delete": bool(task.has_permission("delete")),
 	}
 
 
@@ -281,7 +283,7 @@ def create_milestone(
 	if start_date and getdate(start_date) > getdate(due_date):
 		frappe.throw(_("Start date cannot be after the due date."), frappe.exceptions.InvalidDates)
 	if assignee:
-		validate_member_users([assignee], label=_("Assignee"))
+		validate_member_users([assignee], label=_("Assignee"), project=project)
 
 	task = frappe.new_doc("Task")
 	task.project = project

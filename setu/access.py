@@ -278,14 +278,14 @@ def colleague_users(user: str | None = None) -> list[str]:
 def validate_member_users(users: Iterable[str], label: str = "Assignee", project: str | None = None) -> None:
 	"""Ensure every user in ``users`` may be picked (D8).
 
-	With ``project``, they must be able to open it (``project_users``);
-	without, they must be enabled Envision users. The message never names the
+	With an Envision ``project``, they must be able to open it
+	(``project_users``); otherwise they must be enabled Envision users. The message never names the
 	project, which the caller may not be able to read.
 	"""
 	unique = [u for u in dict.fromkeys(users) if u]
 	if not unique:
 		return
-	if project:
+	if is_envision_enabled(project):
 		allowed_users = project_users(project)
 		message = _("{0} must be a member of this project: {1}")
 	else:
