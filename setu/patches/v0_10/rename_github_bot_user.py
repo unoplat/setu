@@ -8,6 +8,7 @@ references that ``frappe.rename_doc`` does not rewrite.
 
 import frappe
 from frappe import _
+from frappe.model.rename_doc import rename_doc
 
 from setu.github.bot import BOT_USER, LEGACY_BOT_USER, _assert_bot_user
 
@@ -26,10 +27,11 @@ def execute() -> None:
 
 	if legacy_exists:
 		_assert_bot_user(LEGACY_BOT_USER)
-		frappe.rename_doc(
-			"User",
-			LEGACY_BOT_USER,
-			BOT_USER,
+		# frappe.rename_doc does not take ignore_permissions; the model function does.
+		rename_doc(
+			doctype="User",
+			old=LEGACY_BOT_USER,
+			new=BOT_USER,
 			force=True,
 			merge=False,
 			ignore_permissions=True,
