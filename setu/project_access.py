@@ -217,13 +217,14 @@ def project_shares(projects, user: str | None = None) -> list[frappe._dict]:
 	optionally only ``user``'s. ``projects`` is a list of names or a subquery."""
 	Share = frappe.qb.DocType("DocShare")
 	fields = (Share.name, Share.user, Share.everyone)
-	user_filter = Share.user == user if user else None
+	# Criterion.all does not skip a None term, so the user filter is added only when given.
+	user_filter = [Share.user == user] if user else []
 
 	queries = [
 		frappe.qb.from_(Share)
 		.select(*fields)
 		.where(
-			Criterion.all([Share.share_doctype == "Project", Share.share_name.isin(projects), user_filter])
+			Criterion.all([Share.share_doctype == "Project", Share.share_name.isin(projects), *user_filter])
 		)
 	]
 	for doctype in PROJECT_SCOPED_DOCTYPES:
@@ -234,7 +235,7 @@ def project_shares(projects, user: str | None = None) -> list[frappe._dict]:
 			.on(Record.name == Share.share_name)
 			.select(*fields)
 			.where(
-				Criterion.all([Share.share_doctype == doctype, Record.project.isin(projects), user_filter])
+				Criterion.all([Share.share_doctype == doctype, Record.project.isin(projects), *user_filter])
 			)
 		)
 	rows: list[frappe._dict] = []
