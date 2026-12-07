@@ -9,7 +9,7 @@ references that ``frappe.rename_doc`` does not rewrite.
 import frappe
 from frappe import _
 
-from setu.github.bot import BOT_USER, LEGACY_BOT_USER, _assert_bot_user
+from setu.github.bot import BOT_USER, LEGACY_BOT_USER, _validate_bot_user
 
 
 def execute() -> None:
@@ -25,7 +25,7 @@ def execute() -> None:
 		)
 
 	if legacy_exists:
-		_assert_bot_user(LEGACY_BOT_USER)
+		_validate_bot_user(LEGACY_BOT_USER, remove_default_wiki_role=True)
 		frappe.rename_doc(
 			"User",
 			LEGACY_BOT_USER,
