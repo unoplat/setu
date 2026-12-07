@@ -119,12 +119,11 @@ def get_task_permission_query_conditions(user: str | None = None, doctype: str |
 	envision_names = "select `name` from `tabProject` where `envision_enabled`=1"
 	if envision is not None:
 		envision_names += f" and {envision}"
-	return (
-		"((coalesce(`tabTask`.`project`, '')=''"
-		f" or `tabTask`.`project` not in (select `name` from `tabProject` where `envision_enabled`=1))"
-		f" and {non_envision})"
-		f" or `tabTask`.`project` in ({envision_names}))"
+	outside_envision = (
+		"(coalesce(`tabTask`.`project`, '')=''"
+		" or `tabTask`.`project` not in (select `name` from `tabProject` where `envision_enabled`=1))"
 	)
+	return f"(({outside_envision} and {non_envision}) or `tabTask`.`project` in ({envision_names}))"
 
 
 def envision_projects_condition(user: str) -> str | None:
