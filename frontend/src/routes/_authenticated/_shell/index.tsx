@@ -17,6 +17,8 @@ import { frappeErrorMessage } from "@/lib/frappe-error"
 import { useProjects } from "@/lib/projects"
 
 // Paper: "00 — Empty Projects" (Home Page). The Projects landing screen.
+// Paper L2 · 01: an Envision User nobody has added to a project yet is told
+// to ask an Envision Administrator; only administrators create projects.
 export const Route = createFileRoute("/_authenticated/_shell/")({
   component: ProjectsPage,
 })
@@ -24,7 +26,7 @@ export const Route = createFileRoute("/_authenticated/_shell/")({
 function ProjectsPage() {
   const { auth } = Route.useRouteContext()
   const canReadProjects = auth.access?.canReadProjects ?? true
-  const canCreateProjects = auth.access?.canCreateProjects ?? true
+  const canCreateProjects = auth.access?.canCreateProjects ?? false
   const { data: projects, error, isLoading } = useProjects(canReadProjects)
 
   return (
@@ -54,8 +56,8 @@ function ProjectsPage() {
               </EmptyTitle>
               <EmptyDescription className="text-base">
                 Your account can open Envision, but doesn&apos;t have permission
-                to view ERPNext Projects. Ask an administrator to assign you the
-                Projects User role in Frappe Desk.
+                to view ERPNext Projects. Ask an administrator to check your
+                Envision role in Frappe Desk.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -75,7 +77,7 @@ function ProjectsPage() {
           <Empty className="max-w-lg">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <LayoutGridIcon />
+                {canCreateProjects ? <LayoutGridIcon /> : <FolderIcon />}
               </EmptyMedia>
               <EmptyTitle className="text-3xl font-semibold tracking-tight">
                 No projects yet
@@ -83,7 +85,7 @@ function ProjectsPage() {
               <EmptyDescription className="text-base">
                 {canCreateProjects
                   ? "Create a project to bring tasks, milestones, and team updates into one shared workspace."
-                  : "Projects you have access to will appear here."}
+                  : "You can use Envision, but nobody has added you to a project. Ask an Envision Administrator to add you from the project’s Settings → Members."}
               </EmptyDescription>
             </EmptyHeader>
             {canCreateProjects ? (

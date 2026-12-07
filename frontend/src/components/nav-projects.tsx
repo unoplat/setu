@@ -20,11 +20,16 @@ import type { ProjectSummary } from "@/lib/projects"
 // Paper: "Projects and Project Sections". The open project stays highlighted
 // in whichever of its sections the user is, and only that project lists its
 // sections beneath it, and after them the Custom Views this user saved on it.
+// Paper L2 · 01: with no projects the group stays, with a quiet "No projects
+// yet" line; only Envision Administrators get the New project +.
 export function NavProjects({
   projects,
-  canCreate = true,
+  loading = false,
+  canCreate = false,
 }: {
   projects: readonly ProjectSummary[]
+  /** Still fetching: the empty line waits, so it never flashes. */
+  loading?: boolean
   canCreate?: boolean
 }) {
   const matchRoute = useMatchRoute()
@@ -38,6 +43,11 @@ export function NavProjects({
         </SidebarGroupAction>
       ) : null}
       <SidebarMenu>
+        {!loading && projects.length === 0 ? (
+          <li className="px-2.5 py-2 text-compact text-muted-foreground">
+            No projects yet
+          </li>
+        ) : null}
         {projects.map((item) => {
           const params = { name: item.name }
           const open = Boolean(
