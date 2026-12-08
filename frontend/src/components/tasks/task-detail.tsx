@@ -33,6 +33,7 @@ import {
   BOARD_COLUMNS,
   BOARD_PALETTE,
   directParent,
+  isTaskOverdue,
   projectTasksKey,
   PRIORITY_CLASS,
   TASK_PRIORITIES,
@@ -123,11 +124,18 @@ export function TaskKind({
 }
 
 /**
- * ERPNext marks an open Task past its due date Overdue. The Board shows it in
- * Todo, so the Status reads Todo and this says why the date is late.
+ * "Overdue" beside the Status of a Task past its due date and not done. A
+ * Todo Task's status becomes Overdue (shown as Todo); one In Progress, in
+ * Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
  */
-export function OverdueNote({ status }: { status: string }) {
-  return status === "Overdue" ? (
+export function OverdueNote({
+  status,
+  dueDate,
+}: {
+  status: string
+  dueDate: string | null
+}) {
+  return isTaskOverdue(status, dueDate) ? (
     <span className="text-xs font-medium text-destructive">Overdue</span>
   ) : null
 }
@@ -195,7 +203,7 @@ export function TaskReadOnly({
               <Property label="Status" plain>
                 <StatusRing color={color} />
                 {column?.title ?? task.status}
-                <OverdueNote status={task.status} />
+                <OverdueNote status={task.status} dueDate={task.due_date} />
               </Property>
               <Property label="Priority" plain>
                 {priority ? (

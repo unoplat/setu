@@ -35,16 +35,22 @@ CREATE_STATUSES = ("Open", "Working", "Pending Review", "Blocked", "Completed")
 # Status). A linked GitHub Issue closes as not_planned (setu.github.issues).
 BOARD_STATUSES = (*CREATE_STATUSES, "Cancelled")
 PRIORITIES = ("Low", "Medium", "High", "Urgent")
+# Work in progress that ERPNext's overdue job must not reset to Overdue (Todo).
+KEEP_STATUS_PAST_DUE = ("Working", "Pending Review", "Blocked")
 
 
 class EnvisionTask:
 	"""Mixed into ERPNext's Task through ``extend_doctype_class``."""
 
 	def update_status(self):
-		# ERPNext's daily job turns every open Task past its due date into
-		# Overdue. A Blocked Task stays Blocked: the blocker is the news, and
-		# the Card still shows the due date.
-		if self.status == "Blocked":
+		# ERPNext's daily job (set_tasks_as_overdue) overwrites the status of
+		# every open Task past its due date with Overdue, silently (db_set, no
+		# modified bump, no timeline entry). Overdue reads as the Todo column,
+		# so a Task In Progress, in Review or Blocked would jump back to Todo and
+		# lose where it was. Only a Todo (Open) Task becomes Overdue; the others
+		# keep their status, and the Board and Task page show them as late from
+		# the due date (frontend isTaskOverdue).
+		if self.status in KEEP_STATUS_PAST_DUE:
 			return
 		super().update_status()
 
