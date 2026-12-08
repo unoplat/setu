@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
+import { format } from "date-fns"
 import type { FrappeError } from "frappe-react-sdk"
 import { toast } from "sonner"
 
@@ -503,6 +504,23 @@ export interface TaskCardLookups {
 
 export const TASK_CARD_RENDERER_ID = "task-card"
 
+/**
+ * Whether a Task is late: past its due date and not Completed or Cancelled.
+ * Read from the due date, not only ERPNext's Overdue status, because Envision
+ * keeps a Task that is In Progress, in Review or Blocked in its column past
+ * its due date (setu.api.task.EnvisionTask.update_status); only a Todo Task
+ * becomes Overdue.
+ */
+export function isTaskOverdue(
+  status: string,
+  dueDate: string | null | undefined,
+  today = format(new Date(), "yyyy-MM-dd")
+): boolean {
+  if (status === "Overdue") return true
+  if (status === "Completed" || status === "Cancelled") return false
+  return Boolean(dueDate) && dueDate!.slice(0, 10) < today
+}
+
 function isoDay(value: string | null): string | null {
   return value ? value.slice(0, 10) : null
 }
@@ -513,9 +531,9 @@ function taskCard(task: TaskSummary, lookups: TaskCardLookups): KanbanItem {
     id: task.name,
     title: task.subject,
     priority: TASK_PRIORITIES.find((p) => p === task.priority) ?? null,
-    // Overdue is ERPNext's flag for an open Task past its due date, not a
-    // column of its own, so the Card carries it instead.
-    overdue: task.status === "Overdue",
+    // Late is not a column of its own: the Card carries it, whatever column
+    // the Task is in.
+    overdue: isTaskOverdue(task.status, task.exp_end_date),
     startDate: isoDay(task.exp_start_date),
     dueDate: isoDay(task.exp_end_date),
     milestone: task.envision_milestone

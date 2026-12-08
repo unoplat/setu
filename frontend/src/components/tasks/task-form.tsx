@@ -145,7 +145,7 @@ export const TaskForm = withForm({
                       />
                     )}
                   </form.Field>
-                  <OverdueNote status={task.status} />
+                  <OverdueNote status={task.status} dueDate={task.due_date} />
                 </Property>
                 <Property label="Priority" htmlFor="task-priority">
                   <form.Field name="priority" listeners={listeners.picked}>
