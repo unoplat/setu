@@ -24,7 +24,22 @@ export const queryKeys = {
   /** `frappe.client` documents read with `db.getDoc` (a User, a Project). */
   doc: (doctype: string, name: string) => ["doc", doctype, name] as const,
 
-  assignees: ["assignees"] as const,
+  assignees: {
+    all: ["assignees"] as const,
+    /** A project's pickable people, or with null the user's colleagues. */
+    list: (project: string | null) => ["assignees", project] as const,
+  },
+
+  /** Layer 2: who can open each project (setu.api.member). */
+  members: {
+    all: ["members"] as const,
+    list: (project: string) => ["members", "list", project] as const,
+    candidates: (project: string, search: string) =>
+      ["members", "candidates", project, search] as const,
+    removalImpact: (project: string, user: string) =>
+      ["members", "removal-impact", project, user] as const,
+    administrators: ["members", "administrators"] as const,
+  },
 
   projects: {
     all: ["projects"] as const,

@@ -3,18 +3,20 @@ import type { MilestoneAssignee } from "@/lib/milestones"
 import { queryKeys } from "@/lib/query-keys"
 
 /**
- * Everyone a milestone or a task can be assigned to. The same list serves
- * every picker, so it is fetched once under a shared key and filtered in the
- * browser rather than re-queried per keystroke.
+ * Everyone a milestone or a task can be assigned to. With a `project`, the
+ * people who can open it (its members and Envision Administrators); without
+ * one (My tasks), the people the user shares a project with. Each list is
+ * fetched once under its own key and filtered in the browser rather than
+ * re-queried per keystroke.
  */
 
 export type Assignee = MilestoneAssignee
 
-export function useAssignees() {
+export function useAssignees(project?: string | null) {
   return useFrappeGetQuery<{ message: Assignee[] }>(
     "setu.api.user.list_assignees",
-    undefined,
-    queryKeys.assignees
+    project ? { project } : undefined,
+    queryKeys.assignees.list(project ?? null)
   )
 }
 

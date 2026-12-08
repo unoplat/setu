@@ -52,6 +52,8 @@ const requiredMark = (
 export const CreateMilestoneForm = withForm({
   ...createMilestoneFormOptions,
   props: {
+    /** The project it is created in; its people are the assignees. */
+    project: "",
     projectName: "",
     expanded: false,
     error: null as string | null,
@@ -60,6 +62,7 @@ export const CreateMilestoneForm = withForm({
   },
   render: function CreateMilestoneFormView({
     form,
+    project,
     projectName,
     expanded,
     error,
@@ -285,6 +288,7 @@ export const CreateMilestoneForm = withForm({
                   <FieldLabel htmlFor="milestone-assignee">Assignee</FieldLabel>
                   <AssigneeCombobox
                     id="milestone-assignee"
+                    project={project}
                     value={field.state.value}
                     onChange={field.handleChange}
                     onBlur={field.handleBlur}

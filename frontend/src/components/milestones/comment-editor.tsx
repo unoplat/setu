@@ -52,8 +52,11 @@ export default function CommentEditor({
   onChange,
   onFocusChange,
   publicImagesOnly = false,
+  project = null,
 }: {
   ref?: React.Ref<CommentEditorHandle>
+  /** The record's project, whose people "@" offers. */
+  project?: string | null
   /** Shown inside the box above the text, as a reply's quote is. */
   header?: React.ReactNode
   /** The comment's HTML, or "" while it is empty. */
@@ -65,9 +68,10 @@ export default function CommentEditor({
   const { resolvedTheme } = useTheme()
   const { call } = useFrappe()
 
-  // Built once: the provider's `call` client outlives this editor.
+  // Built once: the provider's `call` client outlives this editor, and a
+  // record never changes project under an open comment box.
   const [extensions] = React.useState(() =>
-    commentExtensions((query) => searchMentions(call, query))
+    commentExtensions((query) => searchMentions(call, query, project))
   )
 
   const editor = useEditor({

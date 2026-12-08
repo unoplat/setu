@@ -5,7 +5,7 @@ from frappe import _
 from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
 
-from setu.access import has_envision_access
+from setu.access import has_envision_access, is_envision_admin
 
 # A Link is a web address the team keeps with a project (its docs, dashboards,
 # design files), shown as a door on the project's Links board. ERPNext has no
@@ -58,6 +58,9 @@ def has_permission(doc, ptype="read", user=None) -> bool:
 	user = user or frappe.session.user
 	if not has_envision_access(user):
 		return False
+	# Members work in a project's links; only admins delete them (Layer 2).
+	if ptype == "delete":
+		return is_envision_admin(user)
 	if not doc.project:
 		return ptype == "create"
 	return bool(frappe.has_permission("Project", "read", doc=doc.project, user=user))

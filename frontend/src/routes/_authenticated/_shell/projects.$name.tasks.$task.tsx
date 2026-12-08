@@ -20,7 +20,7 @@ import { SubtasksSection } from "@/components/tasks/subtasks-section"
 import { TaskForm } from "@/components/tasks/task-form"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { hasGitHubTag, taskGitHubKey, useTaskGitHub } from "@/lib/github"
 import { useMarkRecordRead } from "@/lib/inbox"
@@ -88,7 +88,7 @@ function TaskPage() {
       />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <RecordPlaceholder loading={isLoading || (!data && !error)} withId>
-          {error && frappeExceptionType(error) !== "DoesNotExistError"
+          {error && !isNotAvailableError(error)
             ? frappeErrorMessage(error)
             : "This task doesn't exist in this project."}
         </RecordPlaceholder>

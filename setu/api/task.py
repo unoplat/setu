@@ -7,7 +7,13 @@ from frappe.model.document import Document
 from frappe.utils import format_date, getdate, today
 from frappe.utils.nestedset import get_ancestors_of, get_descendants_of
 
-from setu.access import envision_endpoint, has_envision_access, validate_member_users
+from setu.access import (
+	can_access_project,
+	envision_endpoint,
+	has_envision_access,
+	is_envision_enabled,
+	validate_member_users,
+)
 from setu.api.milestone import (
 	ASSIGNED,
 	as_date,
@@ -117,9 +123,9 @@ def create_task(
 	frappe.get_doc("Project", project).check_permission("read")
 	check_one_assignee_field(assignee, assignees)
 	if assignees is not None:
-		assignees = clean_assignees(assignees, [])
+		assignees = clean_assignees(assignees, [], project)
 	elif assignee:
-		validate_member_users([assignee], label=_("Assignee"))
+		validate_member_users([assignee], label=_("Assignee"), project=project)
 
 	subject = (subject or "").strip()
 	if not subject:
@@ -239,7 +245,7 @@ def update_task(
 	if assignees is not None:
 		# Checked before anything is saved; people already assigned may stay
 		# even if they cannot be assigned anew.
-		assignees = clean_assignees(assignees, assignees_of([task.name])[task.name])
+		assignees = clean_assignees(assignees, assignees_of([task.name])[task.name], task.project)
 
 	if subject is not None:
 		subject = subject.strip()
@@ -403,13 +409,14 @@ def check_one_assignee_field(assignee: str | None, assignees) -> None:
 		frappe.throw(_("Send either assignee or assignees, not both."))
 
 
-def clean_assignees(assignees: list[str] | str, assigned: list[str]) -> list[str]:
+def clean_assignees(assignees: list[str] | str, assigned: list[str], project: str | None = None) -> list[str]:
 	"""The users in ``assignees``, trimmed, without repeats, in the order sent.
 
 	A list, or one sent as JSON. Users not already ``assigned`` must be ones
-	the picker offers (setu.api.user.list_assignees): enabled System Users.
-	Someone already assigned may stay after being disabled, so keeping the
-	same people never fails.
+	the picker offers (setu.api.user.list_assignees): enabled System Users
+	who can open the Task's ``project`` (its members and Envision
+	Administrators). Someone already assigned may stay after being disabled
+	or removed from the project, so keeping the same people never fails.
 	"""
 	values = assignees
 	if isinstance(assignees, str):
@@ -454,6 +461,8 @@ def clean_assignees(assignees: list[str] | str, assigned: list[str]) -> list[str
 			frappe.throw(_("User {0} cannot be assigned to tasks.").format(row.name))
 		if not has_envision_access(row.name):
 			frappe.throw(_("User {0} does not have access to Envision.").format(row.name))
+		if is_envision_enabled(project) and not can_access_project(project, row.name):
+			frappe.throw(_("User {0} is not a member of this project.").format(row.name))
 		cleaned[row.name] = None
 	return list(cleaned)
 
@@ -628,7 +637,7 @@ def list_my_tasks() -> list[dict]:
 	if not frappe.has_permission("Task", "read"):
 		frappe.throw(
 			_(
-				"You don't have permission to view Tasks. Ask an administrator to assign you the Projects User role in Frappe Desk."
+				"You don't have permission to view Tasks. Ask an administrator to give you the Envision User role in Frappe Desk."
 			),
 			frappe.PermissionError,
 		)
@@ -856,8 +865,11 @@ def get_tag_usage(tag: str) -> dict:
 	frappe.has_permission("Tag", "delete", throw=True)
 	documents = tagged_documents(tag)
 	tasks = [name for doctype, name in documents if doctype == "Task"]
+	# Only the projects this user can open count, so the number reveals nothing.
 	projects = (
-		frappe.get_all("Task", filters={"name": ["in", tasks]}, pluck="project", distinct=True)
+		frappe.get_list(
+			"Task", filters={"name": ["in", tasks]}, pluck="project", distinct=True, limit_page_length=0
+		)
 		if tasks
 		else []
 	)

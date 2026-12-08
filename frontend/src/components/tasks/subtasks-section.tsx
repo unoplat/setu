@@ -433,6 +433,7 @@ function InlineSubtaskRow({
         return (
           <AssigneesCombobox
             id="subtask-new-assignees"
+            project={project}
             variant="inline"
             value={draft.assignees}
             onChange={(assignees) =>

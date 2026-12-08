@@ -9,12 +9,14 @@ import {
 import { toast } from "sonner"
 
 import { ProjectHeader } from "@/components/project-header"
+import { ProjectNotAvailable } from "@/components/project-not-available"
 import { DangerZone } from "@/components/project-settings/danger-zone"
 import {
   DeleteProjectDialog,
   type DeleteDialogKind,
 } from "@/components/project-settings/delete-project-dialog"
 import { GitHubSection } from "@/components/project-settings/github-section"
+import { MembersSection } from "@/components/project-settings/members-section"
 import {
   deleteDialogFor,
   saveState,
@@ -26,7 +28,11 @@ import { ProjectSettingsForm } from "@/components/project-settings/project-setti
 import { UnsavedChangesDialog } from "@/components/project-settings/unsaved-changes-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCommand, useScope } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import {
+  frappeErrorMessage,
+  frappeExceptionType,
+  isNotAvailableError,
+} from "@/lib/frappe-error"
 import { useFrappePost } from "@/lib/frappe-query"
 import {
   useProjectSettings,
@@ -36,7 +42,9 @@ import { useProjects } from "@/lib/projects"
 import { queryKeys } from "@/lib/query-keys"
 
 // Paper: 05 — Project Settings, with 05a/05b (delete) and the "Project
-// settings journey" guardrails. Application settings live at /settings.
+// settings journey" guardrails; Members from L2 · 02/03a. A member edits
+// General and reads Members; only Envision Administrators manage members and
+// get the Danger zone. Application settings live at /settings.
 export const Route = createFileRoute(
   "/_authenticated/_shell/projects/$name/settings"
 )({
@@ -62,6 +70,10 @@ function ProjectSettingsPage() {
       </>
     )
   }
+
+  // The project layout shows the same for its own read; this covers the
+  // moment this page's request answers first.
+  if (isNotAvailableError(error)) return <ProjectNotAvailable project={name} />
 
   if (error || !data) {
     return (
@@ -223,8 +235,7 @@ function ProjectSettingsScreen({
               Project settings
             </h1>
             <p className="text-sm text-muted-foreground">
-              Manage how {settings.project_name} appears to everyone in
-              Envision.
+              Manage how {settings.project_name} appears and who can open it.
             </p>
           </div>
           <ProjectSettingsForm
@@ -236,6 +247,10 @@ function ProjectSettingsScreen({
             error={update.error ? frappeErrorMessage(update.error) : null}
             onExpand={() => setExpanded(true)}
             onCollapse={() => setExpanded(false)}
+          />
+          <MembersSection
+            project={settings.name}
+            projectName={settings.project_name}
           />
           <GitHubSection
             project={settings.name}

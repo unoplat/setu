@@ -70,9 +70,15 @@ def validate_my_tasks_filters(filters: dict[str, list[str]]) -> None:
 	projects = filters.get("project") or []
 	if not projects:
 		return
-	# The projects Envision lists (CONTEXT.md, Envision-enabled Project).
+	# The projects Envision lists (CONTEXT.md, Envision-enabled Project) that
+	# this user can open; any other is reported the same, revealing nothing.
 	enabled = set(
-		frappe.get_all("Project", filters={"name": ["in", projects], "envision_enabled": 1}, pluck="name")
+		frappe.get_list(
+			"Project",
+			filters={"name": ["in", projects], "envision_enabled": 1},
+			pluck="name",
+			limit_page_length=0,
+		)
 	)
 	for project in projects:
 		if project not in enabled:

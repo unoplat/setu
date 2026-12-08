@@ -3,8 +3,8 @@ import { Trash2Icon } from "lucide-react"
 import { ActionButton } from "@/components/app-ui/action-button"
 
 // Paper: "Danger Zone Section" of 05 — Project Settings. Only rendered for
-// users the server says may delete (the creator or an Envision Administrator);
-// everyone else sees no Danger zone at all.
+// users the server says may delete (Envision Administrators, Paper L2 · 02);
+// members see no Danger zone at all, even on a project they created (03a).
 export function DangerZone({
   projectName,
   onDelete,
@@ -26,8 +26,8 @@ export function DangerZone({
         <div className="flex grow flex-col gap-1">
           <h3 className="text-sm font-semibold">Delete this project</h3>
           <p className="text-compact leading-5 text-muted-foreground">
-            Only the project creator or an Envision Administrator can delete{" "}
-            {projectName}, and only once it has no tasks.
+            Only an Envision Administrator can delete {projectName}, and only
+            once it has no tasks.
           </p>
         </div>
         <ActionButton

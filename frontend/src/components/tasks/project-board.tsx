@@ -119,7 +119,7 @@ export function ProjectBoard({
   // Board adds no queries of its own; until they arrive a Card shows ids.
   const { data: milestones } = useMilestones(name)
   const { data: modules } = useModules(name)
-  const { data: people } = useAssignees()
+  const { data: people } = useAssignees(name)
   const lookups = React.useMemo(
     () => ({
       milestones: new Map(

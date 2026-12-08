@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/command"
 import { useSidebar } from "@/components/ui/sidebar"
 import { useDebounce } from "@/hooks/use-debounce"
+import { useCanCreateProjects } from "@/lib/access"
 import { useCommandActions } from "@/lib/command-actions"
 import {
   COMMAND_GROUPS,
@@ -83,6 +84,7 @@ export function SearchPalette() {
   const [selected, setSelected] = React.useState("")
   const navigate = useNavigate()
   const actions = useCommandActions()
+  const canCreateProjects = useCanCreateProjects()
   const { data: projects } = useProjects()
   const { data: feedbackStatus } = useFeedbackStatus()
   const feedbackAvailable = Boolean(
@@ -139,6 +141,7 @@ export function SearchPalette() {
         command.inPalette &&
         command.group === group &&
         (command.id !== "feedback.open" || feedbackAvailable) &&
+        (command.id !== "project.new" || canCreateProjects) &&
         shows(command.title, [command.description, ...(command.keywords ?? [])])
     ),
   })).filter((entry) => entry.commands.length > 0)

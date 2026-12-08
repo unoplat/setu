@@ -36,6 +36,7 @@ import {
 import { EnvisionLogo } from "@/components/envision-logo"
 import { useAccess } from "@/lib/access"
 import { useCurrentUser } from "@/lib/auth"
+import { useMembershipEvents } from "@/lib/members"
 import { useProjects } from "@/lib/projects"
 import { useOpenTodoCount } from "@/lib/todos"
 
@@ -147,8 +148,9 @@ export function EnvisionSidebar({
   const { currentUser } = useCurrentUser()
   const { access } = useAccess(currentUser)
   const canReadProjects = access?.canReadProjects ?? true
-  const canCreateProjects = access?.canCreateProjects ?? true
-  const { data: projects } = useProjects(canReadProjects)
+  const canCreateProjects = access?.canCreateProjects ?? false
+  const { data: projects, isLoading: projectsLoading } =
+    useProjects(canReadProjects)
   const { data: counts } = useInboxCounts()
   const openTodos = useOpenTodoCount()
   const { data: feedbackStatus } = useFeedbackStatus()
@@ -158,6 +160,8 @@ export function EnvisionSidebar({
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
+  // Added to or removed from a project: the list and the open project follow.
+  useMembershipEvents()
   const { isMobile, setOpenMobile } = useSidebar()
   const closeOnLinkTap = useCloseMobileSidebarOnNavigate()
   return (
@@ -180,7 +184,11 @@ export function EnvisionSidebar({
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
         <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
-        <NavProjects projects={projects ?? []} canCreate={canCreateProjects} />
+        <NavProjects
+          projects={projects ?? []}
+          loading={projectsLoading}
+          canCreate={canCreateProjects}
+        />
       </SidebarContent>
       {/* Paper: "Sidebar footer · Feedback + identity". One hairline above
           the pair, inset to the menu's edges, so feedback and identity read

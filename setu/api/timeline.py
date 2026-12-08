@@ -218,7 +218,8 @@ ENVISION_COMMENT_DOCTYPES = ("Board Message", "Envision Module", "Envision Link"
 
 def validate_mentions(doc, method=None):
 	"""Comment validate hook (D8): on an Envision record, an @mention must name
-	an enabled Envision member. Frappe's ``Comment.after_insert`` notifies and
+	someone who can open its project (an enabled Envision member, on a record
+	with no Envision project). Frappe's ``Comment.after_insert`` notifies and
 	emails every mentioned user, so an unchecked mention would send Envision
 	content to someone outside Envision. Refusing here stops the comment before
 	``after_insert`` runs. Comments on Tasks of non-Envision projects, and
@@ -232,7 +233,18 @@ def validate_mentions(doc, method=None):
 
 	mentions = extract_mentions(doc.content)
 	if mentions:
-		validate_member_users(mentions, label=_("Mentioned user"))
+		# Only people who can open the record's project (Layer 2), so the
+		# notification never sends its content to someone who cannot.
+		project = record_project(doc.reference_doctype, doc.reference_name)
+		validate_member_users(mentions, label=_("Mentioned user"), project=project)
+
+
+def record_project(doctype: str | None, name: str | None) -> str | None:
+	"""The project a commented record belongs to: a Task's, or the ``project``
+	of an Envision Module, Link or Board Message."""
+	if not name or (doctype != "Task" and doctype not in ENVISION_COMMENT_DOCTYPES):
+		return None
+	return frappe.db.get_value(doctype, name, "project")
 
 
 def is_envision_record(doctype: str | None, name: str | None) -> bool:

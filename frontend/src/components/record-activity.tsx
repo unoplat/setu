@@ -199,6 +199,7 @@ export function RecordComments({
 
       <CommentComposer
         record={record}
+        project={project}
         source={source}
         editor={editor}
         publicImagesOnly={publicImagesOnly}
@@ -318,8 +319,10 @@ function CommentComposer({
   replyTo,
   onCancelReply,
   onPosted,
+  project,
 }: {
   record: string
+  project: string | null
   source: ActivitySource
   editor: React.Ref<CommentEditorHandle>
   publicImagesOnly: boolean
@@ -373,6 +376,7 @@ function CommentComposer({
           <CommentEditor
             key={draft}
             ref={editor}
+            project={project}
             publicImagesOnly={publicImagesOnly}
             header={
               replyTo ? (

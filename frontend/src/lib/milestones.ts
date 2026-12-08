@@ -98,6 +98,8 @@ export interface MilestoneDetail extends Milestone {
   modified: string
   /** Whether this user may edit it; read-only viewers get no editor. */
   can_write: boolean
+  /** Whether this user may delete it: Envision Administrators only. */
+  can_delete: boolean
 }
 
 export function milestoneKey(name: string) {

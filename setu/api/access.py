@@ -38,6 +38,7 @@ def get_access() -> dict:
 		"is_admin": is_admin,
 		"role_label": envision_role_label(user),
 		"can_read_projects": bool(has_access and frappe.has_permission("Project", "read", user=user)),
-		"can_create_projects": bool(has_access and frappe.has_permission("Project", "create", user=user)),
+		# Only Envision Administrators create Envision projects (Layer 2).
+		"can_create_projects": bool(is_admin and frappe.has_permission("Project", "create", user=user)),
 		"can_open_desk": bool(user == "Administrator" or user_type != "Website User"),
 	}

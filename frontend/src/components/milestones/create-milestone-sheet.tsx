@@ -197,6 +197,7 @@ export function CreateMilestoneSheet({
       <CreateSheetContent ref={popup} expanded={expanded}>
         <CreateMilestoneForm
           form={form}
+          project={project}
           projectName={projectName}
           expanded={expanded}
           error={error ? frappeErrorMessage(error) : null}
