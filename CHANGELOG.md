@@ -1,5 +1,82 @@
 # Changelog
 
+## [0.10.0](https://github.com/unoplat/setu/compare/v0.9.0...v0.10.0) (2026-12-08)
+
+
+### Features
+
+* **access:** add Envision app-level roles and access controls ([fc8f0ca](https://github.com/unoplat/setu/commit/fc8f0ca6648dea018ee04584421cba9af4765e25))
+* **access:** add Envision app-level roles and access controls ([50b9874](https://github.com/unoplat/setu/commit/50b9874362460aef5bbb53eea42625d0a8073b9f))
+* **access:** add per-project membership and Project/Task permission hooks ([029098d](https://github.com/unoplat/setu/commit/029098d7e58571b1b999f93aa012ccdf071c0d38))
+* **access:** limit project creation to admins and follow membership live ([8cea321](https://github.com/unoplat/setu/commit/8cea3218b41a3e5c5dd44c98dfb17e918b28ba31))
+* **access:** offer delete only to Envision Administrators ([7d128c2](https://github.com/unoplat/setu/commit/7d128c202149ce59bdc5a9e405b5d14aa4249653))
+* **access:** per-project membership for Envision (Layer 2) ([367a569](https://github.com/unoplat/setu/commit/367a5692fc6018ce460cddfc568bb498d40e9989))
+* **access:** scope assignee and mention pickers to the project ([e384973](https://github.com/unoplat/setu/commit/e384973c7be11fb60e323d16562f6afa4f3ad115))
+* **access:** scope Envision APIs to project members ([025cca9](https://github.com/unoplat/setu/commit/025cca92cbefcb2313cef9bf3c9e9304dddcac15))
+* **data:** add TanStack Query client, query keys and Frappe query helpers ([786d703](https://github.com/unoplat/setu/commit/786d703e687257c3d6dede0ec1eecfc7b1c7d6d6))
+* **feedback:** add in-app feedback widget and Helpdesk enrollment ([b2f5748](https://github.com/unoplat/setu/commit/b2f5748d485e1ce543b5e91b21ef40152c8cc9be))
+* **feedback:** add in-app feedback widget and Helpdesk enrollment ([f447b1a](https://github.com/unoplat/setu/commit/f447b1a8432002ab040fcab7e9d24ace8eae9db3))
+* **feedback:** improve feedback setup UX and move forms to TanStack Form + Zustand ([ba79979](https://github.com/unoplat/setu/commit/ba7997911174789b99ac990644ed1b52f1a83555))
+* **members:** hide admins and inactive users from Members, and list Envision Administrators ([7307601](https://github.com/unoplat/setu/commit/73076016ad6fe5e0f2a92e7cef5b81e4a9a6a077))
+* **members:** manage project members in Project Settings ([5602138](https://github.com/unoplat/setu/commit/5602138f3e1fad6bbdc9a4c6f099d853a5e52a1f))
+* **navigation:** add Switch to Desk menu item ([8d4ac7f](https://github.com/unoplat/setu/commit/8d4ac7f1833851e942ee991dd76885e43503a877))
+* **navigation:** add Switch to Desk menu item ([edd49be](https://github.com/unoplat/setu/commit/edd49bea8595a2a45bbc615ba310b8bdb8148f59))
+* **settings:** read-only list of Envision Administrators ([7ec394e](https://github.com/unoplat/setu/commit/7ec394e746728c837f89fc089fb577524c9da198))
+* **todos:** add Basecamp-style personal todo list groups ([bd9a891](https://github.com/unoplat/setu/commit/bd9a891a8fa1b8ba2ac1c02a8b376c73276b0c06))
+* **todos:** add Envision Todo DocType and API ([f7d7ea3](https://github.com/unoplat/setu/commit/f7d7ea331b73c3ef75b1b56feddc6ce5c535c1c0))
+* **todos:** add My todos page, detail panel, and navigation ([1284d92](https://github.com/unoplat/setu/commit/1284d929ee48f5a131922b070d67949b69526c8b))
+* **todos:** add private todo lists and migrate data to TanStack Query ([61d39b9](https://github.com/unoplat/setu/commit/61d39b97a1b1c1a1b9744c719739311c19a44f6c))
+* **todos:** full-page todo route and mobile composer on phones ([71923b7](https://github.com/unoplat/setu/commit/71923b70a45c29d2312d27d54732df2e0faaf893))
+
+
+### Bug Fixes
+
+* **access:** avoid implicit string concatenation in list comprehension ([2b9fae0](https://github.com/unoplat/setu/commit/2b9fae0fbbcb6939ea39bd4e4e1082e5aac60492))
+* **access:** balance the brackets in the Task list permission condition ([4d1aa17](https://github.com/unoplat/setu/commit/4d1aa175eb336850926b4ab1ae150ef1aeb3cb98))
+* **access:** close cross-project title reads and unassign removed members ([6951698](https://github.com/unoplat/setu/commit/695169872ca0924d141b053045e77ec1be3f5e83))
+* **access:** keep member projects per request only, not in Redis ([9d67e6d](https://github.com/unoplat/setu/commit/9d67e6d6ab4b7766bf62708e8f0438121303d7eb))
+* **access:** leave the user filter out of share lookups when no user is given ([b124c22](https://github.com/unoplat/setu/commit/b124c229d49eb397a108b264eb99367127a02ce3))
+* **access:** stop records moving out of projects the user cannot open ([c285de6](https://github.com/unoplat/setu/commit/c285de626d6ee1691322c05ea95bf290ced4dcbd))
+* **auth:** re-run route guards when the signed-in user changes ([bd72207](https://github.com/unoplat/setu/commit/bd72207fdb0ade6a685c12e2612b88e474e04006))
+* **editor:** centre expanded writing column and keep toolbar single-row ([6bc83e6](https://github.com/unoplat/setu/commit/6bc83e6393beaf8d382b01d33d0f2a893c12b61a))
+* **editor:** preserve text selection when drag-releasing into expanded margin ([a5ec7ce](https://github.com/unoplat/setu/commit/a5ec7ce38774aa0fb060346c02bf7ef2a288df23))
+* **editor:** show the / hint only while the description is empty ([d8f9cb8](https://github.com/unoplat/setu/commit/d8f9cb8cb63db32ea2f335a1e41c4cc3a168b04d))
+* **envision:** hide shortcut hints on phones and compact expanded description ([f772438](https://github.com/unoplat/setu/commit/f772438c3178767a590e07f2a535e13bd666461e))
+* **feedback:** drop invalid raise_exception arg when clearing site token ([db99a95](https://github.com/unoplat/setu/commit/db99a958dbb41f9e601f5c68ae3116b0f1a17f55))
+* **feedback:** drop invalid raise_exception arg when clearing site token ([daf797b](https://github.com/unoplat/setu/commit/daf797bf36b97bc7dc24c429599fabe092494b74))
+* **feedback:** point default intake module to unoplat_helpdesk.api ([375287c](https://github.com/unoplat/setu/commit/375287c226bfe18a9ea0fc24b38a07e40074c78b))
+* **github:** call frappe.model.rename_doc.rename_doc in bot rename patch ([de79abc](https://github.com/unoplat/setu/commit/de79abcc1229080b87611c5bf4d84c19e231d8a7))
+* **github:** call frappe.model.rename_doc.rename_doc in bot rename patch ([748f492](https://github.com/unoplat/setu/commit/748f4929f2cc32af2458c0ea305b58a622380c2d))
+* **github:** remove default Wiki User role from GitHub sync bot ([95672d1](https://github.com/unoplat/setu/commit/95672d11f1e4d3de23e075c3cf91e7f4936a5585))
+* **github:** remove default Wiki User role from GitHub sync bot ([07563d4](https://github.com/unoplat/setu/commit/07563d4f9efc078e5ce1a7dca88c455938b10e40))
+* **github:** use .example domain for GitHub sync bot user ([b94a624](https://github.com/unoplat/setu/commit/b94a62490268daee3189a29ea78abb0273176af9))
+* **members:** refresh lists on removal and send signed-out tabs to login ([8347319](https://github.com/unoplat/setu/commit/8347319a571be1178b02a839af0e68fdc2f1f092))
+* **patches:** call rename_doc with ignore_permissions through frappe.model ([3b57f6a](https://github.com/unoplat/setu/commit/3b57f6a8be1356aa32e9ff59059d87542f49cf00))
+* **todos:** enforce if_owner on Envision Todo role permissions ([5e007c8](https://github.com/unoplat/setu/commit/5e007c8ea53d78b97fd10b1d532b24719de14feb))
+* **todos:** force inline images in personal todos to be private ([d532ee3](https://github.com/unoplat/setu/commit/d532ee3375eaf1cd8396a2f837e59ffe3261e3b1))
+* **todos:** keep every rapid tick with per-todo TanStack mutations ([37f9532](https://github.com/unoplat/setu/commit/37f95325145933b79a9b15480a677c87cdfc9807))
+* **todos:** leave after Save and leave and permanently delete todos ([1a76c9b](https://github.com/unoplat/setu/commit/1a76c9be934e5784aa0fdd2b0e3a3718a4b897fd))
+* **todos:** list_todos crashes on frappe._dict rows ([e3c1f20](https://github.com/unoplat/setu/commit/e3c1f20f9974119e349dd718a117da490cf91f39))
+* **todos:** lock the todo row in set_done so tick and Undo serialise ([429608f](https://github.com/unoplat/setu/commit/429608f575e07e8614d119e8abf6b16152fe8291))
+* **todos:** scope quick-add shortcut, master-detail routing, row a11y, and title cap ([91656ee](https://github.com/unoplat/setu/commit/91656ee4f092cd3fc1cf4609b25a2c261c3cc00f))
+
+
+### Documentation
+
+* **data:** reword SDK hook references in query helper comments ([d7606a0](https://github.com/unoplat/setu/commit/d7606a0dcb95b211a522fe898e9e103dae82641a))
+* describe per-project access in PRODUCT.md and comments ([c2c5a55](https://github.com/unoplat/setu/commit/c2c5a55a999198f15970a473c48f52abeaf3a9be))
+
+
+### Code Refactoring
+
+* **data:** move projects, tasks and record screens to TanStack Query ([96a3e8b](https://github.com/unoplat/setu/commit/96a3e8b0e47378bcad52e11b795c6eee9a0c3690))
+* **forms:** use TanStack Form for view forms and useServerAction for GitHub actions ([b573f99](https://github.com/unoplat/setu/commit/b573f99cfa70a7ebcb4be54b9c04cb65f607543b))
+* **frontend:** standardize client state and form handling ([444ccab](https://github.com/unoplat/setu/commit/444ccab3030e2f060ac4fee87d54620af1b23cff))
+* **inbox:** move the inbox to useInfiniteQuery ([65379bc](https://github.com/unoplat/setu/commit/65379bcc0aca57914bf7d4c40c30e48fecebea39))
+* **state:** persist table visibility and keybindings with Zustand persist ([63a5647](https://github.com/unoplat/setu/commit/63a564763994ed4bdb06228cc91a36e64cc4d2c7))
+* **state:** standardize overlay and session stores on Zustand with logout reset ([fb94a59](https://github.com/unoplat/setu/commit/fb94a5995de1aea05d7939de59f07c08fb5442a2))
+* **todos:** use shared ui controls and phone date drawer ([5712a0e](https://github.com/unoplat/setu/commit/5712a0e76c40b190020c5f9cd4e00e00d8d2a200))
+
 ## [0.9.0](https://github.com/unoplat/setu/compare/v0.8.0...v0.9.0) (2026-11-27)
 
 
