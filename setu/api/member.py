@@ -35,7 +35,8 @@ MAX_CANDIDATES = 50
 @envision_endpoint("user")
 def list_members(project: str) -> dict:
 	"""The project's members, first added first, and whether this user may
-	change them. Name and avatar only, as ``list_assignees``."""
+	change them. Each row: user id, full name, avatar, who added them and
+	when; no other contact details."""
 	frappe.get_doc("Project", project).check_permission("read")
 	return members_payload(project)
 
@@ -123,9 +124,10 @@ def add_members(project: str, users: list[str] | str) -> dict:
 @frappe.whitelist(methods=["POST"])
 @envision_endpoint("admin")
 def remove_member(project: str, user: str) -> dict:
-	"""Remove someone from the project. Their tasks, assignments and comments
-	stay as they are; they just can no longer open it. Removing someone who
-	is not a member changes nothing."""
+	"""Remove someone from the project: they can no longer open it, and they
+	are unassigned from its tasks and milestones and stop leading its modules
+	(``unassign_from_project``). Their comments stay. Removing someone who is
+	not a member changes nothing."""
 	envision_project(project)
 	name = frappe.db.get_value(PROJECT_MEMBER, {"project": project, "user": user})
 	if name:
@@ -136,8 +138,8 @@ def remove_member(project: str, user: str) -> dict:
 @frappe.whitelist(methods=["GET"])
 @envision_endpoint("admin")
 def get_member_removal_impact(project: str, user: str) -> dict:
-	"""How many open Tasks in the project the person is still assigned, for
-	the confirm before removing them."""
+	"""How many open Tasks in the project the person is assigned, which
+	removing them unassigns, for the confirm before removing them."""
 	envision_project(project)
 	ToDo = frappe.qb.DocType("ToDo")
 	Task = frappe.qb.DocType("Task")

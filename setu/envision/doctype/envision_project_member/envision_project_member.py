@@ -52,7 +52,44 @@ class EnvisionProjectMember(Document):
 
 		# A share would keep the project open to someone no longer a member.
 		delete_shares([row.name for row in project_shares([self.project], user=self.user)])
+		unassign_from_project(self.project, self.user)
 		membership_changed(self.project, self.user, "removed")
+
+
+def unassign_from_project(project: str, user: str) -> None:
+	"""Someone leaving a project leaves its work: they are unassigned from its
+	Tasks and Milestones and stop leading its Modules. Their comments and the
+	records themselves stay.
+
+	Each open assignment (ToDo) is cancelled as Desk's "Remove" does, so the
+	Task's assignee list updates and its timeline records it, but without
+	Frappe's per-task notification to a person who can no longer open the
+	project.
+	"""
+	ToDo = frappe.qb.DocType("ToDo")
+	Task = frappe.qb.DocType("Task")
+	todos = (
+		frappe.qb.from_(ToDo)
+		.inner_join(Task)
+		.on(Task.name == ToDo.reference_name)
+		.select(ToDo.name)
+		.where(
+			(ToDo.reference_type == "Task")
+			& (ToDo.allocated_to == user)
+			& (ToDo.status == "Open")
+			& (Task.project == project)
+		)
+		.run(pluck=True)
+	)
+	for name in todos:
+		todo = frappe.get_doc("ToDo", name)
+		todo.status = "Cancelled"
+		todo.save(ignore_permissions=True)
+
+	for name in frappe.get_all("Envision Module", filters={"project": project, "lead": user}, pluck="name"):
+		module = frappe.get_doc("Envision Module", name)
+		module.lead = None
+		module.save(ignore_permissions=True)
 
 
 def validate_member_candidate(user: str | None) -> None:

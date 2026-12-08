@@ -87,10 +87,13 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 - Layer 1: only enabled internal users holding `Envision User` or `Envision Administrator` (managed in Frappe Desk) can open Envision. One Envision role is enough: it carries the Project and Task permissions Envision needs, and grants nothing on Projects outside Envision.
 - Envision Administrators see and manage every Envision-enabled Project. Their access is implicit: they are never stored or listed as Project members.
 - Everyone else sees only the Projects they are a member of; with no memberships they see none. Envision Administrators add and remove members.
+- Removing a member unassigns them from the Project's Tasks and Milestones and clears the Modules they lead. Their comments and the records stay.
 - Members read, edit and create inside their Projects, but cannot delete the Project, its Tasks, Milestones, Modules or Links; only Envision Administrators can. Members still delete their own comments, Views and todos.
 - Only Envision Administrators create Envision Projects. Creating one remains a single step (name and optional description); members are added afterwards.
 - Assignees, Module leads and `@mentions` are limited to the people who can open the record's Project.
 - The same rules hold in Envision, Desk and the REST API. Projects and Tasks outside Envision keep ERPNext's standard role permissions.
+- A Project's name is never shown to someone who cannot open it in Envision's screens and API. Tags and attachments of its records stay out of their lists, and a ToDo, a Timesheet row or a Task dependency can only point at records the user can open.
+- What Desk still shows: Frappe shows the title of a record a document links to without checking permission. A non-member who can open a document that already links to an Envision Project or Task (for example a ToDo or Timesheet created before they lost access) sees that title in Desk. ERPNext's "Project wise Stock Tracking" report lists every Project's name to anyone with access to it.
 - Not built: inviting people to Envision from inside Envision, and finer per-Project roles.
 
 ### Product constraints and open decisions

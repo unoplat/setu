@@ -317,7 +317,7 @@ def update_task(
 		set_assignees(task, assignees)
 	elif assignee is not None:
 		assigned = assignees_of([task.name])[task.name]
-		replace_assignee(task, assignee, task.project)
+		replace_assignee(task, assignee)
 		if assignee and assignee not in assigned:
 			close_new_assignments(task, [assignee])
 	if cleaned_tags is not None or assignee is not None or assignees is not None or moved:
