@@ -38,6 +38,7 @@ export const queryKeys = {
       ["members", "candidates", project, search] as const,
     removalImpact: (project: string, user: string) =>
       ["members", "removal-impact", project, user] as const,
+    administrators: ["members", "administrators"] as const,
   },
 
   projects: {

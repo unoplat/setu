@@ -36,6 +36,26 @@ export interface MemberCandidate {
   user_image: string | null
 }
 
+/** An Envision Administrator, as setu.api.member.list_administrators lists them. */
+export interface EnvisionAdministrator {
+  user: string
+  full_name: string
+  user_image: string | null
+}
+
+/**
+ * Everyone holding Envision Administrator (not the built-in Administrator
+ * account), for the read-only list in Settings: they open every project and
+ * are the people to ask for access.
+ */
+export function useEnvisionAdministrators() {
+  return useFrappeGetQuery<{ message: EnvisionAdministrator[] }>(
+    "setu.api.member.list_administrators",
+    undefined,
+    queryKeys.members.administrators
+  )
+}
+
 /** The realtime event sent to a user added to or removed from a project. */
 export const MEMBERSHIP_EVENT = "envision_projects"
 
