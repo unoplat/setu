@@ -22,6 +22,7 @@ from frappe.query_builder import Criterion
 
 from setu.access import (
 	can_access_project,
+	has_envision_access,
 	has_envision_role,
 	has_non_envision_role_permission,
 	is_envision_admin,
@@ -131,7 +132,9 @@ def envision_projects_condition(user: str) -> str | None:
 	``tabProject``: None for all of them (admins), else its members'."""
 	if is_envision_admin(user):
 		return None
-	projects = member_projects(user) if has_envision_role(user) else frozenset()
+	# Same rule as ``can_access_project``: someone who keeps an Envision role
+	# but lost Envision access (disabled, made a Website User) lists nothing.
+	projects = member_projects(user) if has_envision_access(user) else frozenset()
 	if not projects:
 		return "1=0"
 	names = ", ".join(frappe.db.escape(project) for project in sorted(projects))
@@ -248,3 +251,131 @@ def delete_shares(names: list[str]) -> None:
 	"share" on the record."""
 	for name in names:
 		frappe.delete_doc("DocShare", name, ignore_permissions=True, flags={"ignore_share_permission": True})
+
+
+# References from other records ----------------------------------------------
+#
+# Frappe shows the title of a linked record without a permission check (Desk's
+# link titles, ``fetch_from`` fields copied on save). So a record that points
+# at an Envision project, or a record in one, would reveal its title to whoever
+# can open the pointing record. The routes any internal user has are refused
+# here: a ToDo, a Timesheet row and a Task dependency may point only at what
+# the user can open. Frappe still shows titles of links that already exist on
+# records the user can open (PRODUCT.md, "What Desk still shows").
+
+REFERENCE_REFUSED = "You can only link to records in projects you can open."
+
+
+def acting_as_system() -> bool:
+	"""Install, migrate, Administrator and GitHub sync act for the system, not
+	for a person whose access is being checked."""
+	from setu.github import bot
+
+	return bool(
+		frappe.session.user == "Administrator"
+		or frappe.flags.in_install
+		or frappe.flags.in_migrate
+		or frappe.flags.in_patch
+		or bot.inbound()
+	)
+
+
+def refuse_unopenable_reference(doctype: str | None, name: str | None) -> None:
+	"""Refuse a reference to ``doctype``/``name`` when it belongs to an
+	Envision project the session user cannot open. Names no project."""
+	project = share_project(doctype, name)
+	if project and not can_access_project(project):
+		frappe.throw(_(REFERENCE_REFUSED), frappe.PermissionError)
+
+
+def guard_todo_reference(doc, method=None) -> None:
+	"""ToDo ``validate``: a ToDo may point only at a record the user can open.
+
+	Anyone may create a ToDo (role All), and opening it in Desk shows the
+	referenced record's title. Checked when the reference is set or changed,
+	whatever ``ignore_permissions`` says: Frappe's own "Assign To" inserts its
+	ToDo that way, as the assigning user.
+	"""
+	if acting_as_system():
+		return
+	if not (
+		doc.is_new() or doc.has_value_changed("reference_type") or doc.has_value_changed("reference_name")
+	):
+		return
+	refuse_unopenable_reference(doc.reference_type, doc.reference_name)
+
+
+def guard_timesheet_references(doc, method=None) -> None:
+	"""Timesheet ``validate``: a time log may name only a project or task the
+	user can open (its row fetches the project's title on save). Rows that
+	were already saved are left alone."""
+	if acting_as_system():
+		return
+	before = doc.get_doc_before_save()
+	saved = {(row.project, row.task) for row in (before.get("time_logs") if before else None) or []}
+	for row in doc.get("time_logs") or []:
+		if (row.project, row.task) in saved:
+			continue
+		refuse_unopenable_reference("Project", row.project)
+		refuse_unopenable_reference("Task", row.task)
+
+
+def guard_task_dependencies(doc, method=None) -> None:
+	"""Task ``validate``: a task may depend only on tasks the user can open.
+	A dependency row copies the other task's subject on save, and Task names
+	are sequential, so otherwise any member could read another project's
+	tasks one by one. Rows that were already saved are left alone."""
+	if acting_as_system() or doc.flags.ignore_permissions:
+		return
+	before = doc.get_doc_before_save()
+	saved = {row.task for row in (before.get("depends_on") if before else None) or []}
+	for row in doc.get("depends_on") or []:
+		if row.task and row.task not in saved:
+			refuse_unopenable_reference("Task", row.task)
+
+
+# Lists of records attached to others -----------------------------------------
+
+# Doctype -> the records of it that sit in Envision projects ``{blocked}``
+# names, as SQL. Projects themselves are matched by name.
+ATTACHED_RECORDS = {
+	"Project": None,
+	"Task": "select `name` from `tabTask` where `project` in ({blocked})",
+	"Envision Module": "select `name` from `tabEnvision Module` where `project` in ({blocked})",
+	"Envision Link": "select `name` from `tabEnvision Link` where `project` in ({blocked})",
+	"Board Message": "select `name` from `tabBoard Message` where `project` in ({blocked})",
+}
+
+
+def attached_records_condition(table: str, doctype_column: str, name_column: str, user: str | None) -> str:
+	"""A list condition hiding rows attached to records in Envision projects
+	``user`` cannot open: their tags (Tag Link) and attachments (File).
+
+	Frappe scopes these lists only by whether the user may read the attached
+	DocType, so without this any Envision user could list every project's task
+	titles by tag, and its attachments' names and links.
+	"""
+	user = user or frappe.session.user
+	if user == "Administrator" or is_envision_admin(user):
+		return ""
+	projects = member_projects(user) if has_envision_access(user) else frozenset()
+	blocked = "select `name` from `tabProject` where `envision_enabled`=1"
+	if projects:
+		names = ", ".join(frappe.db.escape(project) for project in sorted(projects))
+		blocked += f" and `name` not in ({names})"
+	kind = f"`{table}`.`{doctype_column}`"
+	name = f"`{table}`.`{name_column}`"
+	doctypes = ", ".join(frappe.db.escape(doctype) for doctype in ATTACHED_RECORDS)
+	allowed = [f"coalesce({kind}, '') not in ({doctypes})"]
+	for doctype, records in ATTACHED_RECORDS.items():
+		inside = blocked if records is None else records.format(blocked=blocked)
+		allowed.append(f"({kind}={frappe.db.escape(doctype)} and {name} not in ({inside}))")
+	return "(" + " or ".join(allowed) + ")"
+
+
+def get_tag_link_permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
+	return attached_records_condition("tabTag Link", "document_type", "document_name", user)
+
+
+def get_file_permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
+	return attached_records_condition("tabFile", "attached_to_doctype", "attached_to_name", user)

@@ -143,7 +143,7 @@ def update_milestone(
 	return milestone_detail(task)
 
 
-def replace_assignee(task, assignee: str, project: str | None = None) -> None:
+def replace_assignee(task, assignee: str) -> None:
 	"""Make ``assignee`` the milestone's assignee, or nobody for ``""``.
 
 	Through Frappe's assignment API, as Desk's "Assign To" does, so the ToDo,
@@ -158,7 +158,7 @@ def replace_assignee(task, assignee: str, project: str | None = None) -> None:
 	if assignee == (current or ""):
 		return
 	if assignee and assignee not in assigned:
-		validate_member_users([assignee], label=_("Assignee"), project=project or task.project)
+		validate_member_users([assignee], label=_("Assignee"), project=task.project)
 		assign_to(
 			{
 				"doctype": "Task",

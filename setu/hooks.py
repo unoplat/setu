@@ -169,6 +169,9 @@ before_uninstall = "setu.setup.uninstall.before_uninstall"
 permission_query_conditions = {
 	"Project": "setu.project_access.get_project_permission_query_conditions",
 	"Task": "setu.project_access.get_task_permission_query_conditions",
+	# Tags and attachments of records in projects the user cannot open.
+	"Tag Link": "setu.project_access.get_tag_link_permission_query_conditions",
+	"File": "setu.project_access.get_file_permission_query_conditions",
 	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.get_permission_query_conditions",
 	"Board Message": "setu.envision.doctype.board_message.board_message.get_permission_query_conditions",
 	"Envision Module": "setu.envision.doctype.envision_module.envision_module.get_permission_query_conditions",
@@ -247,6 +250,7 @@ doc_events = {
 		"before_rename": "setu.github.links.guard_task_rename",
 		"validate": [
 			"setu.project_access.guard_project_move",
+			"setu.project_access.guard_task_dependencies",
 			"setu.api.task.validate_task_links",
 		],
 		"after_insert": "setu.github.links.on_task_insert",
@@ -303,6 +307,15 @@ doc_events = {
 	# (Frappe grants shared documents after a permission hook denies them).
 	"DocShare": {
 		"validate": "setu.project_access.validate_project_share",
+	},
+	# Frappe shows a linked record's title without a permission check, so a
+	# ToDo or a Timesheet row may point only at what the user can open
+	# (setu.project_access, "References from other records").
+	"ToDo": {
+		"validate": "setu.project_access.guard_todo_reference",
+	},
+	"Timesheet": {
+		"validate": "setu.project_access.guard_timesheet_references",
 	},
 	# Frappe keeps a deleted File's blob while any File shares its content hash,
 	# even across the public and private folders. An editor image made public for
