@@ -263,7 +263,7 @@ export function RecordComments({
           title="Delete comment?"
           description={
             deletingEntry?.github?.origin === "Envision"
-              ? "This permanently deletes your comment from Envision and removes its copy on GitHub. Any replies quoting it keep their quote."
+              ? "This permanently deletes your comment from Envision and queues removal of its copy on GitHub while this task is synced. Any replies quoting it keep their quote."
               : "This permanently deletes your comment. Any replies quoting it keep their quote."
           }
         />

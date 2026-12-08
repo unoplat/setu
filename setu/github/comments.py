@@ -146,6 +146,34 @@ def is_task_comment(doc: Document) -> bool:
 	return doc.comment_type == "Comment" and doc.reference_doctype == "Task" and bool(doc.reference_name)
 
 
+def is_github_origin_comment(comment_name: str | None) -> bool:
+	if not comment_name or not frappe.db.table_exists(store.COMMENT_SYNC):
+		return False
+	return bool(frappe.db.exists(store.COMMENT_SYNC, {"comment": comment_name, "origin": "GitHub"}))
+
+
+def guard_github_comment_edit(doc: Document, method: str | None = None) -> None:
+	"""Comments imported from GitHub are read-only outside inbound GitHub sync."""
+	if bot.inbound() or doc.is_new() or not is_task_comment(doc) or not doc.has_value_changed("content"):
+		return
+	if is_github_origin_comment(doc.name):
+		frappe.throw(
+			_("Comments from GitHub can only be edited or deleted on GitHub."),
+			frappe.PermissionError,
+		)
+
+
+def guard_github_comment_delete(doc: Document, method: str | None = None) -> None:
+	"""Comments imported from GitHub cannot be deleted outside inbound GitHub sync."""
+	if bot.inbound() or frappe.flags.in_uninstall or not is_task_comment(doc):
+		return
+	if is_github_origin_comment(doc.name):
+		frappe.throw(
+			_("Comments from GitHub can only be edited or deleted on GitHub."),
+			frappe.PermissionError,
+		)
+
+
 def on_comment_insert(doc: Document, method: str | None = None) -> None:
 	# A comment from GitHub is not sent back.
 	if bot.inbound() or not is_task_comment(doc):
@@ -162,10 +190,17 @@ def on_comment_update(doc: Document, method: str | None = None) -> None:
 
 
 def on_comment_trash(doc: Document, method: str | None = None) -> None:
-	"""A comment deleted from GitHub has already lost its row, so it is not sent back."""
-	if bot.inbound() or not is_task_comment(doc):
+	"""Record a synced comment's deletion in the user's transaction.
+
+	Not guarded (like ``links.on_task_trash``): failing to record the delete rolls the
+	Comment deletion back instead of leaving an orphaned copy on GitHub. A comment
+	deleted from GitHub has already lost its row, so it is not sent back.
+	"""
+	if bot.inbound() or frappe.flags.in_uninstall or not is_task_comment(doc):
 		return
-	links.guarded(record_existing_comment, doc.reference_name, doc.name, delta.DELETE)
+	if not frappe.db.table_exists(store.ISSUE_SYNC) or not frappe.db.table_exists(store.COMMENT_SYNC):
+		return
+	record_existing_comment(str(doc.get("reference_name")), str(doc.name), delta.DELETE)
 
 
 def record_comment(task_name: str, comment_name: str, action: str) -> None:
@@ -362,21 +397,17 @@ def delete_remote(link: frappe._dict, found: links.Target, comment_name: str) ->
 
 
 def comment_body(comment: frappe._dict, mapping: frappe._dict) -> str:
-	"""The GitHub body for a comment. A comment written on GitHub gets its text back
-	as it is; one written in Envision gets its author, its quote and its marker."""
+	"""The GitHub body for an Envision comment: its author, its quote, its text and its marker."""
 	text = markdown_for(comment.content)
-	if mapping.origin == "GitHub":
-		body = text
-	else:
-		parts = [attribution(comment)]
-		quote = quote_markdown(comment.name)
-		if quote:
-			parts.append(quote)
-		parts.append(REPLY_START)
-		if text:
-			parts.append(text)
-		parts.append(f"<!-- envision-comment:{mapping.create_marker} -->")
-		body = "\n\n".join(parts)
+	parts = [attribution(comment)]
+	quote = quote_markdown(comment.name)
+	if quote:
+		parts.append(quote)
+	parts.append(REPLY_START)
+	if text:
+		parts.append(text)
+	parts.append(f"<!-- envision-comment:{mapping.create_marker} -->")
+	body = "\n\n".join(parts)
 	if len(body) > MAX_BODY_LENGTH:
 		raise GitHubError(_("This comment is too long for GitHub. Shorten it to sync it."))
 	return body
