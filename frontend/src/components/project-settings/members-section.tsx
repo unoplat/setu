@@ -485,7 +485,7 @@ function RemoveMemberBody({
         tone="destructive"
         icon={<UserMinusIcon />}
         title={`Remove ${member.full_name} from ${projectName}?`}
-        description={`${first} loses access right away. Their tasks, comments and assignments stay as they are, and you can add them back any time.`}
+        description={`${first} loses access right away and is unassigned from this project's tasks and milestones, and stops leading its modules. The tasks and their comments stay, and you can add them back any time.`}
       />
       <ConfirmImpact
         icon={<SquareCheckBigIcon />}
@@ -494,7 +494,7 @@ function RemoveMemberBody({
             ? undefined
             : open === 0
               ? `No open tasks are assigned to ${first} in ${projectName}`
-              : `${first} is assigned to ${plural(open, "open task")} in ${projectName}`
+              : `${first} will be unassigned from ${plural(open, "open task")} in ${projectName}`
         }
         error={impact.error}
         onRetry={impact.retry}

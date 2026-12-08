@@ -60,12 +60,6 @@ export function useAccess(user?: string | null) {
 }
 
 /**
- * Whether the signed-in user may create Envision projects: only Envision
- * Administrators (Layer 2). Every entry point (the sidebar's +, the Projects
- * screen, the `project.new` shortcut and its palette action) asks this, and
- * says no while access is still loading.
- */
-/**
  * Whether the signed-in user is an Envision Administrator, for actions whose
  * list payloads carry no per-record flag (a Links board card's Delete). The
  * server refuses anyone else regardless.
@@ -76,6 +70,12 @@ export function useIsEnvisionAdmin(): boolean {
   return access?.isAdmin ?? false
 }
 
+/**
+ * Whether the signed-in user may create Envision projects: only Envision
+ * Administrators (Layer 2). Every entry point (the sidebar's +, the Projects
+ * screen, the `project.new` shortcut and its palette action) asks this, and
+ * says no while access is still loading.
+ */
 export function useCanCreateProjects(): boolean {
   const { currentUser } = useCurrentUser()
   const { access } = useAccess(currentUser)

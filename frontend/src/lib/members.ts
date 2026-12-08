@@ -151,9 +151,18 @@ export function useMemberActions(project: string) {
         { project, user }
       )
       show(message)
+      // Removing someone unassigns them from the project's tasks and
+      // milestones and clears the modules they led, so those lists change.
+      for (const queryKey of [
+        queryKeys.tasks.all,
+        queryKeys.milestones.all,
+        queryKeys.modules.list(project),
+      ]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
       return message
     },
-    [call, project, show]
+    [call, project, queryClient, show]
   )
 
   return { add, remove }
@@ -165,7 +174,8 @@ export function useMemberActions(project: string) {
  * The sidebar's projects and the access state are refreshed, and so is that
  * project's own read, which the project layout watches: a user inside a
  * project they were just removed from sees "Project not available" at once.
- * Also on reconnect, for anything missed meanwhile. Raw socket listeners, as
+ * My tasks, the Inbox and ⌘K results refresh too. On reconnect, for anything
+ * missed meanwhile, the same lists and every open project read are refreshed. Raw socket listeners, as
  * useInboxEvents (lib/inbox.ts) uses.
  */
 export function useMembershipEvents() {
@@ -173,11 +183,20 @@ export function useMembershipEvents() {
   const queryClient = useQueryClient()
   React.useEffect(() => {
     if (!socket) return
+    // Everything that lists records across projects: the sidebar, access,
+    // My tasks, the Inbox (list and counts) and ⌘K results, so a project the
+    // user just left drops out of all of them without a reload.
     const refreshProjects = () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.projects.list })
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.auth.accessAll,
-      })
+      for (const queryKey of [
+        queryKeys.projects.list,
+        queryKeys.auth.accessAll,
+        queryKeys.tasks.mine,
+        queryKeys.inbox.all,
+        queryKeys.search.all,
+        queryKeys.milestones.options,
+      ]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
     }
     const onMembership = (event: Partial<MembershipEvent> | undefined) => {
       refreshProjects()
@@ -193,10 +212,17 @@ export function useMembershipEvents() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.assignees.all })
     }
     socket.on(MEMBERSHIP_EVENT, onMembership)
-    socket.on("connect", refreshProjects)
+    const onReconnect = () => {
+      refreshProjects()
+      void queryClient.invalidateQueries({
+        predicate: (query) =>
+          query.queryKey[0] === "doc" && query.queryKey[1] === "Project",
+      })
+    }
+    socket.on("connect", onReconnect)
     return () => {
       socket.off(MEMBERSHIP_EVENT, onMembership)
-      socket.off("connect", refreshProjects)
+      socket.off("connect", onReconnect)
     }
   }, [socket, queryClient])
 }

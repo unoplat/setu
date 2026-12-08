@@ -17,7 +17,11 @@ import {
 } from "@/components/ui/empty"
 import { useAccess } from "@/lib/access"
 import { useCurrentUser } from "@/lib/auth"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import {
+  frappeErrorMessage,
+  frappeExceptionType,
+  mayBeSignedOut,
+} from "@/lib/frappe-error"
 import { useFrappe } from "@/lib/frappe-query"
 import { queryClient } from "@/lib/query-client"
 import { queryKeys } from "@/lib/query-keys"
@@ -93,6 +97,14 @@ function RouterWithAuth() {
       ) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.auth.accessAll,
+        })
+      }
+      // A 401/403 may be an expired session, which Frappe answers as Guest:
+      // re-check who is signed in, so a signed-out tab goes to the login page
+      // (the guard below) rather than showing "Project not available".
+      if (mayBeSignedOut(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.auth.currentUser,
         })
       }
       return Promise.reject(error)
