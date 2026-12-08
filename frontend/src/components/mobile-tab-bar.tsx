@@ -1,5 +1,11 @@
 import { Link, useMatchRoute } from "@tanstack/react-router"
-import { BellIcon, FolderIcon, SearchIcon, SquareCheckIcon } from "lucide-react"
+import {
+  BellIcon,
+  CircleCheckIcon,
+  FolderIcon,
+  SearchIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
 import { openPalette } from "@/components/search/store"
 import {
@@ -31,7 +37,12 @@ export function MobileTabBar() {
   const { data: counts } = useInboxCounts()
   const unread = counts?.message.unread ?? 0
 
-  if (matchRoute({ to: "/projects/$name/tasks/$task" })) return null
+  if (
+    matchRoute({ to: "/projects/$name/tasks/$task" }) ||
+    matchRoute({ to: "/todos/$todo" })
+  ) {
+    return null
+  }
 
   const inMyTasks = Boolean(matchRoute({ to: "/my-tasks", fuzzy: true }))
 
@@ -68,6 +79,12 @@ export function MobileTabBar() {
           >
             <SquareCheckIcon />
             <span>My tasks</span>
+          </BottomNavButton>
+        </BottomNavItem>
+        <BottomNavItem>
+          <BottomNavButton render={<Link to="/todos" />}>
+            <CircleCheckIcon />
+            <span>Todos</span>
           </BottomNavButton>
         </BottomNavItem>
         <BottomNavItem>

@@ -1,5 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useFrappePostCall, useSWRConfig } from "frappe-react-sdk"
 import { SquareCheckIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -9,6 +9,7 @@ import {
   ConfirmHeader,
   ConfirmImpact,
 } from "@/components/confirm-dialog"
+import { useFrappePost } from "@/lib/frappe-query"
 import { plural } from "@/lib/confirm-count"
 import {
   moduleActivityKey,
@@ -35,8 +36,8 @@ export function DeleteModuleDialog({
   finalFocus?: React.RefObject<HTMLElement | null>
 }) {
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
-  const remove = useFrappePostCall<{ message: { tasks: number } }>(
+  const queryClient = useQueryClient()
+  const remove = useFrappePost<{ message: { tasks: number } }>(
     "setu.api.module.delete_module"
   )
 
@@ -51,12 +52,13 @@ export function DeleteModuleDialog({
       ignoreBlocker: true,
     })
     // Dropped, not refetched: refetching a deleted module only fails.
-    void mutate(moduleKey(module.name), undefined, { revalidate: false })
-    void mutate(moduleActivityKey(module.name), undefined, {
-      revalidate: false,
+    queryClient.removeQueries({ queryKey: moduleKey(module.name), exact: true })
+    queryClient.removeQueries({
+      queryKey: moduleActivityKey(module.name),
+      exact: true,
     })
-    void mutate(modulesKey(project))
-    void mutate(projectTasksKey(project))
+    void queryClient.invalidateQueries({ queryKey: modulesKey(project) })
+    void queryClient.invalidateQueries({ queryKey: projectTasksKey(project) })
     toast.success(`“${module.module_name}” deleted`, {
       description: message.tasks
         ? `Its ${plural(message.tasks, "task")} stay on the board, under No module.`

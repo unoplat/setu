@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import strip_html
 
+from setu.access import envision_endpoint
 from setu.api.task import live_task_count
 from setu.api.timeline import (
 	comment_on,
@@ -27,6 +28,7 @@ SUMMARY_LENGTH = 160
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_modules(project: str) -> list[dict]:
 	"""A project's modules, by name (Paper: 07 — Empty Modules, 07c)."""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -42,12 +44,14 @@ def list_modules(project: str) -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_module(name: str) -> dict:
 	"""One module and its project's title (Paper: 07d — Module Detail)."""
 	return module_detail(module_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_module(
 	project: str,
 	module_name: str,
@@ -60,6 +64,8 @@ def create_module(
 	  sanitizes it on save like any Text Editor value.
 	- Anyone who can read the project may add a module to it, as with
 	  milestones; the Envision Module's own create permission still applies.
+	- The lead must be an Envision member; ``EnvisionModule.validate`` checks
+	  it, so Desk and the REST API follow the same rule.
 	- POST only: the method writes, and Frappe commits after a successful POST.
 	"""
 	doc = frappe.new_doc("Envision Module")
@@ -72,6 +78,7 @@ def create_module(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_module(
 	name: str,
 	module_name: str | None = None,
@@ -105,30 +112,35 @@ def update_module(
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_module_activity(name: str) -> dict:
 	"""The module's timeline (07d: "Activity")."""
 	return document_activity(module_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def add_module_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a module (07d: "Comment"), as Desk's timeline does."""
 	return comment_on(module_doc(name, "read"), content, reply_to)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_module_comment(name: str, comment: str, content: str) -> dict:
 	"""Edit the signed-in user's own comment on a module."""
 	return edit_comment(module_doc(name, "read"), comment, content)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_module_comment(name: str, comment: str) -> dict:
 	"""Delete the signed-in user's own comment on a module."""
 	return delete_comment(module_doc(name, "read"), comment)
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def count_module_tasks(name: str) -> dict:
 	"""How many Tasks a delete would move to No module (Paper: Module Delete
 	02). Counted as the Board shows them: Cancelled included, templates not."""
@@ -137,6 +149,7 @@ def count_module_tasks(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_module(name: str) -> dict:
 	"""Delete a module for good (Paper: "Delete module journey").
 
@@ -170,6 +183,8 @@ def module_detail(doc) -> dict:
 		"modified": timestamp(doc.modified),
 		# Read-only viewers see the screen without Save or the editor.
 		"can_write": bool(doc.has_permission("write")),
+		# Only Envision Administrators delete modules.
+		"can_delete": bool(doc.has_permission("delete")),
 	}
 
 

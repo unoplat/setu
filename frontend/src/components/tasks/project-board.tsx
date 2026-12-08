@@ -1,11 +1,5 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import {
@@ -25,8 +19,9 @@ import { OnlyYouBadge } from "@/components/views/only-you-badge"
 import { useAssignees, type Assignee } from "@/lib/assignees"
 import { useBoardView, useBoardViewActions } from "@/lib/board-view"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappeDoc, useInvalidate } from "@/lib/frappe-query"
 import {
-  isMilestoneProgressKey,
+  milestoneProgressFilter,
   useMilestones,
   type Milestone,
 } from "@/lib/milestones"
@@ -45,16 +40,14 @@ import {
   columnStatus,
   projectTasksKey,
   sectionCreateModule,
-  taskActivityKey,
-  taskKey,
   taskMove,
   toBoardData,
   topLevelTasks,
+  useMoveTask,
   useProjectTasks,
   useTags,
   type CreateStatus,
   type TaskCardData,
-  type TaskDetail,
   type TaskMove,
   type TaskSummary,
 } from "@/lib/tasks"
@@ -91,7 +84,7 @@ export function ProjectBoard({
   /** The Custom View the Board is opened as; none on All tasks. */
   view?: View | null
 }) {
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
@@ -103,7 +96,7 @@ export function ProjectBoard({
     PROJECT_BOARD_FIELDS
   )
   const { data: tagList } = useTags()
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
 
   // Where Create Task was opened from; null while the panel is closed.
   const [createIn, setCreateIn] = React.useState<{
@@ -126,7 +119,7 @@ export function ProjectBoard({
   // Board adds no queries of its own; until they arrive a Card shows ids.
   const { data: milestones } = useMilestones(name)
   const { data: modules } = useModules(name)
-  const { data: people } = useAssignees()
+  const { data: people } = useAssignees(name)
   const lookups = React.useMemo(
     () => ({
       milestones: new Map(
@@ -152,42 +145,10 @@ export function ProjectBoard({
     (next: KanbanData) => boardChanged(boardKey, board, next),
     [board, boardChanged, boardKey]
   )
-  const { call: updateTask } = useFrappePostCall<{ message: TaskDetail }>(
-    "setu.api.task.update_task"
-  )
   // One move of one Task: shown at once, saved, and taken back if the save
-  // fails. Resolves to whether it was saved.
-  const moveTask = React.useCallback(
-    (task: TaskSummary, move: TaskMove): Promise<boolean> =>
-      // SWR shows the move, puts the list back if the save fails, and
-      // refetches the Board either way. The save answers with the one Task,
-      // not the list, so it is kept out of the cache.
-      mutate<TaskSummary[] | undefined, unknown>(
-        projectTasksKey(name),
-        updateTask({ name: task.name, ...move }),
-        {
-          // On the list as displayed, so a move still being saved stays put.
-          optimisticData: (_committed, displayed) =>
-            displayed && applyTaskMove(displayed, task.name, move),
-          populateCache: false,
-        }
-      )
-        .then(() => {
-          // As a save on the Task's page: a milestone's progress, the Task's
-          // page and its timeline all follow.
-          void mutate(isMilestoneProgressKey)
-          void mutate(taskKey(task.name))
-          void mutate(taskActivityKey(task.name))
-          return true
-        })
-        .catch((error: FrappeError) => {
-          toast.error(`“${task.subject}” could not be moved`, {
-            description: frappeErrorMessage(error),
-          })
-          return false
-        }),
-    [mutate, name, updateTask]
-  )
+  // fails (useMoveTask). Resolves to whether it was saved.
+  const listKey = React.useMemo(() => projectTasksKey(name), [name])
+  const moveTask = useMoveTask<TaskSummary>(listKey)
   const onItemMove = React.useCallback<
     NonNullable<KanbanBoardProps["onItemMove"]>
   >(
@@ -348,8 +309,8 @@ export function ProjectBoard({
         // A new Task can be linked to a milestone in the form.
         onCreated={() =>
           Promise.all([
-            mutate(projectTasksKey(name)),
-            mutate(isMilestoneProgressKey),
+            revalidate(projectTasksKey(name)),
+            revalidate(milestoneProgressFilter),
           ])
         }
       />

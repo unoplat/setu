@@ -2,6 +2,8 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from setu.access import has_envision_access
+
 # A Link Type is a kind of project link (Docs, Observability) and the icon its
 # card shows. Types are workspace-wide: one made in any project is offered in
 # every project (docs/adr/0005). Envision seeds the built-in ones
@@ -67,3 +69,18 @@ def require_type_name(type_name: str | None) -> str:
 	if not type_name:
 		frappe.throw(_("Type name is required"), frappe.MandatoryError)
 	return type_name
+
+
+def has_permission(doc, ptype="read", user=None) -> bool:
+	"""Restrict role and share permissions to Envision members. True lets Frappe
+	continue checking role and user permissions; any falsey return denies."""
+	user = user or frappe.session.user
+	return has_envision_access(user)
+
+
+def get_permission_query_conditions(user=None):
+	"""Desk, REST lists and reports hide Link Types from non-members."""
+	user = user or frappe.session.user
+	if not has_envision_access(user):
+		return "1=0"
+	return ""

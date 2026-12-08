@@ -10,16 +10,51 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import frappe
+from frappe import _
 
-BOT_USER = "envision-github@bot.invalid"
+# RFC 2606 reserved non-deliverable domain; Frappe v16.63+ rejects `.invalid`
+# in `User.validate_email_domain`, whereas `.example` passes normal validation.
+BOT_USER = "envision-github@setu.example"
+LEGACY_BOT_USER = "envision-github@bot.invalid"
 # Set while a GitHub change is being saved, so the Task hooks do not send the
 # same change straight back to GitHub.
 INBOUND_FLAG = "in_github_sync"
 
 
+def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False) -> None:
+	"""Require a disabled, role-less bot; only creation and rename may clean up Wiki's role."""
+	info = frappe.db.get_value("User", user_name, ("enabled", "user_type", "first_name"), as_dict=True)
+	if info and not info.enabled and info.user_type == "Website User":
+		filters = {"parent": user_name, "parenttype": "User"}
+		roles = frappe.get_all("Has Role", filters=filters, fields=["role", "parentfield"])
+		if not roles:
+			return
+		# Wiki's User.after_insert hook also runs for disabled Website Users.
+		# Never remove any other role or edit an account that doesn't match the bot we create.
+		if (
+			remove_default_wiki_role
+			and user_name in (BOT_USER, LEGACY_BOT_USER)
+			and info.first_name == "GitHub"
+			and all(row.role == "Wiki User" and row.parentfield == "roles" for row in roles)
+		):
+			frappe.db.delete("Has Role", {**filters, "parentfield": "roles", "role": "Wiki User"})
+			frappe.clear_document_cache("User", user_name)
+			frappe.clear_cache(user=user_name)
+			return
+
+	frappe.throw(
+		_(
+			"Existing User {0} is not Envision's disabled, role-less GitHub sync bot. "
+			"Resolve the account collision before continuing."
+		).format(frappe.bold(user_name)),
+		frappe.ValidationError,
+	)
+
+
 def ensure_bot_user() -> None:
 	"""after_install and after_migrate: create the user once, never alter it."""
 	if frappe.db.exists("User", BOT_USER):
+		_validate_bot_user(BOT_USER)
 		return
 	user = frappe.get_doc(
 		{
@@ -33,6 +68,7 @@ def ensure_bot_user() -> None:
 	)
 	user.flags.no_welcome_mail = True
 	user.insert(ignore_permissions=True)
+	_validate_bot_user(BOT_USER, remove_default_wiki_role=True)
 
 
 def inbound() -> bool:

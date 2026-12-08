@@ -4,9 +4,11 @@ import {
   isSameYear,
   parseISO,
 } from "date-fns"
-import { useFrappeGetCall } from "frappe-react-sdk"
+import type { Query } from "@tanstack/react-query"
 
 import { useConfirmCount } from "@/lib/confirm-count"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * A project's milestones. Each one is an ERPNext Task with Is Milestone
@@ -40,26 +42,26 @@ export interface Milestone {
   assignee: MilestoneAssignee | null
 }
 
-/** Shared SWR key so a create can revalidate the list that is on screen. */
+/** Shared key so a create can invalidate the list that is on screen. */
 export function milestonesKey(project: string) {
-  return ["envision:milestones", project]
+  return queryKeys.milestones.list(project)
 }
 
 /**
- * Whether an SWR key holds milestones (a project's list or one milestone),
- * whose progress follows their Tasks: every Task create, save, move or delete
- * revalidates these, since it can change any milestone's count, the one the
- * Task left included.
+ * Queries holding milestones (a project's list or one milestone), whose
+ * progress follows their Tasks: every Task create, save, move or delete
+ * invalidates these, since it can change any milestone's count, the one the
+ * Task left included. Use as `invalidateQueries(milestoneProgressFilter)`.
  */
-export function isMilestoneProgressKey(key: unknown): boolean {
-  return (
-    Array.isArray(key) &&
-    (key[0] === milestonesKey("")[0] || key[0] === milestoneKey("")[0])
-  )
+export const milestoneProgressFilter = {
+  predicate: (query: Query) =>
+    query.queryKey[0] === queryKeys.milestones.all[0] &&
+    (query.queryKey[1] === queryKeys.milestones.lists()[1] ||
+      query.queryKey[1] === queryKeys.milestones.details()[1]),
 }
 
 export function useMilestones(project: string) {
-  return useFrappeGetCall<{ message: Milestone[] }>(
+  return useFrappeGetQuery<{ message: Milestone[] }>(
     "setu.api.milestone.list_milestones",
     { project },
     milestonesKey(project)
@@ -79,10 +81,10 @@ export interface MilestoneOption {
  * Project (setu.api.milestone.list_milestone_options).
  */
 export function useMilestoneOptions() {
-  return useFrappeGetCall<{ message: MilestoneOption[] }>(
+  return useFrappeGetQuery<{ message: MilestoneOption[] }>(
     "setu.api.milestone.list_milestone_options",
     undefined,
-    "envision:milestone-options"
+    queryKeys.milestones.options
   )
 }
 
@@ -96,14 +98,16 @@ export interface MilestoneDetail extends Milestone {
   modified: string
   /** Whether this user may edit it; read-only viewers get no editor. */
   can_write: boolean
+  /** Whether this user may delete it: Envision Administrators only. */
+  can_delete: boolean
 }
 
 export function milestoneKey(name: string) {
-  return ["envision:milestone", name]
+  return queryKeys.milestones.detail(name)
 }
 
 export function useMilestone(name: string) {
-  return useFrappeGetCall<{ message: MilestoneDetail }>(
+  return useFrappeGetQuery<{ message: MilestoneDetail }>(
     "setu.api.milestone.get_milestone",
     { name },
     milestoneKey(name)
@@ -118,13 +122,13 @@ export function useLinkedTaskCount(name: string) {
   return useConfirmCount<{ tasks: number }>(
     "setu.api.milestone.count_linked_tasks",
     { name },
-    ["envision:milestone-linked-tasks", name]
+    queryKeys.milestones.linkedTaskCount(name)
   )
 }
 
 /** The milestone's timeline (setu.api.milestone.get_milestone_activity). */
 export function milestoneActivityKey(name: string) {
-  return ["envision:milestone-activity", name]
+  return queryKeys.milestones.activity(name)
 }
 
 /** "Apr 14, 2026": one ISO day, as the screens show it. */

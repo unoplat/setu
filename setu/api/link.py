@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
 
+from setu.access import envision_endpoint
 from setu.api.module import summary
 from setu.api.timeline import (
 	comment_on,
@@ -27,6 +28,7 @@ BUILT_IN_ORDER = {type_name: index for index, (type_name, _icon) in enumerate(BU
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_links(project: str) -> list[dict]:
 	"""A project's links, oldest first so a new door joins the end of the
 	board (Paper: Links 01 — Empty, 04 — Doors)."""
@@ -43,12 +45,14 @@ def list_links(project: str) -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_link(name: str) -> dict:
 	"""One link and its project's title (Paper: Links 04a — Link detail)."""
 	return link_detail(link_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_link(
 	project: str,
 	link_name: str,
@@ -75,6 +79,7 @@ def create_link(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_link(
 	name: str,
 	link_name: str | None = None,
@@ -110,30 +115,35 @@ def update_link(
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_link_activity(name: str) -> dict:
 	"""The link's timeline (04a: "Activity")."""
 	return document_activity(link_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def add_link_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a link (04a: "Comment"), as Desk's timeline does."""
 	return comment_on(link_doc(name, "read"), content, reply_to)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_link_comment(name: str, comment: str, content: str) -> dict:
 	"""Edit the signed-in user's own comment on a link."""
 	return edit_comment(link_doc(name, "read"), comment, content)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_link_comment(name: str, comment: str) -> dict:
 	"""Delete the signed-in user's own comment on a link."""
 	return delete_comment(link_doc(name, "read"), comment)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_link(name: str) -> dict:
 	"""Delete a link for good (Paper: Links 05 — Door actions, 06 — Confirm
 	delete). Frappe's own delete checks the Envision Link delete permission
@@ -144,6 +154,7 @@ def delete_link(name: str) -> dict:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_link_types() -> list[dict]:
 	"""Every link type for the type picker (Paper: Links 02 — Add): the
 	built-in ones first, then people's own by name."""
@@ -158,6 +169,7 @@ def list_link_types() -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_link_type(type_name: str, icon: str) -> dict:
 	"""Add a link type from the link form (Paper: Links 02a — Create custom
 	type). It is offered in every project from then on. The DocType refuses a
@@ -186,6 +198,8 @@ def link_detail(doc) -> dict:
 		"added_by": people.get(doc.owner),
 		# Read-only viewers see the screen without Save or the editor.
 		"can_write": bool(doc.has_permission("write")),
+		# Only Envision Administrators delete links.
+		"can_delete": bool(doc.has_permission("delete")),
 	}
 
 

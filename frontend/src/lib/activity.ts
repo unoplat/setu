@@ -1,7 +1,8 @@
-import { useContext, useEffect } from "react"
-import { FrappeContext, useFrappeGetCall } from "frappe-react-sdk"
+import { useEffect } from "react"
+import type { QueryKey } from "@tanstack/react-query"
 
 import type { Assignee } from "@/lib/assignees"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 
 /**
  * A record page's timeline (Paper: 06d, 07d, 09), as setu/api/timeline.py
@@ -86,12 +87,12 @@ export function useActivityRealtime(
   name: string,
   revalidate: () => Promise<unknown>
 ) {
-  const socket = useContext(FrappeContext)?.socket
+  const { socket } = useFrappe()
   useEffect(() => {
     if (!socket) return
 
     const refresh = () => {
-      // SWR exposes failures through each query's existing error state.
+      // Query exposes failures through each query's existing error state.
       void revalidate().catch(() => {})
     }
     const subscribe = () => {
@@ -127,11 +128,7 @@ export function useActivityRealtime(
   }, [socket, doctype, name, revalidate])
 }
 
-/** One record's timeline, under the key its page revalidates after a save. */
-export function useActivity(
-  method: string,
-  name: string,
-  key: readonly string[]
-) {
-  return useFrappeGetCall<{ message: Activity }>(method, { name }, [...key])
+/** One record's timeline, under the key its page invalidates after a save. */
+export function useActivity(method: string, name: string, key: QueryKey) {
+  return useFrappeGetQuery<{ message: Activity }>(method, { name }, key)
 }

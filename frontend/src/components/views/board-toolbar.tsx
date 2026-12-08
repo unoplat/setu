@@ -1,8 +1,4 @@
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
+import type { FrappeError } from "frappe-react-sdk"
 import { BookmarkIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,6 +14,7 @@ import {
 import { ViewSwitcher } from "@/components/views/view-switcher"
 import type { Assignee } from "@/lib/assignees"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import {
   boardFilterFields,
   compactFilters,
@@ -60,8 +57,8 @@ export function BoardToolbar({
   tags: readonly string[]
 }) {
   const { filters, edited, setFilters, reset } = board
-  const { mutate } = useSWRConfig()
-  const update = useFrappePostCall<{ message: unknown }>(
+  const revalidate = useInvalidate()
+  const update = useFrappePost<{ message: unknown }>(
     "setu.api.view.update_view"
   )
 
@@ -71,7 +68,7 @@ export function BoardToolbar({
       await update.call({ name: view.name, filters: compactFilters(filters) })
       // The saved filters first, then the URL: the other way round the Board
       // would show the old view for a moment.
-      await mutate(viewsKey(project))
+      await revalidate(viewsKey(project))
       reset()
       toast.success(`“${view.view_name}” updated`)
     } catch (caught) {

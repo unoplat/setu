@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useIsEnvisionAdmin } from "@/lib/access"
 import { copyAddress } from "@/lib/links"
 import { cn } from "@/lib/utils"
 
@@ -21,7 +22,8 @@ import { DeleteLinkDialog, type DeletableLink } from "./delete-link-dialog"
 
 /**
  * Paper: Links 05 — Door actions menu (a card's ⋯), and the ⋯ in the link
- * page's header (04a). Delete is offered to those who can edit the link; the
+ * page's header (04a). Delete is offered only to Envision Administrators
+ * (Paper L2 · 03b): left out of the menu for members, not greyed out; the
  * server still checks Frappe's delete permission. The confirm is the menu's
  * sibling, since the menu's content unmounts as it closes.
  * https://base-ui.com/react/components/menu
@@ -30,18 +32,21 @@ export function LinkActions({
   project,
   projectName,
   link,
-  canDelete = true,
+  canDelete,
   variant = "header",
   className,
 }: {
   project: string
   projectName: string
   link: DeletableLink & { url: string }
+  /** The page's `can_delete`; a card, whose list has none, asks the role. */
   canDelete?: boolean
   /** "card": the quiet ⋯ on a door. "header": the page header's button. */
   variant?: "card" | "header"
   className?: string
 }) {
+  const isAdmin = useIsEnvisionAdmin()
+  const mayDelete = canDelete ?? isAdmin
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const [deleting, setDeleting] = React.useState(false)
 
@@ -77,7 +82,7 @@ export function LinkActions({
             <CopyIcon />
             Copy address
           </DropdownMenuItem>
-          {canDelete ? (
+          {mayDelete ? (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem

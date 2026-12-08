@@ -1,10 +1,5 @@
 import * as React from "react"
-import {
-  useFrappeAuth,
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-} from "frappe-react-sdk"
+import type { QueryKey } from "@tanstack/react-query"
 import {
   ArrowUpIcon,
   CornerDownLeftIcon,
@@ -32,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAccess } from "@/lib/access"
 import type { Assignee } from "@/lib/assignees"
 import {
   useActivity,
@@ -39,6 +35,7 @@ import {
   type ActivityEntry,
   type ActivityQuote,
 } from "@/lib/activity"
+import { useCurrentUser } from "@/lib/auth"
 import {
   useCommand,
   useScope,
@@ -46,6 +43,7 @@ import {
   type CommandScope,
 } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { cn } from "@/lib/utils"
 
 // Loaded lazily with the rest of the editor, the largest dependency.
@@ -77,13 +75,10 @@ export interface ActivitySource {
   updateCommentMethod: string
   /** The whitelisted method that deletes the signed-in user's comment. */
   deleteCommentMethod: string
-  /** The timeline's SWR key, which the page revalidates after a save. */
-  key: (name: string) => readonly string[]
+  /** The timeline's query key, which the page invalidates after a save. */
+  key: (name: string) => QueryKey
   /** Record and related queries refreshed by this document's events. */
-  dataKeys: (
-    name: string,
-    project: string | null
-  ) => readonly (string | readonly string[])[]
+  dataKeys: (name: string, project: string | null) => readonly QueryKey[]
   /** The comment box's own scope, and the command that posts from it. */
   commentScope: CommandScope
   commentCommand: CommandId
@@ -105,8 +100,8 @@ export function RecordComments({
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
 }) {
-  const { mutate: revalidate } = useSWRConfig()
-  const { data, error, isLoading, mutate } = useActivity(
+  const revalidate = useInvalidate()
+  const { data, error, isLoading, refetch } = useActivity(
     source.method,
     record,
     source.key(record)
@@ -117,10 +112,10 @@ export function RecordComments({
   const refresh = React.useCallback(
     () =>
       Promise.all([
-        mutate(),
+        refetch(),
         ...source.dataKeys(record, project).map((key) => revalidate(key)),
       ]),
-    [mutate, revalidate, source, record, project]
+    [refetch, revalidate, source, record, project]
   )
   useActivityRealtime(source.doctype, record, refresh)
   const activity = data?.message
@@ -160,7 +155,7 @@ export function RecordComments({
     entry: ActivityEntry
   } | null>(null)
   const deletingEntry = deleting?.record === record ? deleting.entry : null
-  const deleteComment = useFrappePostCall<{ message: { name: string } }>(
+  const deleteComment = useFrappePost<{ message: { name: string } }>(
     source.deleteCommentMethod
   )
 
@@ -218,6 +213,7 @@ export function RecordComments({
             <li key={entry.id}>
               <CommentRow
                 record={record}
+                project={project}
                 source={source}
                 entry={entry}
                 person={personOf(entry.owner)}
@@ -281,6 +277,7 @@ export function RecordComments({
 
       <CommentComposer
         record={record}
+        project={project}
         source={source}
         editor={editor}
         publicImagesOnly={publicImagesOnly}
@@ -400,8 +397,10 @@ function CommentComposer({
   replyTo,
   onCancelReply,
   onPosted,
+  project,
 }: {
   record: string
+  project: string | null
   source: ActivitySource
   editor: React.Ref<CommentEditorHandle>
   publicImagesOnly: boolean
@@ -410,16 +409,13 @@ function CommentComposer({
   onCancelReply: () => void
   onPosted: () => void
 }) {
-  const { currentUser } = useFrappeAuth()
-  const { data: user } = useFrappeGetDoc<{
-    full_name?: string
-    user_image?: string | null
-  }>("User", currentUser ?? undefined, currentUser ? undefined : null)
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
   const [content, setContent] = React.useState("")
   const [focused, setFocused] = React.useState(false)
   // A new key mounts an empty editor once a comment is posted.
   const [draft, setDraft] = React.useState(0)
-  const post = useFrappePostCall<{ message: { name: string } }>(
+  const post = useFrappePost<{ message: { name: string } }>(
     source.commentMethod
   )
 
@@ -444,8 +440,8 @@ function CommentComposer({
 
   const me: Assignee = {
     name: currentUser ?? "",
-    full_name: user?.full_name ?? currentUser ?? "",
-    user_image: user?.user_image ?? null,
+    full_name: access?.fullName ?? currentUser ?? "",
+    user_image: access?.userImage ?? null,
   }
 
   return (
@@ -458,6 +454,7 @@ function CommentComposer({
           <CommentEditor
             key={draft}
             ref={editor}
+            project={project}
             publicImagesOnly={publicImagesOnly}
             header={
               replyTo ? (
@@ -496,7 +493,7 @@ function CommentComposer({
               {frappeErrorMessage(post.error)}
             </p>
           ) : null}
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground max-md:hidden">
             <HotkeyText command={source.commentCommand} /> to comment
           </span>
           {replyTo ? (
@@ -525,6 +522,7 @@ function CommentComposer({
 
 function CommentEditBox({
   record,
+  project,
   entry,
   source,
   publicImagesOnly,
@@ -532,6 +530,7 @@ function CommentEditBox({
   onSaved,
 }: {
   record: string
+  project: string | null
   entry: ActivityEntry
   source: ActivitySource
   publicImagesOnly: boolean
@@ -541,7 +540,7 @@ function CommentEditBox({
   const [content, setContent] = React.useState(entry.content ?? "")
   const [dirty, setDirty] = React.useState(false)
   const [focused, setFocused] = React.useState(false)
-  const update = useFrappePostCall<{ message: { name: string } }>(
+  const update = useFrappePost<{ message: { name: string } }>(
     source.updateCommentMethod
   )
 
@@ -582,6 +581,7 @@ function CommentEditBox({
           autoFocus
           label="Edit comment"
           placeholder="Edit comment… Type / for formatting, @ to mention"
+          project={project}
           publicImagesOnly={publicImagesOnly}
           onChange={(html) => {
             setDirty(true)
@@ -596,7 +596,7 @@ function CommentEditBox({
             {frappeErrorMessage(update.error)}
           </p>
         ) : null}
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground max-md:hidden">
           <HotkeyText command={source.commentCommand} /> to save
         </span>
         <Button
@@ -623,6 +623,7 @@ function CommentEditBox({
 
 function CommentRow({
   record,
+  project,
   source,
   entry,
   person,
@@ -639,6 +640,7 @@ function CommentRow({
   onJump,
 }: {
   record: string
+  project: string | null
   source: ActivitySource
   entry: ActivityEntry
   person: Assignee
@@ -737,6 +739,7 @@ function CommentRow({
           <CommentEditBox
             key={entry.id}
             record={record}
+            project={project}
             entry={entry}
             source={source}
             publicImagesOnly={publicImagesOnly}

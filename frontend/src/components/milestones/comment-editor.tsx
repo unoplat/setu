@@ -1,5 +1,4 @@
 import { EditorContent, useEditor } from "@tiptap/react"
-import { FrappeContext } from "frappe-react-sdk"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
@@ -24,6 +23,7 @@ import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw
 import { EditorImageDialog } from "@/components/editor-image/editor-image-dialog"
 import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
 import { useTheme } from "@/components/theme-provider"
+import { useFrappe } from "@/lib/frappe-query"
 
 import { commentExtensions, searchMentions } from "./comment-extensions"
 
@@ -56,6 +56,7 @@ export default function CommentEditor({
   onChange,
   onFocusChange,
   publicImagesOnly = false,
+  project = null,
 }: {
   ref?: React.Ref<CommentEditorHandle>
   /** Saved comment HTML, read once on mount when editing an existing comment. */
@@ -66,6 +67,8 @@ export default function CommentEditor({
   label?: string
   /** Placeholder shown while empty. */
   placeholder?: string
+  /** The record's project, whose people "@" offers. */
+  project?: string | null
   /** Shown inside the box above the text, as a reply's quote is. */
   header?: React.ReactNode
   /** The comment's HTML, or "" while it is empty. */
@@ -75,7 +78,7 @@ export default function CommentEditor({
   publicImagesOnly?: boolean
 }) {
   const { resolvedTheme } = useTheme()
-  const frappe = React.useContext(FrappeContext)
+  const { call } = useFrappe()
 
   const [parsedInitial] = React.useState(() =>
     editorDescription(initialContent)
@@ -84,13 +87,11 @@ export default function CommentEditor({
     attributes: { "aria-label": label },
   }))
 
-  // Built once: the provider's `call` client outlives this editor.
+  // Built once: the provider's `call` client outlives this editor, and a
+  // record never changes project under an open comment box.
   const [extensions] = React.useState(() =>
     commentExtensions(
-      (query) =>
-        frappe
-          ? searchMentions(frappe.call, query)
-          : Promise.reject(new Error("No Frappe client to search with")),
+      (query) => searchMentions(call, query, project),
       placeholder
     )
   )

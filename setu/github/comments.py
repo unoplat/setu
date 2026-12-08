@@ -625,7 +625,8 @@ def update_local(mapping: frappe._dict, remote: CommentData) -> None:
 	updated = clock.parse(remote["updated_at"])
 	if updated:
 		updated_local = clock.to_site(updated)
-		if updated_local > get_datetime(comment.creation):
+		created_local = get_datetime(comment.creation)
+		if created_local and updated_local > created_local:
 			frappe.db.set_value("Comment", comment.name, "modified", updated_local, update_modified=False)
 
 

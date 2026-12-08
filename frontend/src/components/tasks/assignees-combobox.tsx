@@ -29,8 +29,11 @@ export function AssigneesCombobox({
   onBlur,
   current = [],
   variant = "field",
+  project,
 }: {
   id: string
+  /** Offer only the people who can open this project (Layer 2). */
+  project: string
   /** Frappe user ids; [] for nobody. */
   value: string[]
   onChange: (value: string[]) => void
@@ -44,7 +47,7 @@ export function AssigneesCombobox({
   variant?: "field" | "inline"
 }) {
   const inline = variant === "inline"
-  const { data, error, isLoading } = useAssignees()
+  const { data, error, isLoading } = useAssignees(project)
   const [query, setQuery] = React.useState("")
   // Who was assigned as the popup opened: listed first, and kept in place
   // while the popup is open so a row never jumps from under the pointer.

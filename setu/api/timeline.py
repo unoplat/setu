@@ -7,6 +7,7 @@ from frappe.desk.form.document_follow import _follow_document
 from frappe.desk.form.load import add_comments, get_versions
 from frappe.utils import get_datetime, get_fullname, get_system_timezone, markdown, sanitize_html, strip_html
 
+from setu.access import validate_member_users
 from setu.github import bot, convert, store
 
 # The Activity section of Envision's record pages (Paper: 06d, 07d): the same
@@ -223,7 +224,11 @@ def sanitize_comment_html(html: str | None) -> str:
 
 
 def is_comment_edited(creation, modified) -> bool:
-	return bool(creation and modified and get_datetime(modified) > get_datetime(creation))
+	if not creation or not modified:
+		return False
+	created_at = get_datetime(creation)
+	modified_at = get_datetime(modified)
+	return bool(created_at and modified_at and modified_at > created_at)
 
 
 def can_modify_comment(owner: str | None, github: dict[str, str | None] | None) -> bool:
@@ -240,9 +245,9 @@ def load_modifiable_comment(doc, comment_name: str, *, action: str):
 		frappe.throw(_("Comment not found."), frappe.DoesNotExistError)
 	comment = frappe.get_doc("Comment", comment_name)
 	if (
-		comment.comment_type != "Comment"
-		or comment.reference_doctype != doc.doctype
-		or comment.reference_name != doc.name
+		comment.get("comment_type") != "Comment"
+		or comment.get("reference_doctype") != doc.doctype
+		or comment.get("reference_name") != doc.name
 	):
 		frappe.throw(_("Comment not found on this record."), frappe.DoesNotExistError)
 	origin = frappe.db.get_value(store.COMMENT_SYNC, {"comment": comment.name}, "origin")
@@ -307,6 +312,50 @@ def validate_quote(doc, method=None):
 	doc.envision_quote_owner = original.owner
 	doc.envision_quote_creation = original.creation
 	doc.envision_quote_content = sanitize_comment_html(original.content)
+
+
+# Envision-owned record types whose comments may only @mention Envision members.
+ENVISION_COMMENT_DOCTYPES = ("Board Message", "Envision Module", "Envision Link")
+
+
+def validate_mentions(doc, method=None):
+	"""Comment validate hook (D8): on an Envision record, an @mention must name
+	someone who can open its project (an enabled Envision member, on a record
+	with no Envision project). Frappe's ``Comment.after_insert`` notifies and
+	emails every mentioned user, so an unchecked mention would send Envision
+	content to someone outside Envision. Refusing here stops the comment before
+	``after_insert`` runs. Comments on Tasks of non-Envision projects, and
+	comments brought in from GitHub, are left alone."""
+	if doc.comment_type != "Comment" or not doc.content or bot.inbound():
+		return
+	if not is_envision_record(doc.reference_doctype, doc.reference_name):
+		return
+
+	from frappe.desk.notifications import extract_mentions
+
+	mentions = extract_mentions(doc.content)
+	if mentions:
+		# Only people who can open the record's project (Layer 2), so the
+		# notification never sends its content to someone who cannot.
+		project = record_project(doc.reference_doctype, doc.reference_name)
+		validate_member_users(mentions, label=_("Mentioned user"), project=project)
+
+
+def record_project(doctype: str | None, name: str | None) -> str | None:
+	"""The project a commented record belongs to: a Task's, or the ``project``
+	of an Envision Module, Link or Board Message."""
+	if not name or (doctype != "Task" and doctype not in ENVISION_COMMENT_DOCTYPES):
+		return None
+	return frappe.db.get_value(doctype, name, "project")
+
+
+def is_envision_record(doctype: str | None, name: str | None) -> bool:
+	if doctype in ENVISION_COMMENT_DOCTYPES:
+		return True
+	if doctype != "Task" or not name:
+		return False
+	project = frappe.db.get_value("Task", name, "project")
+	return bool(project and frappe.db.get_value("Project", project, "envision_enabled"))
 
 
 def release_quotes(doc, method=None):

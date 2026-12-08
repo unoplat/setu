@@ -164,6 +164,7 @@ export const TaskForm = withForm({
                     {(field) => (
                       <AssigneesCombobox
                         id="task-assignees"
+                        project={project}
                         variant="inline"
                         value={field.state.value}
                         onChange={field.handleChange}

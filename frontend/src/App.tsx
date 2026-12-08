@@ -1,8 +1,30 @@
-import { useContext, useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { HotkeysProvider } from "@tanstack/react-hotkeys"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { RouterProvider } from "@tanstack/react-router"
-import { FrappeContext, FrappeProvider, useFrappeAuth } from "frappe-react-sdk"
+import { FrappeProvider, type FrappeError } from "frappe-react-sdk"
 
+import { EnvisionLogo } from "@/components/envision-logo"
+import { Button } from "@/components/ui/button"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty"
+import { useAccess } from "@/lib/access"
+import { useCurrentUser } from "@/lib/auth"
+import {
+  frappeErrorMessage,
+  frappeExceptionType,
+  mayBeSignedOut,
+} from "@/lib/frappe-error"
+import { useFrappe } from "@/lib/frappe-query"
+import { queryClient } from "@/lib/query-client"
+import { queryKeys } from "@/lib/query-keys"
 import { router } from "./router"
 
 declare global {
@@ -22,44 +44,170 @@ const siteName =
     : import.meta.env.VITE_FRAPPE_SITE || window.location.hostname
 
 export function App() {
+  // FrappeProvider is only the Frappe client (axios with the session cookie
+  // and CSRF header, and the realtime socket). Every server read is cached
+  // by TanStack Query (lib/query-client.ts), not the SDK's SWR hooks.
   // Keep HTTP and sockets same-origin, including the Vite proxy. Without
   // socketPort the SDK redirects pages with a port to :9000 instead.
   return (
-    <FrappeProvider
-      enableSocket
-      siteName={siteName}
-      socketPort={window.location.port || undefined}
-    >
-      {/* Command bindings (src/lib/commands) are registered through TanStack
-          Hotkeys; the provider only sets shared defaults. */}
-      <HotkeysProvider defaultOptions={{ hotkeySequence: { timeout: 1500 } }}>
-        <RouterWithAuth />
-      </HotkeysProvider>
-    </FrappeProvider>
+    <QueryClientProvider client={queryClient}>
+      <FrappeProvider
+        enableSocket
+        siteName={siteName}
+        socketPort={window.location.port || undefined}
+      >
+        {/* Command bindings (src/lib/commands) are registered through TanStack
+            Hotkeys; the provider only sets shared defaults. */}
+        <HotkeysProvider defaultOptions={{ hotkeySequence: { timeout: 1500 } }}>
+          <RouterWithAuth />
+        </HotkeysProvider>
+      </FrappeProvider>
+      {import.meta.env.DEV ? (
+        <ReactQueryDevtools buttonPosition="bottom-left" />
+      ) : null}
+    </QueryClientProvider>
   )
 }
 
 function RouterWithAuth() {
-  // The SDK checks the session once and never again by default. Re-check on
-  // window focus so a session that ended elsewhere clears `currentUser` and
-  // the next navigation hits the login redirect in `_authenticated`.
-  const { currentUser, isLoading } = useFrappeAuth({ revalidateOnFocus: true })
-  const socket = useContext(FrappeContext)?.socket
+  // Re-checked on window focus (useCurrentUser), so a session that ended
+  // elsewhere clears `currentUser` and the next navigation hits the login
+  // redirect in `_authenticated`.
+  const { currentUser, isLoading: authLoading } = useCurrentUser()
+  const {
+    access,
+    error: accessError,
+    isLoading: accessLoading,
+    isFetching: accessValidating,
+    refetch: refetchAccess,
+  } = useAccess(currentUser)
+  const { app, socket } = useFrappe()
+  const axios = app.axios
+
+  // Intercept EnvisionAccessError across every SDK request (queries,
+  // mutations, and imperative call.get/post) so mid-session revocation
+  // revalidates access immediately rather than waiting for a GET.
   useEffect(() => {
-    if (isLoading || !socket) return
+    const id = axios.interceptors.response.use(undefined, (error: unknown) => {
+      const payload = (error as { response?: { data?: unknown } } | null)
+        ?.response?.data
+      if (
+        (frappeExceptionType(payload) ?? frappeExceptionType(error)) ===
+        "EnvisionAccessError"
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.auth.accessAll,
+        })
+      }
+      // A 401/403 may be an expired session, which Frappe answers as Guest:
+      // re-check who is signed in, so a signed-out tab goes to the login page
+      // (the guard below) rather than showing "Project not available".
+      if (mayBeSignedOut(error)) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.auth.currentUser,
+        })
+      }
+      return Promise.reject(error)
+    })
+    return () => {
+      axios.interceptors.response.eject(id)
+    }
+  }, [axios])
+
+  useEffect(() => {
+    if (authLoading || !socket) return
     if (currentUser) socket.connect()
     else socket.disconnect()
     // Re-authenticate the socket when the signed-in identity changes.
     return () => {
       socket.disconnect()
     }
-  }, [socket, currentUser, isLoading])
-  // Wait for the session check so `beforeLoad` guards see the real state.
-  if (isLoading) return null
+  }, [socket, currentUser, authLoading])
+
+  // Re-run the route guards once a new identity or Envision access state has
+  // reached the router's context (RouterProvider applies it while rendering,
+  // so after this render): a sign-out, expired session, or mid-session access
+  // revocation redirects immediately instead of waiting for the next navigation.
+  const hasAccess = access?.hasAccess
+  const shownAuth = useRef<{
+    user: string | null
+    hasAccess: boolean | undefined
+  } | null>(null)
+  useEffect(() => {
+    if (authLoading || (currentUser && (accessLoading || !access))) return
+    if (
+      shownAuth.current !== null &&
+      (shownAuth.current.user !== currentUser ||
+        shownAuth.current.hasAccess !== hasAccess)
+    ) {
+      void router.invalidate()
+    }
+    shownAuth.current = { user: currentUser, hasAccess }
+  }, [authLoading, accessLoading, currentUser, access, hasAccess])
+
+  // Wait for session + access checks so `beforeLoad` guards see the real state.
+  if (authLoading || (currentUser && accessLoading)) return null
+
+  // Fail closed when `get_access` fails (offline, 5xx) so the app does not
+  // mount the full shell into cascading API errors.
+  if (currentUser && !access) {
+    return (
+      <AccessCheckError
+        error={accessError}
+        retrying={accessValidating}
+        onRetry={() => {
+          void refetchAccess()
+        }}
+      />
+    )
+  }
+
   return (
     <RouterProvider
       router={router}
-      context={{ auth: { currentUser: currentUser ?? null } }}
+      context={{ auth: { currentUser, access }, queryClient }}
     />
+  )
+}
+
+function AccessCheckError({
+  error,
+  retrying,
+  onRetry,
+}: {
+  error: FrappeError | null
+  retrying: boolean
+  onRetry: () => void
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6">
+      <Empty className="max-w-md">
+        <EmptyHeader>
+          <EmptyMedia>
+            <EnvisionLogo className="size-10" />
+          </EmptyMedia>
+          <EmptyTitle>Couldn&apos;t verify your access</EmptyTitle>
+          <EmptyDescription>
+            {error
+              ? frappeErrorMessage(error)
+              : "Check your connection and try again."}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button disabled={retrying} onClick={onRetry}>
+              {retrying ? "Checking…" : "Try again"}
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<a href="/apps" />}
+            >
+              Go to apps
+            </Button>
+          </div>
+        </EmptyContent>
+      </Empty>
+    </div>
   )
 }

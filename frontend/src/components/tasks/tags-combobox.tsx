@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Combobox as ComboboxPrimitive } from "@base-ui/react"
 import { matchesKeyboardEvent } from "@tanstack/react-hotkeys"
-import { useFrappePostCall, useSWRConfig } from "frappe-react-sdk"
 import {
   CheckIcon,
   CornerDownLeftIcon,
@@ -31,9 +30,10 @@ import {
 } from "@/components/ui/tooltip"
 import { formatBinding, hotkey } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import {
   TAGS_KEY,
-  isTasksKey,
+  TASKS_KEYS,
   useTagUsage,
   useTags,
   type TagUsage,
@@ -72,7 +72,7 @@ export function TagsCombobox({
 }) {
   const inline = variant === "inline"
   const { data, isLoading } = useTags()
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [query, setQuery] = React.useState("")
   const typed = query.trim()
   const [highlighted, setHighlighted] = React.useState<string>()
@@ -116,7 +116,7 @@ export function TagsCombobox({
   async function onDeleted(tag: string, tasks: number) {
     // Refetched before the value changes, so the Task page's saved tags have
     // already lost it and its form has nothing left to save.
-    await Promise.all([mutate(TAGS_KEY), mutate(isTasksKey)])
+    await Promise.all([revalidate(TAGS_KEY), revalidate(TASKS_KEYS)])
     const key = tag.toLowerCase()
     if (value.some((picked) => picked.toLowerCase() === key)) {
       onChange(value.filter((picked) => picked.toLowerCase() !== key))
@@ -352,7 +352,7 @@ function DeleteTagConfirm({
   onDeleted: (tasks: number) => Promise<void>
 }) {
   const usage = useTagUsage(tag)
-  const remove = useFrappePostCall<{ message: { tasks: number } }>(
+  const remove = useFrappePost<{ message: { tasks: number } }>(
     "setu.api.task.delete_tag"
   )
   const [deleting, setDeleting] = React.useState(false)
