@@ -17,8 +17,10 @@ from setu.access import (
 	ENVISION_USER,
 	PROJECT_MEMBER,
 	clear_member_projects_cache,
+	envision_admin_users,
 	envision_endpoint,
 	is_envision_admin,
+	is_listed_member,
 )
 from setu.api.timeline import people_details, timestamp
 from setu.envision.doctype.envision_project_member.envision_project_member import (
@@ -36,6 +38,25 @@ def list_members(project: str) -> dict:
 	change them. Name and avatar only, as ``list_assignees``."""
 	frappe.get_doc("Project", project).check_permission("read")
 	return members_payload(project)
+
+
+@frappe.whitelist(methods=["GET"])
+@envision_endpoint("user")
+def list_administrators() -> list[dict]:
+	"""Envision Administrators, for the read-only list in Settings, so everyone
+	knows whom to ask for access. Name and avatar only, as ``list_assignees``;
+	the built-in Administrator account is left out."""
+	admins = envision_admin_users()
+	people = people_details(set(admins))
+	rows = [
+		{
+			"user": user,
+			"full_name": (people.get(user) or {}).get("full_name") or user,
+			"user_image": (people.get(user) or {}).get("user_image"),
+		}
+		for user in admins
+	]
+	return sorted(rows, key=lambda row: row["full_name"].casefold())
 
 
 @frappe.whitelist(methods=["GET"])
@@ -168,6 +189,9 @@ def members_payload(project: str) -> dict:
 		fields=["user", "owner", "creation"],
 		order_by="creation asc",
 	)
+	# Admins open every project and disabled or role-less users open none, so
+	# their stored rows are not shown (``is_listed_member``).
+	rows = [row for row in rows if is_listed_member(row.user)]
 	people = people_details({row.user for row in rows} | {row.owner for row in rows})
 	members = []
 	for row in rows:
@@ -203,6 +227,6 @@ def delete_user_memberships(doc, method=None) -> None:
 def clear_member_cache_on_rename(
 	doc, method=None, old: str | None = None, new: str | None = None, merge=False
 ):
-	"""User and Project ``after_rename``: Frappe moved the Link fields; the
-	cached member projects still hold the old names."""
+	"""User and Project ``after_rename``: Frappe moved the Link fields; this
+	request's copy of member projects still holds the old names."""
 	clear_member_projects_cache()

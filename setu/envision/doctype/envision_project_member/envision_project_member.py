@@ -72,14 +72,9 @@ def validate_member_candidate(user: str | None) -> None:
 
 
 def membership_changed(project: str, user: str, action: str) -> None:
-	"""Forget the user's cached projects and tell their open tabs, after commit.
-
-	Cleared now, so this request sees the change, and again once the
-	transaction ends either way, so a value cached meanwhile never outlives it.
-	"""
+	"""Forget this request's copy of the user's projects, so the rest of the
+	request sees the change, and tell their open tabs after commit."""
 	clear_member_projects_cache(user)
-	frappe.db.after_commit.add(lambda: clear_member_projects_cache(user))
-	frappe.db.after_rollback.add(lambda: clear_member_projects_cache(user))
 	frappe.publish_realtime(
 		MEMBERSHIP_EVENT, {"project": project, "action": action}, user=user, after_commit=True
 	)

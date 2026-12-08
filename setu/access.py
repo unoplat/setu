@@ -44,8 +44,9 @@ ENVISION_ROLES = (ENVISION_USER, ENVISION_ADMIN)
 PROJECT_MEMBER = "Envision Project Member"
 # Realtime event a user's tabs get when they join or leave a project.
 MEMBERSHIP_EVENT = "envision_projects"
-# Redis hash: user -> frozenset of the projects they are a member of.
-MEMBER_PROJECTS_CACHE = "envision_member_projects"
+# frappe.local attribute: user -> frozenset of the projects they are a member of,
+# for the current request or job only.
+MEMBER_PROJECTS_LOCAL = "envision_member_projects"
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -214,23 +215,64 @@ def _with_admin_account(users: Iterable[str]) -> list[str]:
 def member_projects(user: str | None = None) -> frozenset[str]:
 	"""Projects ``user`` is a member of (Layer 2).
 
-	Cached per user in Redis and per request; ``clear_member_projects_cache``
-	runs on every membership change and on User and Project renames.
+	Read once per request (one indexed query) and kept only for that request.
+	Deliberately not in Redis: a request still reading the database as it was
+	before a removal committed could write the old list back after the clear,
+	and that stale entry would keep a removed member in until their next change.
 	"""
 	user = user or frappe.session.user
+	memo = _member_projects_memo()
+	if user not in memo:
+		memo[user] = frozenset(frappe.get_all(PROJECT_MEMBER, filters={"user": user}, pluck="project"))
+	return memo[user]
 
-	def generator() -> frozenset[str]:
-		return frozenset(frappe.get_all(PROJECT_MEMBER, filters={"user": user}, pluck="project"))
 
-	return frappe.cache.hget(MEMBER_PROJECTS_CACHE, user, generator)
+def _member_projects_memo() -> dict[str, frozenset[str]]:
+	memo = getattr(frappe.local, MEMBER_PROJECTS_LOCAL, None)
+	if memo is None:
+		memo = {}
+		setattr(frappe.local, MEMBER_PROJECTS_LOCAL, memo)
+	return memo
 
 
 def clear_member_projects_cache(user: str | None = None) -> None:
-	"""Forget one user's member projects, or everyone's when ``user`` is None."""
+	"""Forget this request's copy of one user's member projects, or everyone's."""
+	memo = getattr(frappe.local, MEMBER_PROJECTS_LOCAL, None)
+	if not memo:
+		return
 	if user:
-		frappe.cache.hdel(MEMBER_PROJECTS_CACHE, user)
+		memo.pop(user, None)
 	else:
-		frappe.cache.delete_value(MEMBER_PROJECTS_CACHE)
+		memo.clear()
+
+
+def is_listed_member(user: str) -> bool:
+	"""Whether a stored membership still shows in a project's Members list:
+	the user can use Envision and is not an Envision Administrator (who opens
+	every project anyway). Rows of disabled, role-less or promoted users stay
+	stored, so access comes back as it was if that change is undone."""
+	return has_envision_access(user) and not is_envision_admin(user)
+
+
+def envision_admin_users() -> list[str]:
+	"""Enabled System Users holding Envision Administrator, without the
+	built-in Administrator account."""
+	User = frappe.qb.DocType("User")
+	HasRole = frappe.qb.DocType("Has Role")
+	return (
+		frappe.qb.from_(User)
+		.inner_join(HasRole)
+		.on((HasRole.parent == User.name) & (HasRole.parenttype == "User"))
+		.select(User.name)
+		.distinct()
+		.where(
+			(User.enabled == 1)
+			& (User.user_type == "System User")
+			& (User.name.notin(["Administrator", "Guest", BOT_USER]))
+			& (HasRole.role == ENVISION_ADMIN)
+		)
+		.run(pluck=True)
+	)
 
 
 def is_envision_enabled(project: str | None) -> bool:
