@@ -5,7 +5,14 @@ from frappe import _
 from frappe.utils import strip_html
 
 from setu.api.task import live_task_count
-from setu.api.timeline import comment_on, document_activity, people_details, timestamp
+from setu.api.timeline import (
+	comment_on,
+	delete_comment,
+	document_activity,
+	edit_comment,
+	people_details,
+	timestamp,
+)
 
 # Envision's Module endpoints (Paper: "Create module journey", 07 to 07d). A
 # module is an Envision Module record (setu/envision/doctype/envision_module),
@@ -107,6 +114,18 @@ def get_module_activity(name: str) -> dict:
 def add_module_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a module (07d: "Comment"), as Desk's timeline does."""
 	return comment_on(module_doc(name, "read"), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_module_comment(name: str, comment: str, content: str) -> dict:
+	"""Edit the signed-in user's own comment on a module."""
+	return edit_comment(module_doc(name, "read"), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_module_comment(name: str, comment: str) -> dict:
+	"""Delete the signed-in user's own comment on a module."""
+	return delete_comment(module_doc(name, "read"), comment)
 
 
 @frappe.whitelist()

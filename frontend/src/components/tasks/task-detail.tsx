@@ -50,6 +50,8 @@ const TASK_ACTIVITY: ActivitySource = {
   doctype: "Task",
   method: "setu.api.task.get_task_activity",
   commentMethod: "setu.api.task.add_task_comment",
+  updateCommentMethod: "setu.api.task.update_task_comment",
+  deleteCommentMethod: "setu.api.task.delete_task_comment",
   key: taskActivityKey,
   dataKeys: (name, project) => [
     taskKey(name),

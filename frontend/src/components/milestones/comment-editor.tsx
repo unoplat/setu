@@ -13,7 +13,11 @@ import { RichTextStrike } from "reactjs-tiptap-editor/strike"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
-import { replaceDocument } from "@/components/create-project/description-html"
+import {
+  editorDescription,
+  replaceDocument,
+  storedDescription,
+} from "@/components/create-project/description-html"
 import { descriptionSlashCommands } from "@/components/create-project/slash-commands"
 import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
 import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
@@ -37,10 +41,6 @@ const selectionControls = (
   </>
 )
 
-const editorProps = {
-  attributes: { "aria-label": "Comment" },
-}
-
 /** Lets the comment box be focused from outside, as Reply does. */
 export interface CommentEditorHandle {
   focus: () => void
@@ -48,12 +48,24 @@ export interface CommentEditorHandle {
 
 export default function CommentEditor({
   ref,
+  initialContent = "",
+  autoFocus = false,
+  label = "Comment",
+  placeholder,
   header,
   onChange,
   onFocusChange,
   publicImagesOnly = false,
 }: {
   ref?: React.Ref<CommentEditorHandle>
+  /** Saved comment HTML, read once on mount when editing an existing comment. */
+  initialContent?: string
+  /** Focus the editor at the end once mounted, as inline edit does. */
+  autoFocus?: boolean
+  /** Accessible name for the editor surface. */
+  label?: string
+  /** Placeholder shown while empty. */
+  placeholder?: string
   /** Shown inside the box above the text, as a reply's quote is. */
   header?: React.ReactNode
   /** The comment's HTML, or "" while it is empty. */
@@ -65,23 +77,46 @@ export default function CommentEditor({
   const { resolvedTheme } = useTheme()
   const frappe = React.useContext(FrappeContext)
 
+  const [parsedInitial] = React.useState(() =>
+    editorDescription(initialContent)
+  )
+  const [editorProps] = React.useState(() => ({
+    attributes: { "aria-label": label },
+  }))
+
   // Built once: the provider's `call` client outlives this editor.
   const [extensions] = React.useState(() =>
-    commentExtensions((query) =>
-      frappe
-        ? searchMentions(frappe.call, query)
-        : Promise.reject(new Error("No Frappe client to search with"))
+    commentExtensions(
+      (query) =>
+        frappe
+          ? searchMentions(frappe.call, query)
+          : Promise.reject(new Error("No Frappe client to search with")),
+      placeholder
     )
   )
 
   const editor = useEditor({
     extensions,
+    content: parsedInitial,
     textDirection: "auto",
     editorProps,
-    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
+    onUpdate: ({ editor }) => onChange(storedDescription(editor)),
     onFocus: () => onFocusChange(true),
     onBlur: () => onFocusChange(false),
   })
+
+  // Focus at the end once mounted when opened for inline editing.
+  const didAutoFocus = React.useRef(false)
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed || !autoFocus || didAutoFocus.current) {
+      return
+    }
+    didAutoFocus.current = true
+    const frame = requestAnimationFrame(() => {
+      if (!editor.isDestroyed) editor.commands.focus("end")
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editor, autoFocus])
 
   // If the task becomes public-images-only while an unsaved private draft
   // image is in the comment box, flip it to public so posting succeeds.
@@ -93,10 +128,10 @@ export default function CommentEditor({
     if (!editor || editor.isDestroyed || !publicImagesOnly || editor.isEmpty) {
       return
     }
-    const current = editor.getHTML()
+    const current = storedDescription(editor)
     const next = makeDraftImagesPublic(current)
     if (next !== current) {
-      replaceDocument(editor, next)
+      replaceDocument(editor, editorDescription(next))
       latestOnChange.current(next)
     }
   }, [editor, publicImagesOnly])

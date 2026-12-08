@@ -43,6 +43,8 @@ const LINK_ACTIVITY: ActivitySource = {
   doctype: "Envision Link",
   method: "setu.api.link.get_link_activity",
   commentMethod: "setu.api.link.add_link_comment",
+  updateCommentMethod: "setu.api.link.update_link_comment",
+  deleteCommentMethod: "setu.api.link.delete_link_comment",
   key: linkActivityKey,
   dataKeys: (name, project) => [
     linkKey(name),

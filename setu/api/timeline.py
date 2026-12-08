@@ -7,7 +7,7 @@ from frappe.desk.form.document_follow import _follow_document
 from frappe.desk.form.load import add_comments, get_versions
 from frappe.utils import get_datetime, get_fullname, get_system_timezone, markdown, sanitize_html, strip_html
 
-from setu.github import store
+from setu.github import bot, convert, store
 
 # The Activity section of Envision's record pages (Paper: 06d, 07d): the same
 # records Desk's form timeline reads, for any document, plus commenting on it.
@@ -19,6 +19,7 @@ QUOTE_FIELDS = [
 	"envision_quote_creation",
 	"envision_quote_content",
 ]
+COMMENT_DISALLOWED_TAGS = ["form", "input", "button"]
 
 
 def document_activity(doc) -> dict:
@@ -30,14 +31,14 @@ def document_activity(doc) -> dict:
 	"""
 	docinfo = frappe._dict()
 	add_comments(doc, docinfo)
-	# add_comments reads a fixed list of fields, so the quotes come separately.
-	quotes = (
+	# add_comments reads a fixed list of fields, so modified and quotes come separately.
+	comment_meta = (
 		{
 			row.name: row
 			for row in frappe.get_all(
 				"Comment",
 				filters={"name": ("in", [comment.name for comment in docinfo.comments])},
-				fields=["name", *QUOTE_FIELDS],
+				fields=["name", "modified", *QUOTE_FIELDS],
 			)
 		}
 		if docinfo.comments
@@ -54,16 +55,26 @@ def document_activity(doc) -> dict:
 		}
 	]
 	for comment in docinfo.comments:
+		meta = comment_meta.get(comment.name)
+		modified = meta.modified if meta else comment.creation
+		github = synced.get(comment.name)
+		modifiable = can_modify_comment(comment.owner, github)
 		entries.append(
 			{
 				"id": comment.name,
 				"kind": "comment",
 				"owner": comment.owner,
 				"creation": timestamp(comment.creation),
+				"modified": timestamp(modified),
+				"edited": is_comment_edited(comment.creation, modified),
+				# Capability flags for UI controls; edit_comment/delete_comment
+				# enforce ownership and GitHub-origin rules independently.
+				"can_edit": modifiable,
+				"can_delete": modifiable,
 				# Sanitised by Comment.validate when it was saved.
 				"content": comment.content,
-				"quote": quote_entry(quotes.get(comment.name)),
-				"github": synced.get(comment.name),
+				"quote": quote_entry(meta),
+				"github": github,
 			}
 		)
 	for kind, rows in (
@@ -139,8 +150,7 @@ def comment_on(doc, content: str, reply_to: str | None = None) -> dict:
 	timeline. The author is always the session user rather than whatever the
 	client sends.
 	"""
-	if not strip_html(content or "").strip() and "<img" not in (content or ""):
-		frappe.throw(_("Write a comment first."), frappe.MandatoryError)
+	require_comment_content(content)
 	comment = frappe.new_doc("Comment")
 	comment.update(
 		{
@@ -158,6 +168,97 @@ def comment_on(doc, content: str, reply_to: str | None = None) -> dict:
 	if frappe.get_cached_value("User", frappe.session.user, "follow_commented_documents"):
 		_follow_document(doc.doctype, doc.name, frappe.session.user)
 	return {"name": comment.name}
+
+
+def edit_comment(doc, comment_name: str, content: str) -> dict:
+	"""Edit a user's own Envision comment on a document they may read.
+
+	Comments from GitHub and comments written by other users cannot be edited
+	from Envision. A reply's frozen quote is preserved by ``validate_quote``.
+	"""
+	require_comment_content(content)
+	comment = load_modifiable_comment(doc, comment_name, action="edit")
+	if "data:" not in content and convert.html_digest(comment.content) == convert.html_digest(
+		sanitize_comment_html(content)
+	):
+		return {
+			"name": comment.name,
+			"content": comment.content,
+			"modified": timestamp(comment.modified),
+			"edited": is_comment_edited(comment.creation, comment.modified),
+		}
+	# Images are stored by setu.api.media.store_comment_images in before_validate,
+	# and removed ones are marked by prune_comment_images_on_update in on_update.
+	comment.content = content
+	comment.save(ignore_permissions=True)
+	return {
+		"name": comment.name,
+		"content": comment.content,
+		"modified": timestamp(comment.modified),
+		"edited": is_comment_edited(comment.creation, comment.modified),
+	}
+
+
+def delete_comment(doc, comment_name: str) -> dict:
+	"""Delete a user's own Envision comment on a document they may read.
+
+	Comments from GitHub and comments written by other users cannot be deleted
+	from Envision. Replies quoting this comment keep their frozen quote
+	(``release_quotes``); synced comments delete their GitHub copy via
+	``setu.github.comments.on_comment_trash``.
+	"""
+	comment = load_modifiable_comment(doc, comment_name, action="delete")
+	frappe.delete_doc("Comment", comment.name, ignore_permissions=True)
+	return {"name": comment.name}
+
+
+def require_comment_content(content: str | None) -> None:
+	if not strip_html(content or "").strip() and "<img" not in (content or ""):
+		frappe.throw(_("Write a comment first."), frappe.MandatoryError)
+
+
+def sanitize_comment_html(html: str | None) -> str:
+	"""Match Frappe's Comment.validate sanitization."""
+	return sanitize_html(html or "", always_sanitize=True, disallowed_tags=COMMENT_DISALLOWED_TAGS)
+
+
+def is_comment_edited(creation, modified) -> bool:
+	return bool(creation and modified and get_datetime(modified) > get_datetime(creation))
+
+
+def can_modify_comment(owner: str | None, github: dict[str, str | None] | None) -> bool:
+	"""Only comments authored by the signed-in user in Envision may be edited or deleted."""
+	if github and github.get("origin") == "GitHub":
+		return False
+	if not owner or owner == bot.BOT_USER:
+		return False
+	return owner == frappe.session.user
+
+
+def load_modifiable_comment(doc, comment_name: str, *, action: str):
+	if not comment_name or not frappe.db.exists("Comment", comment_name):
+		frappe.throw(_("Comment not found."), frappe.DoesNotExistError)
+	comment = frappe.get_doc("Comment", comment_name)
+	if (
+		comment.comment_type != "Comment"
+		or comment.reference_doctype != doc.doctype
+		or comment.reference_name != doc.name
+	):
+		frappe.throw(_("Comment not found on this record."), frappe.DoesNotExistError)
+	origin = frappe.db.get_value(store.COMMENT_SYNC, {"comment": comment.name}, "origin")
+	if origin == "GitHub" or comment.owner == bot.BOT_USER:
+		frappe.throw(
+			_("Comments from GitHub can only be edited or deleted on GitHub."),
+			frappe.PermissionError,
+		)
+	if comment.owner != frappe.session.user:
+		message = (
+			_("You can only edit your own comments.")
+			if action == "edit"
+			else _("You can only delete your own comments.")
+		)
+		frappe.throw(message, frappe.PermissionError)
+	return comment
 
 
 def validate_quote(doc, method=None):
@@ -205,9 +306,7 @@ def validate_quote(doc, method=None):
 
 	doc.envision_quote_owner = original.owner
 	doc.envision_quote_creation = original.creation
-	doc.envision_quote_content = sanitize_html(
-		original.content or "", always_sanitize=True, disallowed_tags=["form", "input", "button"]
-	)
+	doc.envision_quote_content = sanitize_comment_html(original.content)
 
 
 def release_quotes(doc, method=None):

@@ -24,6 +24,14 @@ export interface ActivityEntry {
   owner: string
   /** ISO datetime with its offset. */
   creation: string
+  /** ISO datetime of the last edit on a comment. */
+  modified?: string
+  /** Whether a comment was edited after it was posted. */
+  edited?: boolean
+  /** Whether the signed-in user may edit this comment in Envision. */
+  can_edit?: boolean
+  /** Whether the signed-in user may delete this comment in Envision. */
+  can_delete?: boolean
   /**
    * A comment's HTML (sanitised by Frappe when it was saved), an event's
    * plain text, or the labels a change touched. Absent on "created".

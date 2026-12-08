@@ -111,7 +111,8 @@ function renderMentionList(lookupFailed: (query: string) => boolean) {
 
 /** Built once per editor, around a search that `@` calls as the user types. */
 export function commentExtensions(
-  search: (query: string) => Promise<MentionSuggestion[]>
+  search: (query: string) => Promise<MentionSuggestion[]>,
+  placeholder = "Add a comment… Type / for formatting, @ to mention"
 ) {
   // The query whose search last failed, for the list to report it. A search
   // that a newer keystroke superseded (`signal.aborted`) changes nothing.
@@ -124,7 +125,7 @@ export function commentExtensions(
         extension.name !== "placeholder" && extension.name !== "hardBreak"
     ),
     Placeholder.configure({
-      placeholder: "Add a comment… Type / for formatting, @ to mention",
+      placeholder,
     }),
     // HardBreak binds Mod-Enter and Shift-Enter; keep only Shift-Enter so
     // the "milestone.comment" command gets ⌘↵.

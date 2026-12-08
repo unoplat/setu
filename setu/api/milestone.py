@@ -4,7 +4,14 @@ from frappe.desk.form.assign_to import add as assign_to
 from frappe.desk.form.assign_to import remove as remove_assignment
 from frappe.utils import getdate
 
-from setu.api.timeline import comment_on, document_activity, people_details, timestamp
+from setu.api.timeline import (
+	comment_on,
+	delete_comment,
+	document_activity,
+	edit_comment,
+	people_details,
+	timestamp,
+)
 
 # A milestone is an ERPNext Task on the project with Is Milestone checked, not a
 # record type of its own (docs/adr/0001): Desk, Gantt and every existing report
@@ -175,6 +182,18 @@ def get_milestone_activity(name: str) -> dict:
 def add_milestone_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a milestone (06d: "Comment"), as Desk's timeline does."""
 	return comment_on(milestone_doc(name, "read"), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_milestone_comment(name: str, comment: str, content: str) -> dict:
+	"""Edit the signed-in user's own comment on a milestone."""
+	return edit_comment(milestone_doc(name, "read"), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_milestone_comment(name: str, comment: str) -> dict:
+	"""Delete the signed-in user's own comment on a milestone."""
+	return delete_comment(milestone_doc(name, "read"), comment)
 
 
 @frappe.whitelist()

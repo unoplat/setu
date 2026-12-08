@@ -102,6 +102,7 @@ COMMENT_FIELDS = [
 	"creation",
 ]
 QUOTE_FIELDS = ["envision_quote_owner", "envision_quote_creation", "envision_quote_content"]
+COMMENT_DISALLOWED_TAGS = ["form", "input", "button"]
 REPLY_START = "<!-- envision-reply -->"
 TRAILER = re.compile(r"\s*<!-- envision-comment:([0-9a-f]{32}) -->\s*$")
 MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~])")
@@ -157,14 +158,14 @@ def on_comment_update(doc: Document, method: str | None = None) -> None:
 		return
 	if doc.get_doc_before_save() is None or not doc.has_value_changed("content"):
 		return
-	links.guarded(record_comment, doc.reference_name, doc.name, delta.PUSH)
+	links.guarded(record_existing_comment, doc.reference_name, doc.name, delta.PUSH)
 
 
 def on_comment_trash(doc: Document, method: str | None = None) -> None:
 	"""A comment deleted from GitHub has already lost its row, so it is not sent back."""
 	if bot.inbound() or not is_task_comment(doc):
 		return
-	links.guarded(record_comment, doc.reference_name, doc.name, delta.DELETE)
+	links.guarded(record_existing_comment, doc.reference_name, doc.name, delta.DELETE)
 
 
 def record_comment(task_name: str, comment_name: str, action: str) -> None:
@@ -173,6 +174,24 @@ def record_comment(task_name: str, comment_name: str, action: str) -> None:
 	link = links.link_for_task(task_name)
 	if link:
 		links.record_entries(link.name, task_name, link.project, {delta.comment_key(comment_name): action})
+
+
+def record_existing_comment(task_name: str, comment_name: str, action: str) -> None:
+	"""Record an edit or delete only for an Envision comment already tracked for GitHub.
+
+	Comments written before the Task was published stay in Envision; comments imported
+	from GitHub are never modified or deleted from Envision.
+	"""
+	link = links.link_for_task(task_name)
+	if not link:
+		return
+	mapping = mapping_for_comment(comment_name)
+	if mapping:
+		if mapping.origin == "GitHub":
+			return
+	elif delta.comment_key(comment_name) not in links.pending_keys(link.name):
+		return
+	links.record_entries(link.name, task_name, link.project, {delta.comment_key(comment_name): action})
 
 
 # Envision → GitHub (setu.github.outbound.push_key).
@@ -247,6 +266,12 @@ def ensure_created(
 		remote = find_created(link, found, mapping.create_marker)
 		if remote:
 			record_created(mapping.name, remote)
+			mapping.github_comment_id = remote["id"]
+			mapping.github_url = remote["html_url"]
+			if convert.normalize_markdown(remote["body"]) != convert.normalize_markdown(
+				comment_body(comment, mapping)
+			):
+				edit_remote(found, mapping, comment)
 			return
 		if now_datetime() - started < RESEND_AFTER:
 			raise GitHubError(
@@ -560,9 +585,15 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 		)
 		comment.insert(ignore_permissions=True)
 	created = clock.parse(remote["created_at"])
+	updated = clock.parse(remote["updated_at"])
 	if created:
+		created_local = clock.to_site(created)
+		modified_local = clock.to_site(updated) if updated and updated > created else created_local
 		frappe.db.set_value(
-			"Comment", comment.name, "creation", clock.to_site(created), update_modified=False
+			"Comment",
+			comment.name,
+			{"creation": created_local, "modified": modified_local},
+			update_modified=False,
 		)
 	name = store.insert_unique(
 		{
@@ -584,12 +615,18 @@ def update_local(mapping: frappe._dict, remote: CommentData) -> None:
 	if not frappe.db.exists("Comment", mapping.comment):
 		return
 	html = content_html(remote["body"], mapping.origin)
+	sanitized = sanitize_html(html, always_sanitize=True, disallowed_tags=COMMENT_DISALLOWED_TAGS)
 	with bot.as_bot():
 		comment = frappe.get_doc("Comment", mapping.comment)
-		if convert.html_digest(comment.content) == convert.html_digest(sanitize_html(html)):
+		if convert.html_digest(comment.content) == convert.html_digest(sanitized):
 			return
 		comment.content = html
 		comment.save(ignore_permissions=True)
+	updated = clock.parse(remote["updated_at"])
+	if updated:
+		updated_local = clock.to_site(updated)
+		if updated_local > get_datetime(comment.creation):
+			frappe.db.set_value("Comment", comment.name, "modified", updated_local, update_modified=False)
 
 
 def delete_local(link: frappe._dict, comment_id: str) -> None:

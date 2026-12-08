@@ -15,7 +15,14 @@ from setu.api.milestone import (
 	envision_projects,
 	replace_assignee,
 )
-from setu.api.timeline import comment_on, document_activity, people_details, timestamp
+from setu.api.timeline import (
+	comment_on,
+	delete_comment,
+	document_activity,
+	edit_comment,
+	people_details,
+	timestamp,
+)
 from setu.api.view import rename_filter_value
 from setu.github import links as github_links
 from setu.github.store import GITHUB_LINK_DOCTYPES
@@ -551,6 +558,18 @@ def get_task_activity(name: str) -> dict:
 def add_task_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a Task (09: "Comment"), as Desk's timeline does."""
 	return comment_on(task_doc(name, "read"), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_task_comment(name: str, comment: str, content: str) -> dict:
+	"""Edit the signed-in user's own comment on a Task."""
+	return edit_comment(task_doc(name, "read"), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+def delete_task_comment(name: str, comment: str) -> dict:
+	"""Delete the signed-in user's own comment on a Task."""
+	return delete_comment(task_doc(name, "read"), comment)
 
 
 def task_doc(name: str, ptype: str = "read"):
