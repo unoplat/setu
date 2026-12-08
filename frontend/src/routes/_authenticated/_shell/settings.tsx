@@ -1,16 +1,29 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { GitBranchIcon, KeyboardIcon } from "lucide-react"
+import {
+  GitBranchIcon,
+  KeyboardIcon,
+  MessageSquareTextIcon,
+  ShieldIcon,
+} from "lucide-react"
 import { z } from "zod"
 
+import { AdministratorSettings } from "@/components/settings/administrator-settings"
+import { FeedbackSettings } from "@/components/settings/feedback-settings"
 import { GitHubSettings } from "@/components/settings/github-settings"
 import { ShortcutSettings } from "@/components/settings/shortcut-settings"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-const settingsTab = z.enum(["github", "shortcuts"])
+const settingsTab = z.enum([
+  "administrators",
+  "github",
+  "feedback",
+  "shortcuts",
+])
 
 // Global application settings (Project-scoped settings live under a Project).
-// Not designed in Paper yet; uses existing Settings conventions.
+// Feedback settings are designed in Paper on page `submit-feedback`
+// (artboards 05–07); GitHub and Keyboard shortcuts on `Settings — as built`.
 export const Route = createFileRoute("/_authenticated/_shell/settings")({
   validateSearch: z.object({
     tab: settingsTab.optional().catch(undefined),
@@ -28,7 +41,10 @@ export const Route = createFileRoute("/_authenticated/_shell/settings")({
 })
 
 function SettingsPage() {
-  const { tab = "github", github_result } = Route.useSearch()
+  const { tab: requested, github_result } = Route.useSearch()
+  // Administrators opens first, except on the way back from connecting
+  // GitHub, whose result shows on the GitHub tab.
+  const tab = requested ?? (github_result ? "github" : "administrators")
   const navigate = Route.useNavigate()
   return (
     <>
@@ -50,17 +66,31 @@ function SettingsPage() {
           className="mx-auto w-full max-w-3xl"
         >
           <TabsList variant="line">
+            <TabsTrigger value="administrators">
+              <ShieldIcon />
+              Administrators
+            </TabsTrigger>
             <TabsTrigger value="github">
               <GitBranchIcon />
               GitHub
+            </TabsTrigger>
+            <TabsTrigger value="feedback">
+              <MessageSquareTextIcon />
+              Feedback
             </TabsTrigger>
             <TabsTrigger value="shortcuts">
               <KeyboardIcon />
               Keyboard shortcuts
             </TabsTrigger>
           </TabsList>
+          <TabsContent value="administrators" className="mt-4">
+            <AdministratorSettings />
+          </TabsContent>
           <TabsContent value="github" className="mt-4">
             <GitHubSettings result={github_result} />
+          </TabsContent>
+          <TabsContent value="feedback" className="mt-4">
+            <FeedbackSettings />
           </TabsContent>
           <TabsContent value="shortcuts" className="mt-4">
             <ShortcutSettings />

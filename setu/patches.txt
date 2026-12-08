@@ -6,3 +6,6 @@
 # Patches added in this section will be executed after doctypes are migrated
 setu.patches.v0_1.enable_subtasks_on_envision_tasks
 setu.patches.v0_4.index_cancelled_tasks
+setu.patches.v0_9.bootstrap_envision_access
+setu.patches.v0_10.rename_github_bot_user
+setu.patches.v0_11.grant_project_access

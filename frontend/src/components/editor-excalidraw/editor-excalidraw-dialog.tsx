@@ -83,10 +83,16 @@ function updateImageNodeSrc(
 export function EditorExcalidrawDialog({
   editor,
   publicOnly = false,
+  privateOnly = false,
+  publicOnlyReason,
 }: {
   editor: Editor
-  /** Disallow private uploads (e.g. GitHub-synced tasks and subtasks). */
+  /** Disallow private uploads (e.g. GitHub-synced tasks or feedback). */
   publicOnly?: boolean
+  /** Force private uploads (e.g. personal todos). */
+  privateOnly?: boolean
+  /** Optional explanation shown when `publicOnly` is set. */
+  publicOnlyReason?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const [session, setSession] = React.useState<DialogSession | null>(null)
@@ -104,7 +110,7 @@ export function EditorExcalidrawDialog({
           key: sessionKeyRef.current,
           editTarget: null,
           initialData: null,
-          initialPrivate: false,
+          initialPrivate: privateOnly && !publicOnly,
         })
         setOpen(true)
         return
@@ -124,7 +130,9 @@ export function EditorExcalidrawDialog({
             },
             initialPrivate: publicOnly
               ? false
-              : isPrivateExcalidrawSrc(target.src),
+              : privateOnly
+                ? true
+                : isPrivateExcalidrawSrc(target.src),
           })
           setOpen(true)
         },
@@ -134,7 +142,7 @@ export function EditorExcalidrawDialog({
         }
       )
     },
-    [editor, publicOnly]
+    [editor, publicOnly, privateOnly]
   )
 
   React.useEffect(
@@ -163,6 +171,8 @@ export function EditorExcalidrawDialog({
             editor={editor}
             session={session}
             publicOnly={publicOnly}
+            privateOnly={privateOnly}
+            publicOnlyReason={publicOnlyReason}
             onClose={() => setOpen(false)}
           />
         ) : null}
@@ -175,16 +185,20 @@ function ExcalidrawDialogBody({
   editor,
   session,
   publicOnly,
+  privateOnly,
+  publicOnlyReason,
   onClose,
 }: {
   editor: Editor
   session: DialogSession
   publicOnly: boolean
+  privateOnly: boolean
+  publicOnlyReason?: string
   onClose: () => void
 }) {
   const { resolvedTheme } = useTheme()
   const [isPrivate, setIsPrivate] = React.useState(session.initialPrivate)
-  const effectivePrivate = publicOnly ? false : isPrivate
+  const effectivePrivate = publicOnly ? false : privateOnly ? true : isPrivate
   const [saving, setSaving] = React.useState(false)
   const apiRef = React.useRef<ExcalidrawImperativeAPI | null>(null)
   const switchId = React.useId()
@@ -257,12 +271,14 @@ function ExcalidrawDialogBody({
             />
             <span className="text-muted-foreground">
               {publicOnly
-                ? "Public (required for GitHub sync)"
-                : effectivePrivate
-                  ? "Private to Envision"
-                  : "Anyone with the link"}
+                ? (publicOnlyReason ?? "Public (required for GitHub sync)")
+                : privateOnly
+                  ? "Private (personal todos are always private)"
+                  : effectivePrivate
+                    ? "Private to Envision"
+                    : "Anyone with the link"}
             </span>
-            {publicOnly ? null : (
+            {publicOnly || privateOnly ? null : (
               <div className="flex items-center gap-1.5 border-s border-border ps-2">
                 <Label htmlFor={switchId}>Private</Label>
                 <Switch

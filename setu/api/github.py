@@ -2,8 +2,8 @@
 
 The callback and webhook paths are registered in each site's GitHub App; do
 not rename them. Project endpoints need Project read to view; changing a
-Project's repository or sync needs System Manager or Projects Manager and
-write access to the Project. Task endpoints need Task read to view and Task
+Project's repository or sync needs Envision Administrator and write access to
+the Project. Task endpoints need Task read to view and Task
 write to act (docs/adr/0008).
 """
 
@@ -12,6 +12,7 @@ from collections.abc import Callable
 import frappe
 from frappe import _
 
+from setu.access import envision_endpoint
 from setu.api.task import task_doc
 from setu.github import activation, connection, delta, events, links, projects, retry
 from setu.github.activation import ProjectGitHub, SyncPreview
@@ -34,27 +35,32 @@ def manager_action(function, *args, **kwargs):
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("user")
 def get_connection():
 	return connection.get_connection()
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def start_app_creation(owner_type: str, organization: str = ""):
 	return manager_action(connection.start_app_creation, owner_type, organization)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def get_install_url():
 	return {"url": manager_action(connection.install_url)}
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def refresh_connection():
 	manager_action(connection.refresh_installations)
 	return connection.get_connection()
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def confirm_site_url(setup_url_updated: bool = False):
 	if not frappe.utils.cint(setup_url_updated):
 		frappe.throw(_("Update the setup URL on GitHub before confirming the new site address."))
@@ -63,12 +69,14 @@ def confirm_site_url(setup_url_updated: bool = False):
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def disconnect():
 	manager_action(connection.disconnect)
 	return connection.get_connection()
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("admin")
 def manifest_callback(code: str | None = None, state: str | None = None):
 	connection.require_manager()
 	try:
@@ -82,6 +90,7 @@ def manifest_callback(code: str | None = None, state: str | None = None):
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("admin")
 def setup_callback(
 	installation_id: str | None = None, state: str | None = None, setup_action: str | None = None
 ):
@@ -97,6 +106,7 @@ def setup_callback(
 # GitHub has no Frappe session: receive() verifies the raw-body HMAC before processing,
 # then enforces the app/installation/repository route. See docs/github-transaction-boundaries.md.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
+@envision_endpoint("public")
 def webhook():
 	return events.receive()
 
@@ -114,18 +124,21 @@ def github_errors[T](function: Callable[..., T], *args: str | bool) -> T:
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("user")
 def get_project_github(project: str) -> ProjectGitHub:
 	"""The Project's repository and sync state, for anyone who can read it."""
 	return activation.project_view(project)
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("admin")
 def list_project_repository_candidates(project: str) -> list[dict]:
 	"""Repositories a manager could connect; never ones other Projects use."""
 	return projects.list_repository_candidates(project)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def connect_project_repository(project: str, repository: str) -> ProjectGitHub:
 	"""Route the Project to a repository. Sync stays off until enabled."""
 	projects.connect_repository(project, repository)
@@ -133,11 +146,13 @@ def connect_project_repository(project: str, repository: str) -> ProjectGitHub:
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("admin")
 def preview_project_sync(project: str) -> SyncPreview:
 	return activation.preview(project)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def enable_project_sync(
 	project: str,
 	acknowledge_private_data: bool = False,
@@ -156,11 +171,13 @@ def enable_project_sync(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def disable_project_sync(project: str) -> ProjectGitHub:
 	return activation.disable(project)
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def disconnect_project_repository(project: str) -> ProjectGitHub:
 	"""Clear the route, which turns sync off. Links keep their Issues; nothing is deleted."""
 	projects.clear_repository(project)
@@ -168,6 +185,7 @@ def disconnect_project_repository(project: str) -> ProjectGitHub:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("admin")
 def retry_project_sync(project: str) -> ProjectGitHub:
 	"""Bring forward everything waiting in the Project, and a failed import of the
 	repository's Issues. A row that is running now is left to finish."""
@@ -183,11 +201,13 @@ def retry_project_sync(project: str) -> ProjectGitHub:
 
 
 @frappe.whitelist(methods=["GET"])
+@envision_endpoint("user")
 def get_task_github(task: str) -> TaskGitHub:
 	return links.task_projection(task_doc(task))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def retry_task_sync(task: str) -> TaskGitHub:
 	"""Retry now. An uncertain create still looks for its Issue first."""
 	doc = task_doc(task, "write")

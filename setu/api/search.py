@@ -3,6 +3,7 @@ import re
 import frappe
 from frappe.search.sqlite_search import build_index_in_background
 
+from setu.access import envision_endpoint
 from setu.api.link import link_types
 from setu.search import EnvisionSearch
 
@@ -27,6 +28,7 @@ MARK = re.compile(r"(<mark>.*?</mark>)", re.S)
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def search(text: str) -> dict:
 	"""Tasks, modules, milestones and links matching ``text``, best match first.
 

@@ -1,10 +1,5 @@
 import * as React from "react"
-import {
-  useFrappeAuth,
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-} from "frappe-react-sdk"
+import type { QueryKey } from "@tanstack/react-query"
 import {
   ArrowUpIcon,
   CornerDownLeftIcon,
@@ -25,6 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { useAccess } from "@/lib/access"
 import type { Assignee } from "@/lib/assignees"
 import {
   useActivity,
@@ -32,6 +28,7 @@ import {
   type ActivityEntry,
   type ActivityQuote,
 } from "@/lib/activity"
+import { useCurrentUser } from "@/lib/auth"
 import {
   useCommand,
   useScope,
@@ -39,6 +36,7 @@ import {
   type CommandScope,
 } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { cn } from "@/lib/utils"
 
 // Loaded lazily with the rest of the editor, the largest dependency.
@@ -66,13 +64,10 @@ export interface ActivitySource {
   method: string
   /** The whitelisted method that posts a comment. */
   commentMethod: string
-  /** The timeline's SWR key, which the page revalidates after a save. */
-  key: (name: string) => readonly string[]
+  /** The timeline's query key, which the page invalidates after a save. */
+  key: (name: string) => QueryKey
   /** Record and related queries refreshed by this document's events. */
-  dataKeys: (
-    name: string,
-    project: string | null
-  ) => readonly (string | readonly string[])[]
+  dataKeys: (name: string, project: string | null) => readonly QueryKey[]
   /** The comment box's own scope, and the command that posts from it. */
   commentScope: CommandScope
   commentCommand: CommandId
@@ -94,8 +89,8 @@ export function RecordComments({
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
 }) {
-  const { mutate: revalidate } = useSWRConfig()
-  const { data, error, isLoading, mutate } = useActivity(
+  const revalidate = useInvalidate()
+  const { data, error, isLoading, refetch } = useActivity(
     source.method,
     record,
     source.key(record)
@@ -106,10 +101,10 @@ export function RecordComments({
   const refresh = React.useCallback(
     () =>
       Promise.all([
-        mutate(),
+        refetch(),
         ...source.dataKeys(record, project).map((key) => revalidate(key)),
       ]),
-    [mutate, revalidate, source, record, project]
+    [refetch, revalidate, source, record, project]
   )
   useActivityRealtime(source.doctype, record, refresh)
   const activity = data?.message
@@ -204,6 +199,7 @@ export function RecordComments({
 
       <CommentComposer
         record={record}
+        project={project}
         source={source}
         editor={editor}
         publicImagesOnly={publicImagesOnly}
@@ -224,7 +220,7 @@ export function RecordComments({
         onCancelReply={() => setReply(null)}
         onPosted={() => {
           setReply(null)
-          void mutate()
+          void refetch()
         }}
       />
     </section>
@@ -323,8 +319,10 @@ function CommentComposer({
   replyTo,
   onCancelReply,
   onPosted,
+  project,
 }: {
   record: string
+  project: string | null
   source: ActivitySource
   editor: React.Ref<CommentEditorHandle>
   publicImagesOnly: boolean
@@ -333,16 +331,13 @@ function CommentComposer({
   onCancelReply: () => void
   onPosted: () => void
 }) {
-  const { currentUser } = useFrappeAuth()
-  const { data: user } = useFrappeGetDoc<{
-    full_name?: string
-    user_image?: string | null
-  }>("User", currentUser ?? undefined, currentUser ? undefined : null)
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
   const [content, setContent] = React.useState("")
   const [focused, setFocused] = React.useState(false)
   // A new key mounts an empty editor once a comment is posted.
   const [draft, setDraft] = React.useState(0)
-  const post = useFrappePostCall<{ message: { name: string } }>(
+  const post = useFrappePost<{ message: { name: string } }>(
     source.commentMethod
   )
 
@@ -367,8 +362,8 @@ function CommentComposer({
 
   const me: Assignee = {
     name: currentUser ?? "",
-    full_name: user?.full_name ?? currentUser ?? "",
-    user_image: user?.user_image ?? null,
+    full_name: access?.fullName ?? currentUser ?? "",
+    user_image: access?.userImage ?? null,
   }
 
   return (
@@ -381,6 +376,7 @@ function CommentComposer({
           <CommentEditor
             key={draft}
             ref={editor}
+            project={project}
             publicImagesOnly={publicImagesOnly}
             header={
               replyTo ? (
@@ -419,7 +415,7 @@ function CommentComposer({
               {frappeErrorMessage(post.error)}
             </p>
           ) : null}
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground max-md:hidden">
             <HotkeyText command={source.commentCommand} /> to comment
           </span>
           {replyTo ? (

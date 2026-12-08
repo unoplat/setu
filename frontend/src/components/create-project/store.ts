@@ -1,37 +1,27 @@
-import * as React from "react"
+import { create } from "zustand"
+
+import { registerStoreReset } from "@/lib/client-state"
 
 /**
  * Open state of the Create Project wizard. One dialog instance lives in the
  * app shell; buttons, the palette and the `project.new` command all call
  * `openCreateProject()` instead of owning their own dialog.
  */
+const useCreateProjectStore = create<{ open: boolean }>()(() => ({
+  open: false,
+}))
 
-const listeners = new Set<() => void>()
-let open = false
-
-function emit() {
-  for (const listener of listeners) listener()
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+// Signing out closes the wizard.
+registerStoreReset(useCreateProjectStore)
 
 export function openCreateProject() {
-  if (open) return
-  open = true
-  emit()
+  useCreateProjectStore.setState({ open: true })
 }
 
 export function closeCreateProject() {
-  if (!open) return
-  open = false
-  emit()
+  useCreateProjectStore.setState({ open: false })
 }
 
 export function useCreateProjectOpen(): boolean {
-  return React.useSyncExternalStore(subscribe, () => open)
+  return useCreateProjectStore((state) => state.open)
 }

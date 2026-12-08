@@ -1,6 +1,5 @@
-import { useFrappeGetCall } from "frappe-react-sdk"
-
-export const GITHUB_CONNECTION_KEY = "envision:github:connection"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 export interface GitHubInstallation {
   name: string
@@ -68,11 +67,11 @@ export interface GitHubManifestSubmission {
 }
 
 export function useGitHubConnection() {
-  return useFrappeGetCall<{ message: GitHubConnection }>(
+  return useFrappeGetQuery<{ message: GitHubConnection }>(
     "setu.api.github.get_connection",
     undefined,
-    GITHUB_CONNECTION_KEY,
-    { refreshInterval: 10_000 }
+    queryKeys.github.connection,
+    { refetchInterval: 10_000 }
   )
 }
 
@@ -156,7 +155,7 @@ export interface SyncCounts {
 /** setu.api.github.get_project_github, for anyone who can read the Project. */
 export interface ProjectGitHub {
   project: string
-  /** A System Manager or Projects Manager with write access to the Project. */
+  /** An Envision Administrator with write access to the Project. */
   can_manage: boolean
   connected: boolean
   repository: ProjectRepository | null
@@ -281,21 +280,19 @@ export interface TaskGitHub {
 const POLL_MS = 5_000
 
 export function projectGitHubKey(project: string) {
-  return ["envision:github:project", project]
+  return queryKeys.github.project(project)
 }
 
 export function taskGitHubKey(task: string) {
-  return ["envision:github:task", task]
+  return queryKeys.github.task(task)
 }
 
 export function repositoryCandidatesKey(project: string) {
-  return ["envision:github:candidates", project]
+  return queryKeys.github.candidates(project)
 }
 
 /** Every Task's GitHub state, which a Project-level action can change. */
-export function isTaskGitHubKey(key: unknown): boolean {
-  return Array.isArray(key) && key[0] === taskGitHubKey("")[0]
-}
+export const TASK_GITHUB_KEYS = queryKeys.github.tasks()
 
 /** Links whose work runs by itself, so it moves on with no one acting. */
 export function waitingLinks(counts: SyncCounts): number {
@@ -320,24 +317,25 @@ function taskBusy(view: TaskGitHub | undefined): boolean {
 
 /** `project` null skips the call, for a closed panel. */
 export function useProjectGitHub(project: string | null) {
-  return useFrappeGetCall<{ message: ProjectGitHub }>(
+  return useFrappeGetQuery<{ message: ProjectGitHub }>(
     "setu.api.github.get_project_github",
     project ? { project } : undefined,
-    project ? projectGitHubKey(project) : null,
+    projectGitHubKey(project ?? ""),
     {
-      refreshInterval: (latest: { message: ProjectGitHub } | undefined) =>
-        projectBusy(latest?.message) ? POLL_MS : 0,
+      enabled: project !== null,
+      refetchInterval: (query) =>
+        projectBusy(query.state.data?.message) ? POLL_MS : false,
     }
   )
 }
 
 /** Managers only: repositories no Project uses yet. */
 export function useRepositoryCandidates(project: string | null) {
-  return useFrappeGetCall<{ message: RepositoryDetails[] }>(
+  return useFrappeGetQuery<{ message: RepositoryDetails[] }>(
     "setu.api.github.list_project_repository_candidates",
     project ? { project } : undefined,
-    project ? repositoryCandidatesKey(project) : null,
-    { revalidateOnMount: true }
+    repositoryCandidatesKey(project ?? ""),
+    { enabled: project !== null, refetchOnMount: "always" }
   )
 }
 
@@ -346,23 +344,29 @@ export function useRepositoryCandidates(project: string | null) {
  * and not on focus, so the list never changes under the reader's eyes.
  */
 export function useSyncPreview(project: string | null) {
-  return useFrappeGetCall<{ message: SyncPreview }>(
+  return useFrappeGetQuery<{ message: SyncPreview }>(
     "setu.api.github.preview_project_sync",
     project ? { project } : undefined,
-    project ? ["envision:github:preview", project] : null,
-    { revalidateOnMount: true, revalidateOnFocus: false, dedupingInterval: 0 }
+    queryKeys.github.preview(project ?? ""),
+    {
+      enabled: project !== null,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: false,
+    }
   )
 }
 
 /** `task` null skips the call. */
 export function useTaskGitHub(task: string | null) {
-  return useFrappeGetCall<{ message: TaskGitHub }>(
+  return useFrappeGetQuery<{ message: TaskGitHub }>(
     "setu.api.github.get_task_github",
     task ? { task } : undefined,
-    task ? taskGitHubKey(task) : null,
+    taskGitHubKey(task ?? ""),
     {
-      refreshInterval: (latest: { message: TaskGitHub } | undefined) =>
-        taskBusy(latest?.message) ? POLL_MS : 0,
+      enabled: task !== null,
+      refetchInterval: (query) =>
+        taskBusy(query.state.data?.message) ? POLL_MS : false,
     }
   )
 }

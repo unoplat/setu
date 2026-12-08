@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router"
 
 import { CreateProjectDialog } from "@/components/create-project/create-project-dialog"
 import { EnvisionSidebar } from "@/components/envision-sidebar"
+import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { GlobalCommands } from "@/components/global-commands"
 import { MobileTabBar } from "@/components/mobile-tab-bar"
 import { SearchPalette } from "@/components/search/search-palette"
@@ -33,6 +34,7 @@ function ShellLayout() {
       <MobileTabBar />
       <SearchPalette />
       <CreateProjectDialog />
+      <FeedbackDialog />
       <ViewDialogs />
       {/* Toasts stand clear of the tab bar; 24px and 16px are sonner's own
           offsets, which they keep wherever the bar is not shown. */}

@@ -1,6 +1,5 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useFrappeGetDoc } from "frappe-react-sdk"
 import { PlusIcon } from "lucide-react"
 
 import { CreateMilestoneSheet } from "@/components/milestones/create-milestone-sheet"
@@ -10,6 +9,7 @@ import { ProjectHeader } from "@/components/project-header"
 import { ActionButton } from "@/components/app-ui/action-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappeDoc } from "@/lib/frappe-query"
 import { useMilestones } from "@/lib/milestones"
 
 // Paper: 06 — Empty Milestones, the Create Milestone panel (06a/06b) from
@@ -22,12 +22,12 @@ export const Route = createFileRoute(
 
 function MilestonesPage() {
   const { name } = Route.useParams()
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
   const projectName = project?.project_name ?? name
-  const { data, error, isLoading, mutate } = useMilestones(name)
+  const { data, error, isLoading, refetch } = useMilestones(name)
   const [creating, setCreating] = React.useState(false)
   const milestones = data?.message
 
@@ -77,7 +77,7 @@ function MilestonesPage() {
         onOpenChange={setCreating}
         project={name}
         projectName={projectName}
-        onCreated={() => mutate()}
+        onCreated={() => refetch()}
       />
     </>
   )
