@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ListIcon } from "lucide-react"
 import { useMatch, useNavigate } from "@tanstack/react-router"
 
 import {
@@ -54,18 +55,18 @@ export function NavTodoLists() {
   }
 
   return (
-    <SidebarMenuSub>
+    <SidebarMenuSub className="me-0 pe-0">
       {lists.map((list) => (
         <SidebarMenuSubItem key={list.name}>
           <SidebarMenuSubButton
-            size="sm"
             render={<button type="button" />}
             onClick={() => handleJump(list.name)}
-            className="w-full cursor-pointer"
+            className="w-full pe-1"
           >
+            <ListIcon className="text-muted-foreground!" />
             <span className="min-w-0 flex-1 truncate">{list.title}</span>
             {list.open_count > 0 ? (
-              <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+              <span className="ms-auto flex min-w-5 justify-center text-xs text-muted-foreground tabular-nums">
                 {list.open_count}
               </span>
             ) : null}
@@ -75,15 +76,15 @@ export function NavTodoLists() {
       {looseOpenCount > 0 ? (
         <SidebarMenuSubItem>
           <SidebarMenuSubButton
-            size="sm"
             render={<button type="button" />}
             onClick={() => handleJump(LOOSE_LIST_KEY)}
-            className="w-full cursor-pointer"
+            className="w-full pe-1"
           >
+            <ListIcon className="text-muted-foreground!" />
             <span className="min-w-0 flex-1 truncate text-muted-foreground">
               Not in a list
             </span>
-            <span className="ms-auto text-xs font-normal text-muted-foreground tabular-nums">
+            <span className="ms-auto flex min-w-5 justify-center text-xs text-muted-foreground tabular-nums">
               {looseOpenCount}
             </span>
           </SidebarMenuSubButton>

@@ -20,7 +20,7 @@ import { openViewsSheet } from "@/components/views/views-sheet-store"
 import { useInboxCounts } from "@/lib/inbox"
 
 /**
- * The phone's tab bar: Projects, My tasks, Inbox and Search, under every
+ * The phone's tab bar: Projects, My tasks, My todos, Inbox and Search, under every
  * shell screen below `md` except a task's page (its comment box takes the
  * bottom edge). On wider screens the sidebar does this job.
  *
@@ -84,7 +84,7 @@ export function MobileTabBar() {
         <BottomNavItem>
           <BottomNavButton render={<Link to="/todos" />}>
             <CircleCheckIcon />
-            <span>Todos</span>
+            <span>My todos</span>
           </BottomNavButton>
         </BottomNavItem>
         <BottomNavItem>

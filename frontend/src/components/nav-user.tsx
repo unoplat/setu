@@ -54,7 +54,7 @@ export function NavUser() {
   const identity = (
     <>
       <Avatar size="sm">
-        <AvatarFallback className="bg-sidebar-accent font-semibold text-sidebar-accent-foreground group-data-[size=sm]/avatar:text-[10px]">
+        <AvatarFallback className="bg-sidebar-border font-semibold text-sidebar-accent-foreground group-data-[size=sm]/avatar:text-[10px]">
           {initials}
         </AvatarFallback>
       </Avatar>
@@ -75,7 +75,7 @@ export function NavUser() {
             render={
               <SidebarMenuButton
                 size="lg"
-                className="h-12 gap-2 ps-2 group-data-[collapsible=icon]:justify-center aria-expanded:bg-muted"
+                className="h-12 gap-2 ps-2 group-data-[collapsible=icon]:justify-center aria-expanded:bg-sidebar-accent"
               />
             }
           >
