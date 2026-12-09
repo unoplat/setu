@@ -44,7 +44,7 @@ export function NavProjects({
       ) : null}
       <SidebarMenu>
         {!loading && projects.length === 0 ? (
-          <li className="px-2.5 py-2 text-compact text-muted-foreground">
+          <li className="px-3 py-2 text-compact text-muted-foreground">
             No projects yet
           </li>
         ) : null}
