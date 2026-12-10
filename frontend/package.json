@@ -1,7 +1,7 @@
 {
   "name": "frontend",
   "private": true,
-  "version": "0.10.0-dev.10",
+  "version": "0.10.0-dev.11",
   "type": "module",
   "scripts": {
     "dev": "vp dev",
