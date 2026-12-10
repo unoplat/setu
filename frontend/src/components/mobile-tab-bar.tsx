@@ -2,7 +2,7 @@ import { Link, useMatchRoute } from "@tanstack/react-router"
 import {
   BellIcon,
   CircleCheckIcon,
-  FolderIcon,
+  HouseIcon,
   SearchIcon,
   SquareCheckIcon,
 } from "lucide-react"
@@ -20,14 +20,15 @@ import { openViewsSheet } from "@/components/views/views-sheet-store"
 import { useInboxCounts } from "@/lib/inbox"
 
 /**
- * The phone's tab bar: Projects, My tasks, My todos, Inbox and Search, under every
+ * The phone's tab bar: Home, My tasks, My todos, Inbox and Search, under every
  * shell screen below `md` except a task's page (its comment box takes the
  * bottom edge). On wider screens the sidebar does this job.
  *
  * - Hidden with CSS, not useIsMobile(), so it is there from the first paint.
  * - While it is rendered, index.css sets `--tab-bar-h` on the shell, which
  *   pads the content and shortens the boards so nothing ends up under it.
- * - Projects stays lit inside a project; My tasks on its Views. Search opens
+ * - Home stays lit inside a project (the phone has no Projects tab; the
+ *   sidebar drawer lists them); My tasks on its Views. Search opens
  *   the search palette, so it is a button, never the current page.
  * - On My tasks, a second tap on My tasks opens its saved views sheet
  *   (Paper: "Saved views · 2 Tap My tasks tab → sheet").
@@ -46,7 +47,7 @@ export function MobileTabBar() {
 
   const inMyTasks = Boolean(matchRoute({ to: "/my-tasks", fuzzy: true }))
 
-  const inProjects = Boolean(
+  const inHome = Boolean(
     matchRoute({ to: "/" }) ||
     matchRoute({ to: "/projects/$name", fuzzy: true })
   )
@@ -56,14 +57,14 @@ export function MobileTabBar() {
       <BottomNavList>
         <BottomNavItem>
           <BottomNavButton
-            isActive={inProjects}
+            isActive={inHome}
             // "/" would match every page fuzzily, so the Link only marks
             // itself on "/"; inside a project the tab is marked here.
-            aria-current={inProjects ? "page" : undefined}
+            aria-current={inHome ? "page" : undefined}
             render={<Link to="/" activeOptions={{ exact: true }} />}
           >
-            <FolderIcon />
-            <span>Projects</span>
+            <HouseIcon />
+            <span>Home</span>
           </BottomNavButton>
         </BottomNavItem>
         <BottomNavItem>

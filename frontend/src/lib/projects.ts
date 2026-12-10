@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { useFrappe } from "@/lib/frappe-query"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
 export interface ProjectSummary {
@@ -30,4 +30,17 @@ export function useProjects(enabled = true) {
       }),
     enabled,
   })
+}
+
+/**
+ * Blocked Tasks across every Envision-enabled Project the user can read, for
+ * Home's greeting (setu.api.project.count_blocked_tasks).
+ */
+export function useBlockedTaskCount(enabled = true) {
+  return useFrappeGetQuery<{ message: number }>(
+    "setu.api.project.count_blocked_tasks",
+    undefined,
+    queryKeys.projects.blockedCount,
+    { enabled }
+  )
 }

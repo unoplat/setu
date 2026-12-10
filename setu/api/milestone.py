@@ -78,6 +78,68 @@ def list_milestone_options() -> list[dict]:
 	return options
 
 
+# Milestones still to reach: not done, cancelled or a template.
+OPEN_MILESTONE_STATUSES = ["not in", ["Template", "Completed", "Cancelled"]]
+
+
+@frappe.whitelist()
+@envision_endpoint("user")
+def list_due_milestones(projects: list[str] | str | None = None, limit: int = 4) -> list[dict]:
+	"""The open milestones due soonest, overdue ones first, on every
+	Envision-enabled Project the user can read or only on ``projects`` (a list,
+	or one sent as JSON), each with its progress and Project (Home, "Milestones
+	due"). Milestones without a due date are left out."""
+	readable = envision_projects()
+	requested = requested_projects(projects)
+	if requested:
+		for project in requested:
+			frappe.get_doc("Project", project).check_permission("read")
+		readable = {name: title for name, title in readable.items() if name in requested}
+	if not readable:
+		return []
+	rows = frappe.get_list(
+		"Task",
+		filters={
+			"project": ["in", list(readable)],
+			"is_milestone": 1,
+			"status": OPEN_MILESTONE_STATUSES,
+			"exp_end_date": ["is", "set"],
+		},
+		fields=[*MILESTONE_FIELDS, "project"],
+		order_by="exp_end_date asc, creation asc",
+		limit_page_length=max(1, min(int(limit), 20)),
+	)
+	names = [row.name for row in rows]
+	assignees = assignee_details(names)
+	counts = linked_task_counts(names)
+	return [
+		{
+			**milestone_summary(row, assignees.get(row.name), counts[row.name]),
+			"project": row.project,
+			"project_name": readable[row.project],
+		}
+		for row in rows
+	]
+
+
+def requested_projects(projects: list[str] | str | None) -> set[str]:
+	"""Project names sent as a list, a JSON list, or one plain name; none
+	when nothing was sent."""
+	if not projects:
+		return set()
+	values = projects
+	if isinstance(projects, str):
+		try:
+			values = frappe.parse_json(projects)
+		except ValueError:
+			values = projects
+		if isinstance(values, str):
+			values = [values]
+	if not isinstance(values, list | tuple):
+		frappe.throw(_("Projects must be a list of names"), frappe.ValidationError)
+	return {str(value).strip() for value in values if str(value).strip()}
+
+
 def envision_projects() -> dict[str, str]:
 	"""Title of each Envision-enabled Project (CONTEXT.md) the user can read,
 	open or not, by name. My tasks spans all of them."""

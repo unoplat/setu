@@ -57,7 +57,8 @@ export const milestoneProgressFilter = {
   predicate: (query: Query) =>
     query.queryKey[0] === queryKeys.milestones.all[0] &&
     (query.queryKey[1] === queryKeys.milestones.lists()[1] ||
-      query.queryKey[1] === queryKeys.milestones.details()[1]),
+      query.queryKey[1] === queryKeys.milestones.details()[1] ||
+      query.queryKey[1] === queryKeys.milestones.due([])[1]),
 }
 
 export function useMilestones(project: string) {
@@ -85,6 +86,25 @@ export function useMilestoneOptions() {
     "setu.api.milestone.list_milestone_options",
     undefined,
     queryKeys.milestones.options
+  )
+}
+
+/** A milestone in Home's "Milestones due", with its Project. */
+export interface DueMilestone extends Milestone {
+  project: string
+  project_name: string
+}
+
+/**
+ * The four open milestones due soonest (overdue first), on every
+ * Envision-enabled Project the user can read, or only on `projects` when it
+ * has any (setu.api.milestone.list_due_milestones).
+ */
+export function useDueMilestones(projects: readonly string[]) {
+  return useFrappeGetQuery<{ message: DueMilestone[] }>(
+    "setu.api.milestone.list_due_milestones",
+    projects.length ? { projects: JSON.stringify(projects) } : undefined,
+    queryKeys.milestones.due(projects)
   )
 }
 
