@@ -10,8 +10,13 @@ Two sources, merged by version:
   answer is cached per site; when GitHub cannot be reached the dialog falls
   back to the bundled notes and reports no update.
 
-A development build (``0.10.0-dev.9``) is compared by its base version, so it
-counts as having that release.
+Two channels, never mixed, so nightly and stable users aren't confused:
+
+- A stable site (``0.10.0``) sees only stable releases: the bundled changelog
+  plus GitHub's stable releases.
+- A dev site (``0.10.0-dev.9``) sees only dev pre-releases, compared by full
+  version (``dev.9`` < ``dev.10``). Their notes exist only on GitHub (the
+  develop channel writes no CHANGELOG.md), so offline it shows none.
 
 The payload stays small however long the changelog grows: every release newer
 than the installed one, plus the last ``PAST_RELEASES`` at or below it, each
@@ -34,7 +39,8 @@ import setu
 
 RELEASES_URL = "https://api.github.com/repos/unoplat/setu/releases"
 RELEASES_PAGE_URL = "https://github.com/unoplat/setu/releases"
-CACHE_KEY = "envision:whats-new:github-releases"
+# Holds both channels; bump the suffix when the cached shape changes.
+CACHE_KEY = "envision:whats-new:github-releases:v2"
 CACHE_TTL_SECONDS = 6 * 60 * 60
 FAILURE_TTL_SECONDS = 30 * 60
 TIMEOUT_SECONDS = (3.0, 5.0)
@@ -88,9 +94,8 @@ def _parse_version(value: str | None) -> Version | None:
 		return None
 
 
-def _base(version: Version) -> Version:
-	"""A development build counts as the release it leads to."""
-	return Version(version.base_version)
+def _channel(version: Version) -> str:
+	return "dev" if version.is_prerelease else "stable"
 
 
 def _clean_item(body: str) -> tuple[str | None, str]:
@@ -150,7 +155,8 @@ def parse_changelog(markdown: str) -> list[Release]:
 def bundled_releases(installed: Version | None) -> list[Release]:
 	"""The newest releases of the shipped CHANGELOG.md, read only as far as needed.
 
-	Stops after ``PAST_RELEASES`` stable releases at or below ``installed``.
+	Stable releases only (the develop channel writes no changelog). Stops after
+	``PAST_RELEASES`` of them at or below ``installed``.
 	"""
 	path = os.path.join(frappe.get_app_path("setu"), "..", "CHANGELOG.md")
 	releases: list[Release] = []
@@ -161,6 +167,7 @@ def bundled_releases(installed: Version | None) -> list[Release]:
 				version = _parse_version(release["version"])
 				if version is None or version.is_prerelease:
 					continue
+				release["url"] = f"{RELEASES_PAGE_URL}/tag/v{release['version']}"
 				releases.append(release)
 				if installed is None or version <= installed:
 					past += 1
@@ -191,16 +198,18 @@ def _fetch_github_releases() -> list[Release] | None:
 
 	releases: list[Release] = []
 	for entry in payload:
-		if not isinstance(entry, dict) or entry.get("draft") or entry.get("prerelease"):
+		if not isinstance(entry, dict) or entry.get("draft"):
 			continue
-		version = _parse_version(entry.get("tag_name"))
-		if version is None or version.is_prerelease:
+		tag = (entry.get("tag_name") or "").strip().lstrip("v")
+		version = _parse_version(tag)
+		if version is None:
 			continue
 		parsed = parse_changelog(entry.get("body") or "")
 		published = (entry.get("published_at") or "")[:10] or None
 		releases.append(
 			{
-				"version": str(version),
+				# The tag as written (0.10.0-dev.9), not packaging's 0.10.0.dev9.
+				"version": tag,
 				"date": parsed[0]["date"] if parsed and parsed[0]["date"] else published,
 				"url": entry.get("html_url"),
 				"items": parsed[0]["items"] if parsed else [],
@@ -211,7 +220,7 @@ def _fetch_github_releases() -> list[Release] | None:
 
 
 def github_releases() -> list[Release] | None:
-	"""Stable GitHub releases, cached per site; None when GitHub can't be reached."""
+	"""GitHub releases of both channels, cached per site; None when unreachable."""
 	cached = frappe.cache.get_value(CACHE_KEY)
 	if isinstance(cached, dict):
 		return cached.get("releases")
@@ -227,36 +236,36 @@ def github_releases() -> list[Release] | None:
 def get_whats_new() -> dict[str, Any]:
 	installed_raw = setu.__version__
 	installed = _parse_version(installed_raw)
-	installed_base = _base(installed) if installed else None
+	channel = _channel(installed) if installed else "stable"
 
 	remote = github_releases()
 	merged: dict[Version, Release] = {}
-	for release in bundled_releases(installed_base):
-		version = _parse_version(release["version"])
-		if version is not None and not version.is_prerelease:
-			release["url"] = f"{RELEASES_PAGE_URL}/tag/v{version}"
-			merged[version] = release
+	if channel == "stable":
+		for release in bundled_releases(installed):
+			version = _parse_version(release["version"])
+			if version is not None:
+				merged[version] = release
 	for release in remote or []:
 		version = _parse_version(release["version"])
-		if version is not None:
+		if version is not None and _channel(version) == channel:
 			merged[version] = release
 
 	ordered = sorted(merged.items(), key=lambda pair: pair[0], reverse=True)
-	latest = ordered[0][0] if ordered else None
-	if installed_base is None:
+	latest = ordered[0] if ordered else None
+	if installed is None:
 		ahead, past = [], ordered
 	else:
-		ahead = [pair for pair in ordered if pair[0] > installed_base]
-		past = [pair for pair in ordered if pair[0] <= installed_base]
+		ahead = [pair for pair in ordered if pair[0] > installed]
+		past = [pair for pair in ordered if pair[0] <= installed]
 	# Every newer release (capped), then the last few this site has.
 	shown = ahead[-MAX_AHEAD:] + past[:PAST_RELEASES]
 	# The newest release at or below the installed one is the one this site runs.
-	current = past[0][0] if past and installed_base is not None else None
+	current = past[0][0] if past and installed is not None else None
 
 	releases = []
 	for version, release in shown:
 		state = "older"
-		if installed_base is not None and version > installed_base:
+		if installed is not None and version > installed:
 			state = "available"
 		elif version == current:
 			state = "installed"
@@ -264,19 +273,17 @@ def get_whats_new() -> dict[str, Any]:
 		releases.append(
 			{
 				**release,
-				"version": str(version),
 				"state": state,
 				"items": items[:MAX_ITEMS],
 				"more_items": max(len(items) - MAX_ITEMS, 0),
 			}
 		)
 
-	update_available = bool(
-		remote is not None and latest is not None and installed_base is not None and latest > installed_base
-	)
+	update_available = bool(remote is not None and latest and installed is not None and latest[0] > installed)
 	return {
 		"installed_version": installed_raw,
-		"latest_version": str(latest) if latest else None,
+		"channel": channel,
+		"latest_version": latest[1]["version"] if latest else None,
 		"update_available": update_available,
 		"checked_github": remote is not None,
 		"releases_url": RELEASES_PAGE_URL,

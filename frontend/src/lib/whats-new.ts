@@ -24,6 +24,8 @@ export interface Release {
 
 export interface WhatsNew {
   installed_version: string
+  /** A dev pre-release site sees only dev pre-releases; stable only stable. */
+  channel: "stable" | "dev"
   latest_version: string | null
   update_available: boolean
   /** False when GitHub couldn't be reached: only the bundled notes show. */

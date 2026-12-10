@@ -63,13 +63,15 @@ export function WhatsNewDialog() {
             {info ? (
               info.update_available ? (
                 <>
-                  You’re on Envision {info.installed_version}. Here’s what
-                  changed since then.
+                  You’re on Envision {info.installed_version}
+                  {info.channel === "dev" ? " (development build)" : ""}. Here’s
+                  what changed since then.
                 </>
               ) : (
                 <>
-                  You’re on the latest version, Envision{" "}
-                  {info.installed_version}.
+                  You’re on the latest{" "}
+                  {info.channel === "dev" ? "development build" : "version"},
+                  Envision {info.installed_version}.
                 </>
               )
             ) : (
@@ -110,7 +112,9 @@ export function WhatsNewDialog() {
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Release notes aren’t available right now.
+              {info?.channel === "dev" && !info.checked_github
+                ? "Development build notes come from GitHub, which can’t be reached right now."
+                : "Release notes aren’t available right now."}
             </p>
           )}
         </div>
