@@ -5,10 +5,10 @@ import frappe
 from frappe import _
 from frappe.desk.form.document_follow import _follow_document
 from frappe.desk.form.load import add_comments, get_versions
-from frappe.utils import get_datetime, get_fullname, get_system_timezone, markdown, sanitize_html, strip_html
+from frappe.utils import get_datetime, get_fullname, get_system_timezone, markdown, strip_html
 
 from setu.access import validate_member_users
-from setu.github import bot, convert, store
+from setu.github import bot, convert, link_state, store
 
 # The Activity section of Envision's record pages (Paper: 06d, 07d): the same
 # records Desk's form timeline reads, for any document, plus commenting on it.
@@ -20,7 +20,6 @@ QUOTE_FIELDS = [
 	"envision_quote_creation",
 	"envision_quote_content",
 ]
-COMMENT_DISALLOWED_TAGS = ["form", "input", "button"]
 
 
 def document_activity(doc) -> dict:
@@ -113,18 +112,38 @@ def document_activity(doc) -> dict:
 	return {"entries": entries, "users": people_details(people)}
 
 
-def github_comments(names: list[str]) -> dict[str, dict[str, str | None]]:
+def github_comments(names: list[str]) -> dict[str, dict[str, str | bool | None]]:
 	"""Each comment synced with a GitHub Issue: where it was written, the GitHub
 	author of one written there (it is saved as the integration user) and its URL."""
 	if not names:
 		return {}
-	return {
-		row.comment: {"origin": row.origin, "author_login": row.author_login, "url": row.github_url}
-		for row in frappe.get_all(
-			store.COMMENT_SYNC,
-			filters={"comment": ("in", names)},
-			fields=["comment", "origin", "author_login", "github_url"],
+	rows = frappe.get_all(
+		store.COMMENT_SYNC,
+		filters={"comment": ("in", names)},
+		fields=["comment", "origin", "author_login", "github_url", "inbound_lossy", "issue_sync"],
+	)
+	lossy_links = {row.issue_sync for row in rows if row.inbound_lossy}
+	syncing = (
+		set(
+			frappe.get_all(
+				store.ISSUE_SYNC,
+				filters={"name": ("in", list(lossy_links)), "sync_state": ("not in", list(link_state.MARKS))},
+				pluck="name",
+			)
 		)
+		if lossy_links
+		else set()
+	)
+	return {
+		row.comment: {
+			"origin": row.origin,
+			"author_login": row.author_login,
+			"url": row.github_url,
+			# GitHub's copy uses formatting Envision can't keep (convert.blocks_edit),
+			# while the Task's link still syncs.
+			"edit_on_github": bool(row.inbound_lossy) and row.issue_sync in syncing,
+		}
+		for row in rows
 	}
 
 
@@ -180,7 +199,7 @@ def edit_comment(doc, comment_name: str, content: str) -> dict:
 	require_comment_content(content)
 	comment = load_modifiable_comment(doc, comment_name, action="edit")
 	if "data:" not in content and convert.html_digest(comment.content) == convert.html_digest(
-		sanitize_comment_html(content)
+		convert.sanitize_comment_html(content)
 	):
 		return {
 			"name": comment.name,
@@ -188,6 +207,10 @@ def edit_comment(doc, comment_name: str, content: str) -> dict:
 			"modified": timestamp(comment.modified),
 			"edited": is_comment_edited(comment.creation, comment.modified),
 		}
+	if github_comments([comment.name]).get(comment.name, {}).get("edit_on_github"):
+		frappe.throw(
+			_("Edit this on GitHub; it uses formatting Envision can't keep."), frappe.PermissionError
+		)
 	# Images are stored by setu.api.media.store_comment_images in before_validate,
 	# and removed ones are marked by prune_comment_images_on_update in on_update.
 	comment.content = content
@@ -218,11 +241,6 @@ def require_comment_content(content: str | None) -> None:
 		frappe.throw(_("Write a comment first."), frappe.MandatoryError)
 
 
-def sanitize_comment_html(html: str | None) -> str:
-	"""Match Frappe's Comment.validate sanitization."""
-	return sanitize_html(html or "", always_sanitize=True, disallowed_tags=COMMENT_DISALLOWED_TAGS)
-
-
 def is_comment_edited(creation, modified) -> bool:
 	if not creation or not modified:
 		return False
@@ -231,7 +249,7 @@ def is_comment_edited(creation, modified) -> bool:
 	return bool(created_at and modified_at and modified_at > created_at)
 
 
-def can_modify_comment(owner: str | None, github: dict[str, str | None] | None) -> bool:
+def can_modify_comment(owner: str | None, github: dict[str, str | bool | None] | None) -> bool:
 	"""Only comments authored by the signed-in user in Envision may be edited or deleted."""
 	if github and github.get("origin") == "GitHub":
 		return False
@@ -311,7 +329,7 @@ def validate_quote(doc, method=None):
 
 	doc.envision_quote_owner = original.owner
 	doc.envision_quote_creation = original.creation
-	doc.envision_quote_content = sanitize_comment_html(original.content)
+	doc.envision_quote_content = convert.sanitize_comment_html(original.content)
 
 
 # Envision-owned record types whose comments may only @mention Envision members.

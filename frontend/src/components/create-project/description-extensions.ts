@@ -47,7 +47,26 @@ import { TextAlign } from "reactjs-tiptap-editor/textalign"
 import { TextDirection } from "reactjs-tiptap-editor/textdirection"
 import { TextUnderline } from "reactjs-tiptap-editor/textunderline"
 
+import {
+  AlertBlockquote,
+  Footnote,
+  FootnoteReference,
+  Footnotes,
+  GitHubImage,
+  GitHubKatex,
+  GitHubTable,
+  GitHubTaskList,
+  InsUnderline,
+  Kbd,
+  MarkHighlight,
+} from "./github-nodes"
 import { MermaidCodeBlock } from "./mermaid-code-block"
+
+/**
+ * Which editor a record gets. Tasks sync with GitHub Issues, so they get only
+ * what GitHub draws (`github`); every other record keeps the full set.
+ */
+export type EditorFlavour = "full" | "github"
 
 // The description is saved as the editor's own HTML, which
 // setu.api.project.create_project writes into ERPNext's `notes`. Frappe cleans
@@ -62,36 +81,51 @@ import { MermaidCodeBlock } from "./mermaid-code-block"
 const DESCRIPTION_PLACEHOLDER =
   "Describe the goal, scope, and what done looks like. Press '/' for commands."
 
+// Paragraphs keep the marker for the Issue title's overflow (setu.github.titles).
+const TitleParagraph = Paragraph.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      githubTitleContinuation: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element) =>
+          element.getAttribute("data-github-title-continuation") === "1"
+            ? "1"
+            : null,
+        renderHTML: (attributes) =>
+          attributes.githubTitleContinuation === "1"
+            ? { "data-github-title-continuation": "1" }
+            : {},
+      },
+    }
+  },
+})
+
+// HardBreak binds Mod-Enter and Shift-Enter; keep only Shift-Enter so the
+// record page's Save command gets ⌘↵.
+// https://tiptap.dev/docs/editor/extensions/custom-extensions/extend-existing
+const ShiftEnterHardBreak = HardBreak.extend({
+  addKeyboardShortcuts() {
+    return { "Shift-Enter": () => this.editor.commands.setHardBreak() }
+  },
+})
+
+// Frappe rewrites every link's rel to this value, so write it that way.
+const FrappeLink = Link.configure({
+  HTMLAttributes: { rel: "noopener noreferrer" },
+})
+
+// Inserted through Envision's own dialog (components/editor-image). A new
+// image is a data: address until the save stores it (setu.api.media), so
+// those must parse too; the package's dialog is not rendered.
+const DataImage = Image.configure({ allowBase64: true })
+
 export const descriptionExtensions = [
   Document,
-  Paragraph.extend({
-    addAttributes() {
-      return {
-        ...this.parent?.(),
-        githubTitleContinuation: {
-          default: null,
-          keepOnSplit: false,
-          parseHTML: (element) =>
-            element.getAttribute("data-github-title-continuation") === "1"
-              ? "1"
-              : null,
-          renderHTML: (attributes) =>
-            attributes.githubTitleContinuation === "1"
-              ? { "data-github-title-continuation": "1" }
-              : {},
-        },
-      }
-    },
-  }),
+  TitleParagraph,
   Text,
-  // HardBreak binds Mod-Enter and Shift-Enter; keep only Shift-Enter so the
-  // record page's Save command gets ⌘↵.
-  // https://tiptap.dev/docs/editor/extensions/custom-extensions/extend-existing
-  HardBreak.extend({
-    addKeyboardShortcuts() {
-      return { "Shift-Enter": () => this.editor.commands.setHardBreak() }
-    },
-  }),
+  ShiftEnterHardBreak,
   ListItem,
   // The mark that colour, font family and font size write their styles on.
   TextStyle,
@@ -155,17 +189,68 @@ export const descriptionExtensions = [
       return [{ tag: "div.columns" }]
     },
   }),
-  // Frappe rewrites every link's rel to this value, so write it that way.
-  Link.configure({ HTMLAttributes: { rel: "noopener noreferrer" } }),
-  // Inserted through Envision's own dialog (components/editor-image). A new
-  // image is a data: address until the save stores it (setu.api.media), so
-  // those must parse too; the package's dialog is not rendered.
-  Image.configure({ allowBase64: true }),
+  FrappeLink,
+  DataImage,
   Table,
   Emoji,
   SlashCommand,
   MarkdownPaste,
 ]
+
+/**
+ * The Task editor: only what GitHub draws in an Issue, plus Mermaid (a
+ * ```mermaid block GitHub draws too) and Excalidraw drawings (PNG images).
+ * Each node writes the markup setu/github/convert.py reads and writes, so a
+ * Task's description and comments carry over to GitHub as they are. Left
+ * out, as GitHub strips them: colour, font family and size, line height,
+ * indent, text alignment and direction, columns, the format painter, the
+ * package's callout, Mermaid and Excalidraw nodes, and embeds.
+ */
+export const githubExtensions = [
+  Document,
+  TitleParagraph,
+  Text,
+  ShiftEnterHardBreak,
+  ListItem,
+  Dropcursor,
+  Gapcursor,
+  TrailingNode,
+  Placeholder.configure({ placeholder: DESCRIPTION_PLACEHOLDER }),
+  History,
+  SearchAndReplace,
+  Clear,
+  Heading.configure({ levels: [1, 2, 3, 4, 5, 6] }),
+  Bold,
+  Italic,
+  InsUnderline,
+  Strike,
+  MoreMark,
+  Code,
+  MarkHighlight,
+  Kbd,
+  BulletList,
+  OrderedList,
+  GitHubTaskList,
+  AlertBlockquote,
+  HorizontalRule,
+  // Code blocks, drawing `mermaid` diagrams and `math` formulas.
+  MermaidCodeBlock,
+  Details,
+  GitHubKatex,
+  FootnoteReference,
+  Footnotes,
+  Footnote,
+  FrappeLink,
+  GitHubImage,
+  GitHubTable,
+  Emoji,
+  SlashCommand,
+  MarkdownPaste,
+]
+
+export function extensionsFor(flavour: EditorFlavour) {
+  return flavour === "github" ? githubExtensions : descriptionExtensions
+}
 
 // Shared by the component and its tests. `textDirection` is what registers the
 // `dir` attribute that the direction control writes.
@@ -194,20 +279,41 @@ export const descriptionFieldEditorOptions = {
   ],
 }
 
+// The Task editor writes no `dir`: GitHub has no text direction control.
+export const githubEditorOptions = { extensions: githubExtensions } as const
+
+const githubFieldEditorOptions = {
+  extensions: [
+    ...githubExtensions.filter((extension) => extension.name !== "placeholder"),
+    ...descriptionFieldEditorOptions.extensions.filter(
+      (extension) => extension.name === "placeholder"
+    ),
+  ],
+}
+
+/** A read-only editor's options for a saved document of this flavour. */
+export function editorOptionsFor(flavour: EditorFlavour) {
+  return flavour === "github" ? githubEditorOptions : descriptionEditorOptions
+}
+
 export function buildDescriptionEditorOptions({
   plain = false,
   placeholder,
+  flavour = "full",
 }: {
   plain?: boolean
   placeholder?: string
+  flavour?: EditorFlavour
 }) {
+  const github = flavour === "github"
   if (!placeholder) {
+    if (github) return plain ? githubFieldEditorOptions : githubEditorOptions
     return plain ? descriptionFieldEditorOptions : descriptionEditorOptions
   }
   return {
-    ...descriptionEditorOptions,
+    ...(github ? githubEditorOptions : descriptionEditorOptions),
     extensions: [
-      ...descriptionExtensions.filter(
+      ...extensionsFor(flavour).filter(
         (extension) => extension.name !== "placeholder"
       ),
       Placeholder.configure({ placeholder }),

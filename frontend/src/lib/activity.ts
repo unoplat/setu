@@ -54,6 +54,11 @@ export interface ActivityGitHub {
   author_login: string | null
   /** The comment on GitHub, once it exists there. */
   url: string | null
+  /**
+   * GitHub's copy uses formatting Envision can't keep, so it may only be
+   * edited there while the Task still syncs (setu.github.convert.blocks_edit).
+   */
+  edit_on_github?: boolean
 }
 
 /**

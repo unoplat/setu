@@ -53,7 +53,7 @@ from bs4 import BeautifulSoup
 from bs4.element import NavigableString
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, get_fullname, now_datetime, sanitize_html
+from frappe.utils import get_datetime, get_fullname, now_datetime
 
 from setu.github import (
 	bot,
@@ -102,7 +102,6 @@ COMMENT_FIELDS = [
 	"creation",
 ]
 QUOTE_FIELDS = ["envision_quote_owner", "envision_quote_creation", "envision_quote_content"]
-COMMENT_DISALLOWED_TAGS = ["form", "input", "button"]
 REPLY_START = "<!-- envision-reply -->"
 TRAILER = re.compile(r"\s*<!-- envision-comment:([0-9a-f]{32}) -->\s*$")
 MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~])")
@@ -290,6 +289,11 @@ def edit_remote(found: links.Target, mapping: frappe._dict, comment: frappe._dic
 	except GitHubError as exc:
 		if exc.status not in MISSING_STATUSES:
 			raise
+		return
+	# GitHub now holds Envision's copy, which Envision can edit again.
+	frappe.db.set_value(
+		store.COMMENT_SYNC, mapping.name, {"inbound_lossy": 0, "inbound_dropped": None}, update_modified=False
+	)
 
 
 def ensure_created(
@@ -479,9 +483,9 @@ def reply_markdown(body: str, origin: str) -> str:
 	return text.strip()
 
 
-def content_html(body: str, origin: str) -> str:
-	html = convert.markdown_to_html(reply_markdown(body, origin))["html"]
-	return html or "<p></p>"
+def content_html(body: str, origin: str) -> convert.HtmlResult:
+	result = convert.markdown_to_html(reply_markdown(body, origin))
+	return {**result, "html": result["html"] or "<p></p>"}
 
 
 def written_by_app(remote: CommentData, login: str | None) -> bool:
@@ -602,6 +606,7 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 	"""The normal Comment insert as the integration user, dated when it was written on
 	GitHub so history reads in order. Its author is the row's ``author_login``."""
 	login = remote["author_login"]
+	converted = content_html(remote["body"], "GitHub")
 	with bot.as_bot():
 		comment = frappe.get_doc(
 			{
@@ -611,7 +616,7 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 				"reference_name": link.task,
 				"comment_email": bot.BOT_USER,
 				"comment_by": f"@{login}" if login else _("GitHub"),
-				"content": content_html(remote["body"], "GitHub"),
+				"content": converted["html"],
 			}
 		)
 		comment.insert(ignore_permissions=True)
@@ -635,6 +640,7 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 			"github_comment_id": remote["id"],
 			"github_url": remote["html_url"],
 			"author_login": login or None,
+			**convert.inbound_loss(converted),
 		}
 	)
 	if not name:
@@ -645,8 +651,12 @@ def update_local(mapping: frappe._dict, remote: CommentData) -> None:
 	"""GitHub's current text, through the normal save. An unchanged one writes nothing."""
 	if not frappe.db.exists("Comment", mapping.comment):
 		return
-	html = content_html(remote["body"], mapping.origin)
-	sanitized = sanitize_html(html, always_sanitize=True, disallowed_tags=COMMENT_DISALLOWED_TAGS)
+	converted = content_html(remote["body"], mapping.origin)
+	html = converted["html"]
+	sanitized = convert.sanitize_comment_html(html)
+	frappe.db.set_value(
+		store.COMMENT_SYNC, mapping.name, convert.inbound_loss(converted), update_modified=False
+	)
 	with bot.as_bot():
 		comment = frappe.get_doc("Comment", mapping.comment)
 		if convert.html_digest(comment.content) == convert.html_digest(sanitized):

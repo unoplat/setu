@@ -77,6 +77,8 @@ export function TaskComments({
       project={task.project}
       source={TASK_ACTIVITY}
       publicImagesOnly={publicImagesOnly}
+      // Task comments sync with the Issue's: only what GitHub draws.
+      flavour="github"
     />
   )
 }
@@ -303,7 +305,7 @@ export function TaskReadOnly({
             {task.subject}
           </h1>
         </DetailHead>
-        <ReadOnlyDescription value={task.description} />
+        <ReadOnlyDescription value={task.description} flavour="github" />
       </div>
       {footer}
     </DetailLayout>

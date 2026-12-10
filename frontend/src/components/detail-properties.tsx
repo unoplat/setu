@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ArrowRightIcon } from "lucide-react"
 
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -180,13 +181,20 @@ export function ProgressSummary({
 }
 
 /** A record's description where it cannot be edited. */
-export function ReadOnlyDescription({ value }: { value: string }) {
+export function ReadOnlyDescription({
+  value,
+  flavour = "full",
+}: {
+  value: string
+  /** `github` for a Task's description. */
+  flavour?: EditorFlavour
+}) {
   return value ? (
     <section aria-label="Description">
       <React.Suspense
         fallback={<Skeleton className="h-24 w-full rounded-lg" />}
       >
-        <DescriptionView value={value} />
+        <DescriptionView value={value} flavour={flavour} />
       </React.Suspense>
     </section>
   ) : (

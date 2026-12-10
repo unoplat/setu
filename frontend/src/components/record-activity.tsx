@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { QueryKey } from "@tanstack/react-query"
+import { useQueryClient, type QueryKey } from "@tanstack/react-query"
 import {
   ArrowUpIcon,
   CornerDownLeftIcon,
@@ -17,9 +17,20 @@ import {
 } from "@/components/confirm-dialog"
 import { HotkeyText } from "@/components/hotkey-hint"
 import { RelativeTime } from "@/components/relative-time"
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import type { CommentEditorHandle } from "@/components/milestones/comment-editor"
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { RailGroup } from "@/components/record-detail"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -32,6 +43,7 @@ import type { Assignee } from "@/lib/assignees"
 import {
   useActivity,
   useActivityRealtime,
+  type Activity,
   type ActivityEntry,
   type ActivityQuote,
 } from "@/lib/activity"
@@ -43,12 +55,16 @@ import {
   type CommandScope,
 } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { EDIT_ON_GITHUB_MESSAGE } from "@/lib/github"
 import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { cn } from "@/lib/utils"
 
 // Loaded lazily with the rest of the editor, the largest dependency.
 const CommentEditor = React.lazy(
   () => import("@/components/milestones/comment-editor")
+)
+const DescriptionView = React.lazy(
+  () => import("@/components/create-project/description-view")
 )
 
 /**
@@ -86,20 +102,47 @@ export interface ActivitySource {
   createdLabel: string
 }
 
-/** The timeline's comments and the comment box, closing the content column. */
-export function RecordComments({
-  record,
-  project = null,
-  source,
-  publicImagesOnly = false,
-}: {
+interface UpdatedComment {
+  name: string
+  content: string
+  modified: string
+  edited: boolean
+}
+
+type RecordCommentsProps = {
   /** The record's name (its id). */
   record: string
   project?: string | null
   source: ActivitySource
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
-}) {
+  /**
+   * `github` on Tasks: comments are written and shown with only what a GitHub
+   * comment draws (githubExtensions).
+   */
+  flavour?: EditorFlavour
+}
+
+/** The timeline's comments and the comment box, closing the content column. */
+export function RecordComments(props: RecordCommentsProps) {
+  // Keyed on doctype + record so reply, inline edit, delete, and composer state
+  // genuinely reset on record switch even if a caller keeps this mounted.
+  return (
+    <RecordCommentsSection
+      key={`${props.source.doctype}:${props.record}`}
+      {...props}
+    />
+  )
+}
+
+function RecordCommentsSection({
+  record,
+  project = null,
+  source,
+  publicImagesOnly = false,
+  flavour = "full",
+}: RecordCommentsProps) {
+  const queryClient = useQueryClient()
   const revalidate = useInvalidate()
   const { data, error, isLoading, refetch } = useActivity(
     source.method,
@@ -125,36 +168,57 @@ export function RecordComments({
     .filter((entry) => entry.kind === "comment")
     .toReversed()
 
-  // The comment being replied to, on this record. Reply on another comment
-  // swaps it; it drops away if that comment is deleted meanwhile.
-  const [reply, setReply] = React.useState<{
-    record: string
-    id: string
-  } | null>(null)
-  const replyEntry =
-    reply?.record === record
-      ? comments.find((entry) => entry.id === reply.id)
-      : undefined
+  // The comment being replied to. Reply on another comment swaps it; it drops
+  // away if that comment is deleted meanwhile.
+  const [reply, setReply] = React.useState<string | null>(null)
+  const replyEntry = reply
+    ? comments.find((entry) => entry.id === reply)
+    : undefined
   const editor = React.useRef<CommentEditorHandle>(null)
 
-  // The comment being edited inline, on this record. Clears if it is deleted
-  // elsewhere or when navigating to another record.
-  const [editing, setEditing] = React.useState<{
-    record: string
-    id: string
-  } | null>(null)
+  // The comment being edited inline. Drops away if deleted elsewhere, and
+  // resets via RecordComments's record key when switching records.
+  const [editing, setEditing] = React.useState<string | null>(null)
   const editingId =
-    editing?.record === record &&
-    comments.some((entry) => entry.id === editing.id)
-      ? editing.id
-      : null
+    editing && comments.some((entry) => entry.id === editing) ? editing : null
+
+  // Tracks whether the currently open CommentEditBox has unsaved edits.
+  const editDirty = React.useRef<{ id: string; dirty: boolean }>({
+    id: "",
+    dirty: false,
+  })
+  // Deferred edit transition awaiting confirmation when the active draft is dirty.
+  const [pendingEdit, setPendingEdit] = React.useState<{
+    next: string | null
+  } | null>(null)
+  const pendingDiscard = editingId ? pendingEdit : null
+  useScope("confirm", Boolean(pendingDiscard))
+
+  function requestEditChange(next: string | null) {
+    if (next === editingId) return
+    const isDirty =
+      editingId !== null &&
+      editDirty.current.id === editingId &&
+      editDirty.current.dirty
+    if (isDirty) {
+      setPendingEdit({ next })
+      return
+    }
+    editDirty.current = { id: next ?? "", dirty: false }
+    setPendingEdit(null)
+    setEditing(next)
+  }
+
+  function confirmDiscardEdit() {
+    if (!pendingDiscard) return
+    const next = pendingDiscard.next
+    editDirty.current = { id: next ?? "", dirty: false }
+    setPendingEdit(null)
+    setEditing(next)
+  }
 
   // The comment awaiting delete confirmation.
-  const [deleting, setDeleting] = React.useState<{
-    record: string
-    entry: ActivityEntry
-  } | null>(null)
-  const deletingEntry = deleting?.record === record ? deleting.entry : null
+  const [deleting, setDeleting] = React.useState<ActivityEntry | null>(null)
   const deleteComment = useFrappePost<{ message: { name: string } }>(
     source.deleteCommentMethod
   )
@@ -224,17 +288,51 @@ export function RecordComments({
                 editing={entry.id === editingId}
                 flashed={entry.id === flashed}
                 publicImagesOnly={publicImagesOnly}
+                flavour={flavour}
                 onReply={() => {
-                  setReply({ record, id: entry.id })
+                  setReply(entry.id)
                   editor.current?.focus()
                 }}
-                onEdit={() => setEditing({ record, id: entry.id })}
-                onCancelEdit={() => setEditing(null)}
-                onSavedEdit={() => {
+                onEdit={() => requestEditChange(entry.id)}
+                onCancelEdit={() => requestEditChange(null)}
+                onEditDirtyChange={(dirty) => {
+                  editDirty.current = { id: entry.id, dirty }
+                }}
+                onSavedEdit={async (updated) => {
+                  const key = source.key(record)
+                  // A refetch in flight would land over the saved comment.
+                  await queryClient.cancelQueries({
+                    queryKey: key,
+                    exact: true,
+                  })
+                  queryClient.setQueryData<{ message: Activity }>(
+                    key,
+                    (current) => {
+                      if (!current) return current
+                      return {
+                        ...current,
+                        message: {
+                          ...current.message,
+                          entries: current.message.entries.map((item) =>
+                            item.id === updated.name
+                              ? {
+                                  ...item,
+                                  content: updated.content,
+                                  modified: updated.modified,
+                                  edited: updated.edited,
+                                }
+                              : item
+                          ),
+                        },
+                      }
+                    }
+                  )
+                  editDirty.current = { id: "", dirty: false }
+                  setPendingEdit(null)
                   setEditing(null)
                   void refresh()
                 }}
-                onDelete={() => setDeleting({ record, entry })}
+                onDelete={() => setDeleting(entry)}
                 onJump={jumpTo}
               />
             </li>
@@ -243,16 +341,39 @@ export function RecordComments({
       ) : null}
 
       <ConfirmDialog
-        open={Boolean(deletingEntry)}
+        open={Boolean(deleting)}
         onOpenChange={(open) => {
           if (!open) setDeleting(null)
         }}
         onConfirm={async () => {
-          if (!deletingEntry) return
-          const targetId = deletingEntry.id
+          if (!deleting) return
+          const targetId = deleting.id
           await deleteComment.call({ name: record, comment: targetId })
-          if (reply?.id === targetId) setReply(null)
-          if (editing?.id === targetId) setEditing(null)
+          const key = source.key(record)
+          // A refetch in flight would restore the deleted comment briefly.
+          await queryClient.cancelQueries({ queryKey: key, exact: true })
+          queryClient.setQueryData<{ message: Activity }>(key, (current) => {
+            if (!current) return current
+            return {
+              ...current,
+              message: {
+                ...current.message,
+                entries: current.message.entries
+                  .filter((item) => item.id !== targetId)
+                  .map((item) =>
+                    item.quote?.id === targetId
+                      ? { ...item, quote: { ...item.quote, id: null } }
+                      : item
+                  ),
+              },
+            }
+          })
+          if (reply === targetId) setReply(null)
+          if (editing === targetId) {
+            editDirty.current = { id: "", dirty: false }
+            setPendingEdit(null)
+            setEditing(null)
+          }
           void refresh()
           toast.success("Comment deleted")
         }}
@@ -262,7 +383,7 @@ export function RecordComments({
           icon={<Trash2Icon />}
           title="Delete comment?"
           description={
-            deletingEntry?.github?.origin === "Envision"
+            deleting?.github?.origin === "Envision"
               ? "This permanently deletes your comment from Envision and queues removal of its copy on GitHub while this task is synced. Any replies quoting it keep their quote."
               : "This permanently deletes your comment. Any replies quoting it keep their quote."
           }
@@ -275,12 +396,40 @@ export function RecordComments({
         />
       </ConfirmDialog>
 
+      <AlertDialog
+        open={Boolean(pendingDiscard)}
+        onOpenChange={(open) => {
+          if (!open) setPendingEdit(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingDiscard?.next
+                ? "Your edits to this comment haven’t been saved and will be lost if you edit another comment."
+                : "Your edits to this comment haven’t been saved and will be lost."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={confirmDiscardEdit}
+            >
+              Discard
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <CommentComposer
         record={record}
         project={project}
         source={source}
         editor={editor}
         publicImagesOnly={publicImagesOnly}
+        flavour={flavour}
         replyTo={
           replyEntry
             ? {
@@ -394,6 +543,7 @@ function CommentComposer({
   source,
   editor,
   publicImagesOnly,
+  flavour,
   replyTo,
   onCancelReply,
   onPosted,
@@ -404,6 +554,7 @@ function CommentComposer({
   source: ActivitySource
   editor: React.Ref<CommentEditorHandle>
   publicImagesOnly: boolean
+  flavour: EditorFlavour
   /** The comment this one will quote, if it is a reply. */
   replyTo: { quote: ActivityQuote; person: Assignee } | null
   onCancelReply: () => void
@@ -456,12 +607,14 @@ function CommentComposer({
             ref={editor}
             project={project}
             publicImagesOnly={publicImagesOnly}
+            flavour={flavour}
             header={
               replyTo ? (
                 <div className="px-3.5 pt-3.5">
                   <CommentQuote
                     quote={replyTo.quote}
                     person={replyTo.person}
+                    flavour={flavour}
                     action={
                       <QuoteAction label="Remove quote" onClick={onCancelReply}>
                         <XIcon />
@@ -526,6 +679,8 @@ function CommentEditBox({
   entry,
   source,
   publicImagesOnly,
+  flavour,
+  onDirtyChange,
   onCancel,
   onSaved,
 }: {
@@ -534,13 +689,15 @@ function CommentEditBox({
   entry: ActivityEntry
   source: ActivitySource
   publicImagesOnly: boolean
+  flavour: EditorFlavour
+  onDirtyChange: (dirty: boolean) => void
   onCancel: () => void
-  onSaved: () => void
+  onSaved: (updated: UpdatedComment) => void | Promise<void>
 }) {
   const [content, setContent] = React.useState(entry.content ?? "")
   const [dirty, setDirty] = React.useState(false)
   const [focused, setFocused] = React.useState(false)
-  const update = useFrappePost<{ message: { name: string } }>(
+  const update = useFrappePost<{ message: UpdatedComment }>(
     source.updateCommentMethod
   )
 
@@ -552,7 +709,7 @@ function CommentEditBox({
       .call({ name: record, comment: entry.id, content })
       .catch(() => null)
     if (!response) return
-    onSaved()
+    await onSaved(response.message)
     toast.success("Comment updated")
   }
 
@@ -583,8 +740,10 @@ function CommentEditBox({
           placeholder="Edit comment… Type / for formatting, @ to mention"
           project={project}
           publicImagesOnly={publicImagesOnly}
-          onChange={(html) => {
-            setDirty(true)
+          flavour={flavour}
+          onChange={(html, isDirty) => {
+            setDirty(isDirty)
+            onDirtyChange(isDirty)
             setContent(html)
           }}
           onFocusChange={setFocused}
@@ -632,9 +791,11 @@ function CommentRow({
   editing,
   flashed,
   publicImagesOnly,
+  flavour,
   onReply,
   onEdit,
   onCancelEdit,
+  onEditDirtyChange,
   onSavedEdit,
   onDelete,
   onJump,
@@ -653,10 +814,12 @@ function CommentRow({
   /** Just reached through "Jump to original". */
   flashed: boolean
   publicImagesOnly: boolean
+  flavour: EditorFlavour
   onReply: () => void
   onEdit: () => void
   onCancelEdit: () => void
-  onSavedEdit: () => void
+  onEditDirtyChange: (dirty: boolean) => void
+  onSavedEdit: (updated: UpdatedComment) => void | Promise<void>
   onDelete: () => void
   onJump: (id: string) => void
 }) {
@@ -688,27 +851,32 @@ function CommentRow({
               <Tooltip>
                 <TooltipTrigger
                   render={
-                    <span className="cursor-default text-xs text-muted-foreground">
-                      · Edited
-                    </span>
+                    <button
+                      type="button"
+                      className="cursor-default rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    />
                   }
-                />
+                >
+                  · Edited
+                </TooltipTrigger>
                 <TooltipContent>
                   Edited <RelativeTime value={entry.modified} />
                 </TooltipContent>
               </Tooltip>
             ) : (
-              <span>· Edited</span>
+              <span className="text-xs text-muted-foreground">· Edited</span>
             )
           ) : null}
-          {github?.url ? (
+          {fromGitHub ? (
+            <span>on GitHub</span>
+          ) : github?.url ? (
             <a
               href={github.url}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
             >
-              {fromGitHub ? "on GitHub" : "Synced to GitHub"}
+              Synced to GitHub
               <ExternalLinkIcon
                 aria-hidden="true"
                 className="size-3 shrink-0"
@@ -722,6 +890,7 @@ function CommentRow({
             className="my-1"
             quote={quote}
             person={quotePerson ?? fallbackPerson(quote.owner)}
+            flavour={flavour}
             action={
               // A deleted original keeps its quote but has nowhere to jump.
               quote.id ? (
@@ -743,17 +912,14 @@ function CommentRow({
             entry={entry}
             source={source}
             publicImagesOnly={publicImagesOnly}
+            flavour={flavour}
+            onDirtyChange={onEditDirtyChange}
             onCancel={onCancelEdit}
             onSaved={onSavedEdit}
           />
         ) : (
           <>
-            {/* Frappe sanitises every Comment's HTML when it is saved
-                (Comment.validate → sanitize_html), as Desk relies on too. */}
-            <div
-              className="envision-comment"
-              dangerouslySetInnerHTML={{ __html: entry.content ?? "" }}
-            />
+            <CommentBody content={entry.content ?? ""} flavour={flavour} />
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               {fromGitHub ? (
                 github.url ? (
@@ -772,22 +938,50 @@ function CommentRow({
                   </a>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    Edited or deleted on GitHub
+                    Edit or delete on GitHub
                   </span>
                 )
               ) : null}
               <div className="ms-auto flex flex-wrap items-center gap-1">
                 {entry.can_edit ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="text-muted-foreground"
-                    onClick={onEdit}
-                  >
-                    <PencilIcon data-icon="inline-start" />
-                    Edit
-                  </Button>
+                  github?.edit_on_github ? (
+                    // Disabled buttons get no pointer events, so the tooltip
+                    // sits on a focusable wrapper.
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <span
+                            tabIndex={0}
+                            className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                          />
+                        }
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          className="text-muted-foreground"
+                          disabled
+                          tabIndex={-1}
+                        >
+                          <PencilIcon data-icon="inline-start" />
+                          Edit
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{EDIT_ON_GITHUB_MESSAGE}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="text-muted-foreground"
+                      onClick={onEdit}
+                    >
+                      <PencilIcon data-icon="inline-start" />
+                      Edit
+                    </Button>
+                  )
                 ) : null}
                 {entry.can_delete ? (
                   <Button
@@ -828,11 +1022,13 @@ function CommentRow({
 function CommentQuote({
   quote,
   person,
+  flavour,
   action,
   className,
 }: {
   quote: ActivityQuote
   person: Assignee
+  flavour: EditorFlavour
   /** The 24px slot at the end of the header: remove, or jump to original. */
   action?: React.ReactNode
   className?: string
@@ -855,12 +1051,50 @@ function CommentQuote({
           <span className="ms-auto flex shrink-0">{action}</span>
         ) : null}
       </div>
-      {/* Sanitised again by the server when the quote was copied. */}
-      <div
-        className="envision-comment line-clamp-3 text-muted-foreground"
-        dangerouslySetInnerHTML={{ __html: quote.content }}
+      <CommentBody
+        content={quote.content}
+        flavour={flavour}
+        className="line-clamp-3 text-muted-foreground"
       />
     </blockquote>
+  )
+}
+
+/**
+ * A posted comment's (or a quote's) HTML. On Tasks it is drawn by a read-only
+ * editor in the GitHub flavour, as DescriptionView draws a description, so
+ * Mermaid diagrams, formulas, alerts and check lists show as they were
+ * written; elsewhere it is the HTML as Frappe kept it.
+ */
+function CommentBody({
+  content,
+  flavour,
+  className,
+}: {
+  content: string
+  flavour: EditorFlavour
+  className?: string
+}) {
+  // Frappe sanitises every Comment's HTML when it is saved (Comment.validate
+  // → sanitize_html), as Desk relies on too; a quote is sanitised again when
+  // it is copied.
+  const html = (
+    <div
+      className={cn("envision-comment", className)}
+      dangerouslySetInnerHTML={{ __html: content }}
+    />
+  )
+  if (flavour !== "github") return html
+  return (
+    <React.Suspense fallback={html}>
+      <DescriptionView
+        value={content}
+        flavour="github"
+        label="Comment"
+        layout="comment-body"
+        className={className}
+      />
+    </React.Suspense>
   )
 }
 

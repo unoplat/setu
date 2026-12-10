@@ -229,6 +229,7 @@ export const CreateTaskForm = withForm({
                     expanded={false}
                     label="Task description"
                     publicImagesOnly={publicImagesOnly}
+                    flavour="github"
                   />
                 </React.Suspense>
               </CompactField>

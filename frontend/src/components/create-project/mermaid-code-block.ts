@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { NodeView } from "@tiptap/pm/view"
 import { CodeBlock } from "reactjs-tiptap-editor/codeblock"
+import "katex/dist/katex.min.css"
 
 // A Mermaid diagram is a code block whose language is `mermaid`, saved as
 // <pre><code class="language-mermaid">. That is the markup GitHub Issues draw
@@ -11,8 +12,13 @@ import { CodeBlock } from "reactjs-tiptap-editor/codeblock"
 // The package's own Mermaid extension is not used: it saves an SVG picture and
 // keeps the code in the picture's alt text, which GitHub cannot edit as code
 // and setu.api.media does not accept.
+//
+// A `math` code block is GitHub's block formula (```math, which
+// setu.github.convert also writes for $$…$$); it is drawn the same way, with
+// KaTeX.
 
 export const MERMAID_LANGUAGE = "mermaid"
+export const MATH_LANGUAGE = "math"
 
 export const DEFAULT_MERMAID_CODE = "graph TD\n  A[Start] --> B[Done]"
 
@@ -27,6 +33,27 @@ let renderCount = 0
 function loadMermaid(): Promise<Mermaid> {
   mermaidLoad ??= import("mermaid").then(({ default: mermaid }) => mermaid)
   return mermaidLoad
+}
+
+type Katex = typeof import("katex").default
+
+let katexLoad: Promise<Katex> | null = null
+
+function loadKatex(): Promise<Katex> {
+  katexLoad ??= import("katex").then(({ default: katex }) => katex)
+  return katexLoad
+}
+
+/** What a code block draws under its code, by its language. */
+type PreviewKind = "mermaid" | "math"
+
+function previewKind(language: unknown): PreviewKind | null {
+  if (typeof language !== "string") return null
+  // An Issue can name it ```Mermaid; the class keeps that case.
+  const lower = language.toLowerCase()
+  if (lower === MERMAID_LANGUAGE) return "mermaid"
+  if (lower === MATH_LANGUAGE) return "math"
+  return null
 }
 
 function isDarkTheme() {
@@ -77,6 +104,27 @@ async function renderDiagram(code: string): Promise<string | null> {
   return svg
 }
 
+/** The formula's HTML, or null when it is not valid TeX. */
+async function renderFormula(code: string): Promise<string | null> {
+  const katex = await loadKatex()
+  // `trust: false` (the default) keeps \href and \url from making links.
+  return katex.renderToString(code, { displayMode: true, throwOnError: true })
+}
+
+const PREVIEW_MESSAGES: Record<
+  PreviewKind,
+  Record<"empty" | "invalid", string>
+> = {
+  mermaid: {
+    empty: "Write Mermaid code above to draw a diagram.",
+    invalid: "This Mermaid code has an error, so the diagram cannot be drawn.",
+  },
+  math: {
+    empty: "Write a TeX formula above to draw it.",
+    invalid: "This formula has an error, so it cannot be drawn.",
+  },
+}
+
 class CodeBlockView implements NodeView {
   dom: HTMLElement
   contentDOM: HTMLElement
@@ -113,26 +161,24 @@ class CodeBlockView implements NodeView {
 
   /** Draw the diagram again, as after a theme change. */
   redraw() {
-    if (!this.isMermaid) return
+    if (this.kind !== "mermaid") return
     this.renderedCode = null
     this.sync(true)
   }
 
-  private get isMermaid() {
-    // An Issue can name it ```Mermaid; the class keeps that case.
-    const { language } = this.node.attrs
-    return (
-      typeof language === "string" &&
-      language.toLowerCase() === MERMAID_LANGUAGE
-    )
+  private get kind() {
+    return previewKind(this.node.attrs.language)
   }
 
   private sync(immediate = false) {
     const { language } = this.node.attrs
+    const kind = this.kind
     this.code.className = language ? this.languageClassPrefix + language : ""
-    this.dom.dataset.mermaid = this.isMermaid ? "true" : "false"
+    this.dom.dataset.mermaid = kind === "mermaid" ? "true" : "false"
+    if (kind) this.dom.dataset.preview = kind
+    else delete this.dom.dataset.preview
     clearTimeout(this.timer)
-    if (!this.isMermaid) {
+    if (!kind) {
       this.version += 1
       this.renderedCode = null
       this.preview.replaceChildren()
@@ -147,33 +193,36 @@ class CodeBlockView implements NodeView {
 
   private async draw(code: string) {
     const version = ++this.version
+    const kind = this.kind
+    if (!kind) return
     if (!code.trim()) {
-      this.show(version, code, null, "empty")
+      this.show(version, kind, code, null, "empty")
       return
     }
-    const svg = await renderDiagram(code).catch(() => null)
-    this.show(version, code, svg, svg ? "ready" : "invalid")
+    const render = kind === "math" ? renderFormula : renderDiagram
+    const markup = await render(code).catch(() => null)
+    this.show(version, kind, code, markup, markup ? "ready" : "invalid")
   }
 
   private show(
     version: number,
+    kind: PreviewKind,
     code: string,
-    svg: string | null,
+    markup: string | null,
     state: "empty" | "invalid" | "ready"
   ) {
-    if (version !== this.version || !this.isMermaid) return
+    if (version !== this.version || this.kind !== kind) return
     this.renderedCode = code
     this.dom.dataset.state = state
-    if (svg) {
-      // mermaid's strict mode has already sanitised the SVG (DOMPurify).
-      this.preview.innerHTML = svg
+    if (markup) {
+      // mermaid's strict mode has already sanitised the SVG (DOMPurify), and
+      // KaTeX writes only its own markup for the formula.
+      this.preview.innerHTML = markup
     } else {
       const message = document.createElement("p")
       message.className = "envision-mermaid-message"
       message.textContent =
-        state === "empty"
-          ? "Write Mermaid code above to draw a diagram."
-          : "This Mermaid code has an error, so the diagram cannot be drawn."
+        PREVIEW_MESSAGES[kind][state === "empty" ? "empty" : "invalid"]
       this.preview.replaceChildren(message)
     }
   }
@@ -205,8 +254,9 @@ class CodeBlockView implements NodeView {
 
 /**
  * The package's code block (highlighting, bubble menu, language attribute)
- * with a diagram under any block whose language is `mermaid`. It saves the
- * same HTML as the plain code block.
+ * with a diagram under any block whose language is `mermaid`, and a formula
+ * under any whose language is `math`. It saves the same HTML as the plain
+ * code block.
  */
 export const MermaidCodeBlock = CodeBlock.extend({
   addNodeView() {

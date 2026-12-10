@@ -31,8 +31,9 @@ from setu.api.timeline import (
 	timestamp,
 )
 from setu.api.view import rename_filter_value
+from setu.github import convert, link_state
 from setu.github import links as github_links
-from setu.github.store import GITHUB_LINK_DOCTYPES
+from setu.github.store import GITHUB_LINK_DOCTYPES, ISSUE_SYNC
 
 # Envision's Task endpoints (Paper: 03 — Create Task, 04 — Task Created, 09 —
 # Task Detail). A
@@ -260,7 +261,10 @@ def update_task(
 			frappe.throw(_("Task title is required"), frappe.MandatoryError)
 		task.subject = subject
 	if description is not None:
-		task.description = description.strip()
+		description = description.strip()
+		if convert.html_digest(description) != convert.html_digest(task.description):
+			check_description_editable(task.name)
+		task.description = description
 	if start_date is not None:
 		task.exp_start_date = start_date or None
 	if due_date is not None:
@@ -330,6 +334,25 @@ def update_task(
 	if cleaned_tags is not None or assignee is not None or assignees is not None or moved:
 		task.reload()
 	return task_detail(task)
+
+
+def description_edit_on_github(task_name: str) -> bool:
+	"""Whether the linked Issue's body uses formatting Envision can't keep, so the
+	description may only be edited on GitHub (setu.github.convert.blocks_edit). An
+	unlinked or deleted link no longer syncs, so it does not hold the description."""
+	return bool(
+		frappe.db.exists(
+			ISSUE_SYNC,
+			{"task": task_name, "inbound_lossy": 1, "sync_state": ("not in", list(link_state.MARKS))},
+		)
+	)
+
+
+def check_description_editable(task_name: str) -> None:
+	if description_edit_on_github(task_name):
+		frappe.throw(
+			_("Edit this on GitHub; it uses formatting Envision can't keep."), frappe.PermissionError
+		)
 
 
 def check_parent_task(task: Document, parent: str) -> None:
@@ -839,6 +862,7 @@ def task_detail(task) -> dict:
 		"ancestors": task_ancestors(task),
 		"tags": task_tags(task),
 		"requires_public_images": github_links.requires_public_images(task.name, user_tags=task._user_tags),
+		"description_edit_on_github": description_edit_on_github(task.name),
 		"project": task.project,
 		"project_name": frappe.db.get_value("Project", task.project, "project_name")
 		if task.project

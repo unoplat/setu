@@ -1,7 +1,8 @@
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
+import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
 import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
 import { RichTextBubbleText } from "reactjs-tiptap-editor/bubble/text"
 import { RichTextCode } from "reactjs-tiptap-editor/code"
@@ -9,15 +10,21 @@ import { RichTextItalic } from "reactjs-tiptap-editor/italic"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
 import { SlashCommandList } from "reactjs-tiptap-editor/slashcommand"
 import { RichTextStrike } from "reactjs-tiptap-editor/strike"
+import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import {
   editorDescription,
   replaceDocument,
   storedDescription,
 } from "@/components/create-project/description-html"
-import { descriptionSlashCommands } from "@/components/create-project/slash-commands"
+import { GitHubMarkButtons } from "@/components/create-project/github-toolbar"
+import {
+  descriptionSlashCommands,
+  githubSlashCommands,
+} from "@/components/create-project/slash-commands"
 import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
 import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
 import { EditorImageDialog } from "@/components/editor-image/editor-image-dialog"
@@ -41,6 +48,20 @@ const selectionControls = (
   </>
 )
 
+function GitHubSelectionControls({ editor }: { editor: Editor }) {
+  return (
+    <>
+      <RichTextBold />
+      <RichTextItalic />
+      <RichTextUnderline />
+      <RichTextStrike />
+      <RichTextCode />
+      <GitHubMarkButtons editor={editor} />
+      <RichTextLink />
+    </>
+  )
+}
+
 /** Lets the comment box be focused from outside, as Reply does. */
 export interface CommentEditorHandle {
   focus: () => void
@@ -57,6 +78,7 @@ export default function CommentEditor({
   onFocusChange,
   publicImagesOnly = false,
   project = null,
+  flavour = "full",
 }: {
   ref?: React.Ref<CommentEditorHandle>
   /** Saved comment HTML, read once on mount when editing an existing comment. */
@@ -71,12 +93,18 @@ export default function CommentEditor({
   project?: string | null
   /** Shown inside the box above the text, as a reply's quote is. */
   header?: React.ReactNode
-  /** The comment's HTML, or "" while it is empty. */
-  onChange: (html: string) => void
+  /** The comment's HTML (or "" while empty), and whether it differs from `initialContent`. */
+  onChange: (html: string, dirty: boolean) => void
   onFocusChange: (focused: boolean) => void
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  /**
+   * `github` on Tasks: only what a GitHub comment draws.
+   * Read once on mount.
+   */
+  flavour?: EditorFlavour
 }) {
+  const github = flavour === "github"
   const { resolvedTheme } = useTheme()
   const { call } = useFrappe()
 
@@ -92,16 +120,27 @@ export default function CommentEditor({
   const [extensions] = React.useState(() =>
     commentExtensions(
       (query) => searchMentions(call, query, project),
-      placeholder
+      placeholder,
+      flavour
     )
   )
 
+  const initialStored = React.useRef<string | null>(null)
   const editor = useEditor({
     extensions,
     content: parsedInitial,
     textDirection: "auto",
     editorProps,
-    onUpdate: ({ editor }) => onChange(storedDescription(editor)),
+    onCreate: ({ editor }) => {
+      initialStored.current = storedDescription(editor)
+    },
+    onUpdate: ({ editor }) => {
+      const next = storedDescription(editor)
+      onChange(
+        next,
+        initialStored.current === null || next !== initialStored.current
+      )
+    },
     onFocus: () => onFocusChange(true),
     onBlur: () => onFocusChange(false),
   })
@@ -133,7 +172,10 @@ export default function CommentEditor({
     const next = makeDraftImagesPublic(current)
     if (next !== current) {
       replaceDocument(editor, editorDescription(next))
-      latestOnChange.current(next)
+      latestOnChange.current(
+        next,
+        initialStored.current === null || next !== initialStored.current
+      )
     }
   }, [editor, publicImagesOnly])
 
@@ -160,10 +202,21 @@ export default function CommentEditor({
       {header}
       <RichTextProvider editor={editor}>
         <EditorContent editor={editor} className="envision-rte-content" />
-        <RichTextBubbleText buttonBubble={selectionControls} />
+        <RichTextBubbleText
+          buttonBubble={
+            github ? (
+              <GitHubSelectionControls editor={editor} />
+            ) : (
+              selectionControls
+            )
+          }
+        />
         <RichTextBubbleLink />
+        {github ? <RichTextBubbleKatex /> : null}
         <ExcalidrawImageBubble editor={editor} />
-        <SlashCommandList commandList={descriptionSlashCommands} />
+        <SlashCommandList
+          commandList={github ? githubSlashCommands : descriptionSlashCommands}
+        />
       </RichTextProvider>
       {/* "/image" and "/excalidraw": stored when the comment is posted. */}
       <EditorImageDialog editor={editor} publicOnly={publicImagesOnly} />
