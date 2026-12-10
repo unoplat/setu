@@ -44,6 +44,8 @@ export const queryKeys = {
   projects: {
     all: ["projects"] as const,
     list: ["projects", "list"] as const,
+    /** Blocked Tasks across every Project (Home's greeting). */
+    blockedCount: ["projects", "blocked-count"] as const,
     settings: (name: string) => ["projects", "settings", name] as const,
   },
 
@@ -71,6 +73,9 @@ export const queryKeys = {
     details: () => ["milestones", "detail"] as const,
     detail: (name: string) => ["milestones", "detail", name] as const,
     options: ["milestones", "options"] as const,
+    /** The open milestones due soonest, on every Project with []. */
+    due: (projects: readonly string[]) =>
+      ["milestones", "due", ...projects] as const,
     activity: (name: string) => ["milestones", "activity", name] as const,
     linkedTaskCount: (name: string) =>
       ["milestones", "linked-task-count", name] as const,
