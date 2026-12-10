@@ -86,15 +86,28 @@ export function WhatsNewDialog() {
           {isLoading ? (
             <ReleaseSkeleton />
           ) : info && info.releases.length > 0 ? (
-            <ol className="flex flex-col">
-              {info.releases.map((release, index) => (
-                <ReleaseSection
-                  key={release.version}
-                  release={release}
-                  divided={index > 0}
-                />
-              ))}
-            </ol>
+            <>
+              <ol className="flex flex-col">
+                {info.releases.map((release, index) => (
+                  <ReleaseSection
+                    key={release.version}
+                    release={release}
+                    divided={index > 0}
+                  />
+                ))}
+              </ol>
+              {info.more_on_github ? (
+                <a
+                  href={info.releases_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-6 flex items-center justify-center gap-1.5 border-t border-dashed border-border pt-5 text-compact font-medium text-muted-foreground hover:text-foreground"
+                >
+                  See all releases on GitHub
+                  <ExternalLinkIcon className="size-3.5" />
+                </a>
+              ) : null}
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               Release notes aren’t available right now.
@@ -224,6 +237,16 @@ function ReleaseSection({
       ) : (
         <p className="text-sm text-muted-foreground">Maintenance release.</p>
       )}
+      {release.more_items > 0 && release.url ? (
+        <a
+          href={release.url}
+          target="_blank"
+          rel="noreferrer"
+          className="ps-13.5 text-compact text-muted-foreground hover:text-foreground"
+        >
+          +{release.more_items} more in the {release.version} notes
+        </a>
+      ) : null}
     </li>
   )
 }

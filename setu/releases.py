@@ -12,12 +12,18 @@ Two sources, merged by version:
 
 A development build (``0.10.0-dev.9``) is compared by its base version, so it
 counts as having that release.
+
+The payload stays small however long the changelog grows: every release newer
+than the installed one, plus the last ``PAST_RELEASES`` at or below it, each
+with at most ``MAX_ITEMS`` items. Everything older is on GitHub, which the
+dialog links to.
 """
 
 from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterator
 from typing import Any, TypedDict
 
 import frappe
@@ -32,7 +38,13 @@ CACHE_KEY = "envision:whats-new:github-releases"
 CACHE_TTL_SECONDS = 6 * 60 * 60
 FAILURE_TTL_SECONDS = 30 * 60
 TIMEOUT_SECONDS = (3.0, 5.0)
-MAX_RELEASES = 12
+# Releases at or below the installed one (the installed one included).
+PAST_RELEASES = 5
+# Newer releases are all shown, up to this safety cap.
+MAX_AHEAD = 20
+MAX_ITEMS = 10
+# One page of GitHub releases; dev pre-releases share it, so take the most.
+GITHUB_PAGE_SIZE = 100
 
 # changelog section heading -> label shown in the dialog. Other sections
 # (docs, refactoring, dependencies) don't change what people see.
@@ -64,6 +76,7 @@ class Release(TypedDict):
 	date: str | None
 	url: str | None
 	items: list[ReleaseItem]
+	more_items: int
 
 
 def _parse_version(value: str | None) -> Version | None:
@@ -94,22 +107,26 @@ def _clean_item(body: str) -> tuple[str | None, str]:
 	return scope, body
 
 
-def parse_changelog(markdown: str) -> list[Release]:
-	"""Parse release-please Markdown (a whole CHANGELOG or one release body)."""
-	releases: list[Release] = []
+def iter_changelog(lines: Iterator[str]) -> Iterator[Release]:
+	"""Yield releases from release-please Markdown, newest first, as they end.
+
+	Lazy, so a caller that needs only the first few stops reading there.
+	"""
 	current: Release | None = None
 	kind: str | None = None
-	for raw in markdown.splitlines():
+	for raw in lines:
 		line = raw.rstrip()
 		heading = _RELEASE_HEADING_RE.match(line)
 		if heading:
+			if current is not None:
+				yield current
 			current = {
 				"version": heading.group("version"),
 				"date": heading.group("date"),
 				"url": None,
 				"items": [],
+				"more_items": 0,
 			}
-			releases.append(current)
 			kind = None
 			continue
 		section = _SECTION_RE.match(line)
@@ -121,23 +138,44 @@ def parse_changelog(markdown: str) -> list[Release]:
 			scope, text = _clean_item(item.group("body"))
 			if text:
 				current["items"].append({"kind": kind, "scope": scope, "text": text})
-	return releases
+	if current is not None:
+		yield current
 
 
-def bundled_releases() -> list[Release]:
+def parse_changelog(markdown: str) -> list[Release]:
+	"""Parse release-please Markdown (a whole CHANGELOG or one release body)."""
+	return list(iter_changelog(iter(markdown.splitlines())))
+
+
+def bundled_releases(installed: Version | None) -> list[Release]:
+	"""The newest releases of the shipped CHANGELOG.md, read only as far as needed.
+
+	Stops after ``PAST_RELEASES`` stable releases at or below ``installed``.
+	"""
 	path = os.path.join(frappe.get_app_path("setu"), "..", "CHANGELOG.md")
+	releases: list[Release] = []
+	past = 0
 	try:
 		with open(path, encoding="utf-8") as handle:  # nosemgrep: frappe-security-file-traversal
-			return parse_changelog(handle.read())
+			for release in iter_changelog(handle):
+				version = _parse_version(release["version"])
+				if version is None or version.is_prerelease:
+					continue
+				releases.append(release)
+				if installed is None or version <= installed:
+					past += 1
+					if past >= PAST_RELEASES:
+						break
 	except OSError:
 		return []
+	return releases
 
 
 def _fetch_github_releases() -> list[Release] | None:
 	try:
 		response = requests.get(
 			RELEASES_URL,
-			params={"per_page": 30},
+			params={"per_page": GITHUB_PAGE_SIZE},
 			headers={
 				"Accept": "application/vnd.github+json",
 				"User-Agent": f"setu/{setu.__version__}",
@@ -166,6 +204,7 @@ def _fetch_github_releases() -> list[Release] | None:
 				"date": parsed[0]["date"] if parsed and parsed[0]["date"] else published,
 				"url": entry.get("html_url"),
 				"items": parsed[0]["items"] if parsed else [],
+				"more_items": 0,
 			}
 		)
 	return releases
@@ -192,7 +231,7 @@ def get_whats_new() -> dict[str, Any]:
 
 	remote = github_releases()
 	merged: dict[Version, Release] = {}
-	for release in bundled_releases():
+	for release in bundled_releases(installed_base):
 		version = _parse_version(release["version"])
 		if version is not None and not version.is_prerelease:
 			release["url"] = f"{RELEASES_PAGE_URL}/tag/v{version}"
@@ -202,19 +241,35 @@ def get_whats_new() -> dict[str, Any]:
 		if version is not None:
 			merged[version] = release
 
-	ordered = sorted(merged.items(), key=lambda pair: pair[0], reverse=True)[:MAX_RELEASES]
+	ordered = sorted(merged.items(), key=lambda pair: pair[0], reverse=True)
 	latest = ordered[0][0] if ordered else None
+	if installed_base is None:
+		ahead, past = [], ordered
+	else:
+		ahead = [pair for pair in ordered if pair[0] > installed_base]
+		past = [pair for pair in ordered if pair[0] <= installed_base]
+	# Every newer release (capped), then the last few this site has.
+	shown = ahead[-MAX_AHEAD:] + past[:PAST_RELEASES]
 	# The newest release at or below the installed one is the one this site runs.
-	current = next((v for v, _ in ordered if installed_base and v <= installed_base), None)
+	current = past[0][0] if past and installed_base is not None else None
 
 	releases = []
-	for version, release in ordered:
+	for version, release in shown:
 		state = "older"
 		if installed_base is not None and version > installed_base:
 			state = "available"
 		elif version == current:
 			state = "installed"
-		releases.append({**release, "version": str(version), "state": state})
+		items = release["items"]
+		releases.append(
+			{
+				**release,
+				"version": str(version),
+				"state": state,
+				"items": items[:MAX_ITEMS],
+				"more_items": max(len(items) - MAX_ITEMS, 0),
+			}
+		)
 
 	update_available = bool(
 		remote is not None and latest is not None and installed_base is not None and latest > installed_base
@@ -225,5 +280,7 @@ def get_whats_new() -> dict[str, Any]:
 		"update_available": update_available,
 		"checked_github": remote is not None,
 		"releases_url": RELEASES_PAGE_URL,
+		# Older releases (or newer ones past the cap) live only on GitHub.
+		"more_on_github": len(shown) < len(ordered) or len(past) >= PAST_RELEASES,
 		"releases": releases,
 	}

@@ -17,7 +17,9 @@ export interface Release {
   date: string | null
   url: string | null
   state: ReleaseState
+  /** At most ten; the rest are counted here and read on GitHub. */
   items: ReleaseItem[]
+  more_items: number
 }
 
 export interface WhatsNew {
@@ -27,6 +29,9 @@ export interface WhatsNew {
   /** False when GitHub couldn't be reached: only the bundled notes show. */
   checked_github: boolean
   releases_url: string
+  /** Older releases exist that only GitHub lists. */
+  more_on_github: boolean
+  /** Every newer release, then the last five this site has. */
   releases: Release[]
 }
 
