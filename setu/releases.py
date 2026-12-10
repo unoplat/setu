@@ -127,7 +127,7 @@ def parse_changelog(markdown: str) -> list[Release]:
 def bundled_releases() -> list[Release]:
 	path = os.path.join(frappe.get_app_path("setu"), "..", "CHANGELOG.md")
 	try:
-		with open(path, encoding="utf-8") as handle:
+		with open(path, encoding="utf-8") as handle:  # nosemgrep: frappe-security-file-traversal
 			return parse_changelog(handle.read())
 	except OSError:
 		return []
