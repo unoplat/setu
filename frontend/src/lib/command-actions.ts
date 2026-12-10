@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { openCreateProject } from "@/components/create-project/store"
 import { openFeedback } from "@/components/feedback/store"
 import { useTheme } from "@/components/theme-provider"
+import { openWhatsNew } from "@/components/whats-new/store"
 
 import type { CommandId } from "./commands"
 
@@ -23,5 +24,6 @@ export function useCommandActions(): Partial<Record<CommandId, () => void>> {
     "project.new": openCreateProject,
     "theme.toggle": toggleTheme,
     "feedback.open": () => openFeedback(),
+    "whatsNew.open": openWhatsNew,
   }
 }

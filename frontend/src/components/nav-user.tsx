@@ -4,6 +4,7 @@ import {
   HomeIcon,
   LogOutIcon,
   SettingsIcon,
+  SparklesIcon,
 } from "lucide-react"
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -22,6 +23,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { openWhatsNew } from "@/components/whats-new/store"
+import { useWhatsNewBadge } from "@/components/whats-new/use-whats-new-badge"
 import { useAccess } from "@/lib/access"
 import { FRAPPE_DESK_HREF, useCurrentUser, useLogout } from "@/lib/auth"
 import { resetClientState } from "@/lib/client-state"
@@ -33,6 +36,7 @@ export function NavUser() {
   const logout = useLogout()
   const { access } = useAccess(currentUser)
   const canOpenDesk = access?.canOpenDesk ?? true
+  const whatsNew = useWhatsNewBadge()
   const name = access?.fullName ?? currentUser ?? ""
   const subtitle = access?.roleLabel ?? currentUser ?? ""
   const email = currentUser ?? ""
@@ -53,11 +57,23 @@ export function NavUser() {
   // surface keeps the name in the same lane as the menu labels above it.
   const identity = (
     <>
-      <Avatar size="sm">
-        <AvatarFallback className="bg-sidebar-border font-semibold text-sidebar-accent-foreground group-data-[size=sm]/avatar:text-[10px]">
-          {initials}
-        </AvatarFallback>
-      </Avatar>
+      <span className="relative flex shrink-0">
+        <Avatar size="sm">
+          <AvatarFallback className="bg-sidebar-border font-semibold text-sidebar-accent-foreground group-data-[size=sm]/avatar:text-[10px]">
+            {initials}
+          </AvatarFallback>
+        </Avatar>
+        {/* Paper (whats new, 01): an update or unseen release. */}
+        {whatsNew.updateAvailable || whatsNew.unread ? (
+          <span className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-sidebar bg-sidebar-primary">
+            <span className="sr-only">
+              {whatsNew.updateAvailable
+                ? "Update available"
+                : "New release notes"}
+            </span>
+          </span>
+        ) : null}
+      </span>
       <div className="grid min-w-0 flex-1 text-start">
         <span className="truncate text-compact font-medium">{name}</span>
         <span className="truncate text-meta text-muted-foreground">
@@ -109,6 +125,19 @@ export function NavUser() {
                 <SettingsIcon />
                 Settings
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openWhatsNew()}>
+                <SparklesIcon />
+                What’s new
+                {whatsNew.updateAvailable ? (
+                  <span className="ms-auto rounded-full bg-sidebar-primary px-2 text-meta leading-4 font-medium text-sidebar-primary-foreground">
+                    Update
+                  </span>
+                ) : whatsNew.unread ? (
+                  <span className="ms-auto size-2 rounded-full bg-sidebar-primary">
+                    <span className="sr-only">New</span>
+                  </span>
+                ) : null}
+              </DropdownMenuItem>
               {canOpenDesk ? (
                 <DropdownMenuItem render={<a href={FRAPPE_DESK_HREF} />}>
                   <HomeIcon />
@@ -121,6 +150,14 @@ export function NavUser() {
               <LogOutIcon />
               Log out
             </DropdownMenuItem>
+            {whatsNew.installedVersion ? (
+              <>
+                <DropdownMenuSeparator />
+                <p className="px-2 pt-1 pb-1.5 text-meta text-muted-foreground">
+                  Envision {whatsNew.installedVersion}
+                </p>
+              </>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

@@ -9,11 +9,12 @@ import { SearchPalette } from "@/components/search/search-palette"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { ViewDialogs } from "@/components/views/view-dialogs"
+import { WhatsNewDialog } from "@/components/whats-new/whats-new-dialog"
 
 // Pathless layout: the Envision app shell (sidebar + content area) shared by
 // every product screen. Adds no URL segment. Also hosts the app-wide
 // commands, the single search palette and Create Project wizard instances,
-// the Custom View dialogs, the phone's tab bar and the toast stack.
+// the Custom View dialogs, What's new, the phone's tab bar and the toast stack.
 export const Route = createFileRoute("/_authenticated/_shell")({
   component: ShellLayout,
 })
@@ -35,6 +36,7 @@ function ShellLayout() {
       <SearchPalette />
       <CreateProjectDialog />
       <FeedbackDialog />
+      <WhatsNewDialog />
       <ViewDialogs />
       {/* Toasts stand clear of the tab bar; 24px and 16px are sonner's own
           offsets, which they keep wherever the bar is not shown. */}

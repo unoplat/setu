@@ -134,6 +134,9 @@ export const queryKeys = {
     status: ["feedback", "status"] as const,
   },
 
+  /** Installed version, newer releases and their notes (What's new). */
+  whatsNew: ["whats-new"] as const,
+
   github: {
     connection: ["github", "connection"] as const,
     project: (project: string) => ["github", "project", project] as const,
