@@ -1,0 +1,47 @@
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
+
+export type ReleaseItemKind = "new" | "fix" | "improved"
+
+export interface ReleaseItem {
+  kind: ReleaseItemKind
+  scope: string | null
+  text: string
+}
+
+/** `installed`: what this site runs; `available`: newer than this site. */
+export type ReleaseState = "installed" | "available" | "older"
+
+export interface Release {
+  version: string
+  date: string | null
+  url: string | null
+  state: ReleaseState
+  items: ReleaseItem[]
+}
+
+export interface WhatsNew {
+  installed_version: string
+  latest_version: string | null
+  update_available: boolean
+  /** False when GitHub couldn't be reached: only the bundled notes show. */
+  checked_github: boolean
+  releases_url: string
+  releases: Release[]
+}
+
+const HOUR = 60 * 60 * 1000
+
+/**
+ * Release notes for the What's new dialog. Newer releases come from GitHub's
+ * public Releases (no token, so the GitHub integration need not be set up);
+ * the server caches them, so this asks it at most hourly.
+ */
+export function useWhatsNew() {
+  return useFrappeGetQuery<{ message: WhatsNew }>(
+    "setu.api.release.get_whats_new",
+    undefined,
+    queryKeys.whatsNew,
+    { staleTime: HOUR, refetchOnWindowFocus: false, retry: false }
+  )
+}
