@@ -538,6 +538,132 @@
 	border-top: 1px solid hsl(var(--border));
 	border-radius: 0.5rem;
 }
+/* A Task comment drawn by a read-only editor (record-activity CommentBody):
+   the posted comment's size and spacing, with no box. */
+.envision-rte[data-layout="comment-body"] > .reactjs-tiptap-editor {
+	background-color: transparent;
+}
+.envision-rte[data-layout="comment-body"] .envision-rte-content {
+	overflow-y: visible;
+}
+.envision-rte[data-layout="comment-body"]
+	.reactjs-tiptap-editor
+	.ProseMirror.ProseMirror.ProseMirror {
+	min-height: 0;
+	padding: 0;
+	overflow-wrap: anywhere;
+}
+/* The Task editor's GitHub marks and blocks (create-project/github-nodes.ts),
+   drawn as GitHub draws them. Inside the editor the colour variables are HSL
+   channels. */
+.envision-rte .ProseMirror kbd {
+	border: 1px solid hsl(var(--border));
+	border-bottom-width: 2px;
+	border-radius: 0.25rem;
+	background: hsl(var(--muted));
+	padding: 0 0.3rem;
+	font-family: var(--font-mono);
+	font-size: 0.85em;
+}
+.envision-rte .ProseMirror blockquote[data-alert] {
+	border-left-width: 4px;
+	border-left-color: var(--envision-alert-color);
+	color: inherit;
+}
+.envision-rte .ProseMirror blockquote[data-alert]::before {
+	display: block;
+	margin-bottom: 0.25rem;
+	color: var(--envision-alert-color);
+	font-weight: 600;
+	@apply text-compact;
+}
+.envision-rte .ProseMirror blockquote[data-alert="note"] {
+	--envision-alert-color: #0969da;
+}
+.envision-rte .ProseMirror blockquote[data-alert="note"]::before {
+	content: "Note";
+}
+.envision-rte .ProseMirror blockquote[data-alert="tip"] {
+	--envision-alert-color: #1a7f37;
+}
+.envision-rte .ProseMirror blockquote[data-alert="tip"]::before {
+	content: "Tip";
+}
+.envision-rte .ProseMirror blockquote[data-alert="important"] {
+	--envision-alert-color: #8250df;
+}
+.envision-rte .ProseMirror blockquote[data-alert="important"]::before {
+	content: "Important";
+}
+.envision-rte .ProseMirror blockquote[data-alert="warning"] {
+	--envision-alert-color: #9a6700;
+}
+.envision-rte .ProseMirror blockquote[data-alert="warning"]::before {
+	content: "Warning";
+}
+.envision-rte .ProseMirror blockquote[data-alert="caution"] {
+	--envision-alert-color: #cf222e;
+}
+.envision-rte .ProseMirror blockquote[data-alert="caution"]::before {
+	content: "Caution";
+}
+.envision-rte .ProseMirror sup[data-footnote-ref] {
+	color: var(--sidebar-primary);
+	cursor: default;
+}
+.envision-rte .ProseMirror sup[data-footnote-ref]::before {
+	content: "[";
+}
+.envision-rte .ProseMirror sup[data-footnote-ref]::after {
+	content: "]";
+}
+.envision-rte .ProseMirror section[data-footnotes] {
+	margin-top: 1rem;
+	border-top: 1px solid hsl(var(--border));
+	padding-top: 0.5rem;
+	color: hsl(var(--muted-foreground));
+	@apply text-compact;
+}
+.envision-rte .ProseMirror div[data-footnote] {
+	display: flex;
+	gap: 0.375rem;
+}
+.envision-rte .ProseMirror div[data-footnote]::before {
+	content: attr(data-footnote) ".";
+	flex: none;
+}
+.envision-rte .ProseMirror div[data-footnote] > * {
+	margin: 0;
+}
+.envision-rte .ProseMirror ol[data-type="taskList"] {
+	padding: 0;
+	list-style: none;
+}
+.envision-rte .ProseMirror ol[data-type="taskList"] li {
+	display: flex;
+}
+.envision-rte .ProseMirror ol[data-type="taskList"] li > label {
+	flex: none;
+	margin-right: 0.5rem;
+	user-select: none;
+}
+.envision-rte .ProseMirror ol[data-type="taskList"] li > div {
+	flex: auto;
+}
+.envision-rte .ProseMirror :is(ul, ol)[data-type="taskList"] p {
+	margin: 0;
+}
+.envision-rte .ProseMirror :is(td, th)[align="center"] {
+	text-align: center;
+}
+.envision-rte .ProseMirror :is(td, th)[align="right"] {
+	text-align: right;
+}
+.envision-code-block[data-preview="math"] > pre {
+	margin-bottom: 0;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
 /* The "/" menu is appended to <body> with no z-index of its own, which would
    leave it underneath the dialog (z-50). */
 body > .react-renderer:has(> [data-richtext-portal]) {

@@ -334,6 +334,11 @@ export interface TaskDetail {
   tags: string[]
   /** True when this Task or any ancestor is tagged github or actively linked. */
   requires_public_images?: boolean
+  /**
+   * The linked Issue's body uses formatting Envision can't keep, so the
+   * description may only be edited on GitHub (setu.api.task.description_edit_on_github).
+   */
+  description_edit_on_github?: boolean
   project: string | null
   project_name: string | null
   /** The Task it is a Subtask of, or null. */

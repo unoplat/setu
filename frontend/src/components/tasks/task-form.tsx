@@ -20,6 +20,7 @@ import {
   RailEnd,
 } from "@/components/record-detail"
 import type { AutosaveListeners, ConflictChoice } from "@/lib/autosave"
+import { EDIT_ON_GITHUB_MESSAGE } from "@/lib/github"
 import { dueHint, formatDay, useMilestones } from "@/lib/milestones"
 import { useModules } from "@/lib/modules"
 import { directParent, type TaskDetail } from "@/lib/tasks"
@@ -379,6 +380,12 @@ export const TaskForm = withForm({
                 saveCommand="task.save"
                 save={descriptionSave}
                 publicImagesOnly={publicImagesOnly}
+                flavour="github"
+                readOnlyReason={
+                  task.description_edit_on_github
+                    ? EDIT_ON_GITHUB_MESSAGE
+                    : null
+                }
               />
             )}
           </form.Field>

@@ -330,6 +330,7 @@ doc_events = {
 	"Comment": {
 		"before_validate": "setu.api.media.store_comment_images",
 		"validate": [
+			"setu.github.comments.guard_github_comment_edit",
 			"setu.api.timeline.validate_quote",
 			"setu.api.timeline.validate_mentions",
 		],
@@ -339,6 +340,7 @@ doc_events = {
 			"setu.api.media.prune_comment_images_on_update",
 		],
 		"on_trash": [
+			"setu.github.comments.guard_github_comment_delete",
 			"setu.api.timeline.release_quotes",
 			"setu.github.comments.on_comment_trash",
 		],

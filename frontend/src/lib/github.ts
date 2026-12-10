@@ -1,6 +1,13 @@
 import { useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
+/**
+ * Why a Task's description or a synced comment may only be edited on GitHub:
+ * GitHub's copy uses formatting Envision can't keep (setu.github.convert.blocks_edit).
+ */
+export const EDIT_ON_GITHUB_MESSAGE =
+  "Edit this on GitHub; it uses formatting Envision can't keep"
+
 export interface GitHubInstallation {
   name: string
   account_login: string

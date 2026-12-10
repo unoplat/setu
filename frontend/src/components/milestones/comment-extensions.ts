@@ -3,7 +3,10 @@ import { Placeholder } from "@tiptap/extensions"
 import { ReactRenderer } from "@tiptap/react"
 import { Mention } from "reactjs-tiptap-editor/mention"
 
-import { descriptionExtensions } from "@/components/create-project/description-extensions"
+import {
+  extensionsFor,
+  type EditorFlavour,
+} from "@/components/create-project/description-extensions"
 import type { FrappeConfig } from "frappe-react-sdk"
 
 import {
@@ -12,7 +15,8 @@ import {
   type MentionListProps,
 } from "./mention-list"
 
-// The comment box on 06d: the description editor's extensions, plus @mentions
+// The comment box on 06d: the description editor's extensions (the GitHub
+// set on Tasks), plus @mentions
 // in the shape Frappe reads. Tiptap's Mention writes
 // `<span class="mention" data-id="…">`, and Frappe's Comment.after_insert
 // runs `notify_mentions`, which picks the user ids out of exactly that
@@ -111,7 +115,10 @@ function renderMentionList(lookupFailed: (query: string) => boolean) {
 
 /** Built once per editor, around a search that `@` calls as the user types. */
 export function commentExtensions(
-  search: (query: string) => Promise<MentionSuggestion[]>
+  search: (query: string) => Promise<MentionSuggestion[]>,
+  placeholder = "Add a comment… Type / for formatting, @ to mention",
+  /** `github` on Tasks: only what a GitHub comment draws. */
+  flavour: EditorFlavour = "full"
 ) {
   // The query whose search last failed, for the list to report it. A search
   // that a newer keystroke superseded (`signal.aborted`) changes nothing.
@@ -119,12 +126,12 @@ export function commentExtensions(
 
   return [
     // Replaced below: the prompt differs, and ⌘↵ posts instead of breaking.
-    ...descriptionExtensions.filter(
+    ...extensionsFor(flavour).filter(
       (extension) =>
         extension.name !== "placeholder" && extension.name !== "hardBreak"
     ),
     Placeholder.configure({
-      placeholder: "Add a comment… Type / for formatting, @ to mention",
+      placeholder,
     }),
     // HardBreak binds Mod-Enter and Shift-Enter; keep only Shift-Enter so
     // the "milestone.comment" command gets ⌘↵.

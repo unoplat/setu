@@ -1,10 +1,11 @@
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBlockquote } from "reactjs-tiptap-editor/blockquote"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
 import { RichTextBubbleCodeBlock } from "reactjs-tiptap-editor/bubble/codeblock"
 import { RichTextBubbleColumns } from "reactjs-tiptap-editor/bubble/columns"
+import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
 import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
 import { RichTextBubbleImage } from "reactjs-tiptap-editor/bubble/media"
 import { RichTextBubbleTable } from "reactjs-tiptap-editor/bubble/table"
@@ -23,6 +24,7 @@ import { RichTextRedo, RichTextUndo } from "reactjs-tiptap-editor/history"
 import { RichTextHorizontalRule } from "reactjs-tiptap-editor/horizontalrule"
 import { RichTextIndent } from "reactjs-tiptap-editor/indent"
 import { RichTextItalic } from "reactjs-tiptap-editor/italic"
+import { RichTextKatex } from "reactjs-tiptap-editor/katex"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
 import { RichTextMoreMark } from "reactjs-tiptap-editor/moremark"
 import { RichTextOrderedList } from "reactjs-tiptap-editor/orderedlist"
@@ -48,13 +50,17 @@ import { useTheme } from "@/components/theme-provider"
 import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
 
-import { buildDescriptionEditorOptions } from "./description-extensions"
+import {
+  buildDescriptionEditorOptions,
+  type EditorFlavour,
+} from "./description-extensions"
 import {
   editorDescription,
   replaceDocument,
   storedDescription,
 } from "./description-html"
-import { descriptionSlashCommands } from "./slash-commands"
+import { GitHubMarkButtons, TableColumnAlignButtons } from "./github-toolbar"
+import { descriptionSlashCommands, githubSlashCommands } from "./slash-commands"
 
 // The description field of the Create Project form, in both of its layouts:
 // a bordered box in the compact dialog and the full writing surface of Paper's
@@ -78,6 +84,24 @@ const selectionControls = (
   </>
 )
 
+// GitHub has no text colour, and one highlight colour.
+function GitHubSelectionControls({ editor }: { editor: Editor }) {
+  return (
+    <>
+      <RichTextBold />
+      <RichTextItalic />
+      <RichTextUnderline />
+      <RichTextStrike />
+      <RichTextCode />
+      <GitHubMarkButtons editor={editor} />
+      <RichTextLink />
+    </>
+  )
+}
+
+// Merged cells have no Markdown; GitHub's tables are a plain grid.
+const GITHUB_HIDDEN_TABLE_ACTIONS = ["mergeCells", "splitCells"]
+
 export default function DescriptionEditor({
   value,
   revision = 0,
@@ -91,6 +115,7 @@ export default function DescriptionEditor({
   publicImagesOnly = false,
   privateImagesOnly = false,
   publicImagesReason,
+  flavour = "full",
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -123,14 +148,20 @@ export default function DescriptionEditor({
   privateImagesOnly?: boolean
   /** Optional explanation shown in image/drawing dialogs when `publicImagesOnly` is set. */
   publicImagesReason?: string
+  /**
+   * `github` for Tasks: only what a GitHub Issue draws (githubExtensions).
+   * Fixed for the editor's life.
+   */
+  flavour?: EditorFlavour
 }) {
+  const github = flavour === "github"
   const { resolvedTheme } = useTheme()
 
   // `value` follows every keystroke, but it only seeds the document: handing
   // the live value back to useEditor would re-apply the options on each render.
   const [initialContent] = React.useState(() => editorDescription(value))
   const [editorOptions] = React.useState(() =>
-    buildDescriptionEditorOptions({ plain, placeholder })
+    buildDescriptionEditorOptions({ plain, placeholder, flavour })
   )
   // Fixed for the editor's life, like the content: new options on a later
   // render would be re-applied to the editor.
@@ -231,13 +262,23 @@ export default function DescriptionEditor({
             <RichTextStrike />
             <RichTextMoreMark />
             <RichTextCode />
-            <RichTextColor />
-            <RichTextHighlight />
+            {github ? (
+              <GitHubMarkButtons editor={editor} />
+            ) : (
+              <>
+                <RichTextColor />
+                <RichTextHighlight />
+              </>
+            )}
             <RichTextEmoji />
             <span className="envision-rte-separator" />
-            <RichTextAlign />
-            <RichTextIndent />
-            <span className="envision-rte-separator" />
+            {github ? null : (
+              <>
+                <RichTextAlign />
+                <RichTextIndent />
+                <span className="envision-rte-separator" />
+              </>
+            )}
             <RichTextBulletList />
             <RichTextOrderedList />
             <RichTextTaskList />
@@ -249,7 +290,14 @@ export default function DescriptionEditor({
             <RichTextHorizontalRule />
             <RichTextCodeBlock />
             <RichTextTable />
-            <RichTextColumn />
+            {github ? (
+              <>
+                <TableColumnAlignButtons editor={editor} />
+                <RichTextKatex />
+              </>
+            ) : (
+              <RichTextColumn />
+            )}
             <RichTextDetails />
           </div>
         ) : null}
@@ -274,14 +322,33 @@ export default function DescriptionEditor({
               : undefined
           }
         />
-        <RichTextBubbleText buttonBubble={selectionControls} />
+        <RichTextBubbleText
+          buttonBubble={
+            github ? (
+              <GitHubSelectionControls editor={editor} />
+            ) : (
+              selectionControls
+            )
+          }
+        />
         <RichTextBubbleLink />
         <RichTextBubbleImage />
         <ExcalidrawImageBubble editor={editor} />
-        <RichTextBubbleTable />
-        <RichTextBubbleColumns />
+        {github ? (
+          <>
+            <RichTextBubbleTable hiddenActions={GITHUB_HIDDEN_TABLE_ACTIONS} />
+            <RichTextBubbleKatex />
+          </>
+        ) : (
+          <>
+            <RichTextBubbleTable />
+            <RichTextBubbleColumns />
+          </>
+        )}
         <RichTextBubbleCodeBlock />
-        <SlashCommandList commandList={descriptionSlashCommands} />
+        <SlashCommandList
+          commandList={github ? githubSlashCommands : descriptionSlashCommands}
+        />
       </RichTextProvider>
       <EditorImageDialog
         editor={editor}
