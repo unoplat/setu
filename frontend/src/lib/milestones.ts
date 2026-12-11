@@ -95,15 +95,20 @@ export interface DueMilestone extends Milestone {
   project_name: string
 }
 
+/** As many as list_due_milestones returns, so Home can group them. */
+const DUE_MILESTONES_LIMIT = 20
+
 /**
- * The four open milestones due soonest (overdue first), on every
+ * The 20 open milestones due soonest (overdue first), on every
  * Envision-enabled Project the user can read, or only on `projects` when it
  * has any (setu.api.milestone.list_due_milestones).
  */
 export function useDueMilestones(projects: readonly string[]) {
   return useFrappeGetQuery<{ message: DueMilestone[] }>(
     "setu.api.milestone.list_due_milestones",
-    projects.length ? { projects: JSON.stringify(projects) } : undefined,
+    projects.length
+      ? { projects: JSON.stringify(projects), limit: DUE_MILESTONES_LIMIT }
+      : { limit: DUE_MILESTONES_LIMIT },
     queryKeys.milestones.due(projects)
   )
 }
