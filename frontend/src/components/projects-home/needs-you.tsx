@@ -1,44 +1,63 @@
+import type * as React from "react"
 import { Link } from "@tanstack/react-router"
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
+import type { FrappeError } from "frappe-react-sdk"
 import { CheckIcon } from "lucide-react"
 
-import { ProjectChip } from "@/components/projects-home/project-chip"
+import { ProjectGroup } from "@/components/app-ui/project-group"
+import { REASON_STYLE } from "@/components/projects-home/needs-you-reason"
 import { RelativeTime } from "@/components/relative-time"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import { inboxLink } from "@/lib/inbox"
 import {
-  isTaskLate,
   type NeedsYouGroups,
-  type NeedsYouInboxRecord,
-  type NeedsYouTask,
+  type NeedsYouItem,
+  type NeedsYouProject,
+  type NeedsYouReason,
 } from "@/lib/needs-you"
-import { statusTitle } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
-import type { FrappeError } from "frappe-react-sdk"
+
+/** A Project header's dots, in the chips' order. */
+const SUMMARY_ORDER: readonly NeedsYouReason[] = [
+  "overdue",
+  "due-soon",
+  "review",
+  "blocked",
+]
 
 /**
- * "Needs you" (Paper: C1b · Home — All projects): the user's own work across
- * Projects, most urgent first, in three groups. Each row keeps its ID, title,
- * Project and date in fixed slots so the columns line up. Empty groups are
- * left out; with nothing at all, a calm "all caught up".
+ * "Needs you" (Paper: Envision-Erpnext, Home — Needs you): the rows of the
+ * reason picked, grouped under a collapsible header for each Project, most
+ * urgent Project first. On a desktop the list scrolls inside a fixed height;
+ * on a phone the page scrolls. With nothing at all, a calm "all caught up".
  */
 export function NeedsYouList({
   groups,
   isLoading,
   error,
-  projectTitles,
+  reason,
 }: {
   groups: NeedsYouGroups
   isLoading: boolean
   error: FrappeError | null
-  projectTitles: ReadonlyMap<string, string>
+  /** The reason chip picked; with none of its rows, a quiet line says so. */
+  reason: NeedsYouReason | "all"
 }) {
+  const isMobile = useIsMobile()
   if (isLoading) return <NeedsYouSkeleton />
   if (error) {
     return (
       <p role="alert" className="text-compact text-destructive">
         Couldn&apos;t load what needs you: {frappeErrorMessage(error)}
+      </p>
+    )
+  }
+  if (groups.total === 0 && reason !== "all") {
+    return (
+      <p className="py-4 text-compact text-muted-foreground">
+        No {REASON_STYLE[reason].label.toLowerCase()} tasks right now.
       </p>
     )
   }
@@ -56,238 +75,153 @@ export function NeedsYouList({
             You&apos;re all caught up
           </p>
           <p className="text-compact text-muted-foreground">
-            No overdue, waiting or upcoming tasks. New items show up here
-            first.
+            Nothing overdue, due soon, waiting on your review or blocked. New
+            items show up here first.
           </p>
         </div>
       </div>
     )
   }
-  return (
-    <div className="flex flex-col gap-6">
-      {groups.urgent.length ? (
-        <Group
-          id="needs-you-urgent"
-          title="Overdue & due today"
-          dotClassName="bg-destructive"
-          count={groups.urgent.length}
+  const content = (
+    <div className="flex flex-col gap-3 md:pe-3.5">
+      {groups.projects.map((group) => (
+        <ProjectGroup
+          key={group.project}
+          list="needs-you"
+          project={group.project}
+          title={group.title}
+          count={group.items.length}
+          summary={<ReasonSummary counts={group.counts} />}
         >
-          {groups.urgent.map((entry) => (
-            <TaskRow key={entry.task.name} entry={entry} />
-          ))}
-        </Group>
-      ) : null}
-      {groups.waiting.length ? (
-        <Group
-          id="needs-you-waiting"
-          title="Waiting on you"
-          dotClassName="bg-sidebar-primary"
-          count={groups.waiting.length}
-        >
-          {groups.waiting.map((entry) => (
-            <InboxRow
-              key={entry.item.name}
-              entry={entry}
-              projectTitles={projectTitles}
-            />
-          ))}
-        </Group>
-      ) : null}
-      {groups.later.length ? (
-        <Group
-          id="needs-you-later"
-          title="Later this week"
-          dotClassName="bg-muted-foreground"
-          count={groups.later.length}
-        >
-          {groups.later.map((entry) => (
-            <TaskRow key={entry.task.name} entry={entry} />
-          ))}
-        </Group>
-      ) : null}
+          <ul>
+            {group.items.map((item) => (
+              <NeedsYouRow key={item.name} item={item} />
+            ))}
+          </ul>
+        </ProjectGroup>
+      ))}
     </div>
   )
+  if (isMobile) return content
+  return <ScrollArea className="h-140">{content}</ScrollArea>
 }
 
-function Group({
-  id,
-  title,
-  dotClassName,
-  count,
-  children,
-}: {
-  id: string
-  title: string
-  dotClassName: string
-  count: number
-  children: React.ReactNode
-}) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col">
-      <h3
-        id={id}
-        className="flex h-7 items-center gap-2 border-b pb-1 text-compact"
-      >
-        <span
-          aria-hidden="true"
-          className={cn("size-1.5 shrink-0 rounded-full", dotClassName)}
-        />
-        <span className="font-semibold text-foreground">{title}</span>
-        <span className="text-muted-foreground tabular-nums">{count}</span>
-      </h3>
-      <ul>{children}</ul>
-    </section>
-  )
+/** "● 2 ● 1": each reason's count in its colour, zero left out. */
+function ReasonSummary({ counts }: { counts: NeedsYouProject["counts"] }) {
+  return SUMMARY_ORDER.filter((reason) => counts[reason] > 0).map((reason) => (
+    <span
+      key={reason}
+      className="flex items-center gap-1 tabular-nums"
+      title={REASON_STYLE[reason].label}
+    >
+      <ReasonDot reason={reason} />
+      {counts[reason]}
+      <span className="sr-only"> {REASON_STYLE[reason].label}</span>
+    </span>
+  ))
 }
 
-// Desktop: ID, title and reason, Project, date in fixed columns. Phone: the
-// title and reason, then a meta line with the ID, Project and date in fixed
-// slots, so the columns still line up row to row.
-const ROW_CLASS =
-  "grid min-h-13 grid-cols-[--spacing(17)_minmax(0,1fr)_--spacing(27.5)_--spacing(21)] items-center gap-x-3.5 border-b py-2 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset max-md:grid-cols-[--spacing(16)_minmax(0,1fr)_--spacing(22)] max-md:gap-x-3 max-md:py-3.5"
-
-function Row({
-  id,
-  title,
+export function ReasonDot({
   reason,
-  chip,
-  date,
+  className,
 }: {
-  id: string
-  title: string
-  reason: string
-  chip: React.ReactNode
-  date: React.ReactNode
+  reason: NeedsYouReason
+  className?: string
 }) {
   return (
-    <>
-      <span className="flex min-w-0 flex-col gap-0.5 md:col-start-2 md:row-start-1 max-md:col-span-3">
-        <span className="truncate text-sm font-medium text-foreground max-md:line-clamp-2 max-md:text-subtitle max-md:whitespace-normal">
-          {title}
-        </span>
-        <span className="truncate text-xs text-muted-foreground max-md:text-compact">
-          {reason}
-        </span>
-      </span>
-      <span className="truncate font-mono text-xs text-muted-foreground md:col-start-1 md:row-start-1 max-md:flex max-md:h-6 max-md:items-end">
-        {id}
-      </span>
-      <span className="min-w-0 max-md:flex max-md:h-6 max-md:items-end">
-        {chip}
-      </span>
-      <span className="text-right text-xs font-medium whitespace-nowrap max-md:flex max-md:h-6 max-md:items-end max-md:justify-end">
-        {date}
-      </span>
-    </>
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-2 shrink-0 rounded-full bg-current",
+        REASON_STYLE[reason].text,
+        className
+      )}
+    />
   )
 }
 
-function TaskRow({ entry }: { entry: NeedsYouTask }) {
-  const { task, due } = entry
-  const late = isTaskLate(task)
-  const reason = ["Assigned to you", statusTitle(task.status)]
-  if (task.status === "Overdue") reason.pop()
-  if (task.milestone_subject) reason.push(`holds up ${task.milestone_subject}`)
+function NeedsYouRow({ item }: { item: NeedsYouItem }) {
   return (
     <li>
       <Link
         to="/projects/$name/tasks/$task"
-        params={{ name: task.project, task: task.name }}
-        className={ROW_CLASS}
+        params={{ name: item.project, task: item.name }}
+        className="flex min-h-13 items-start justify-between gap-4 border-b py-2.5 ps-1 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset max-md:gap-3 max-md:py-3"
       >
-        <Row
-          id={task.name}
-          title={task.subject}
-          reason={reason.join(" · ")}
-          chip={
-            <ProjectChip project={task.project} title={task.project_name} />
-          }
-          date={<DueDate due={due} late={late} />}
-        />
+        <span className="flex min-w-0 grow basis-0 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground max-md:text-subtitle">
+            {item.title}
+          </span>
+          <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground max-md:text-compact">
+            <span className="shrink-0 font-mono">{item.name}</span>
+            {item.context ? (
+              <span className="truncate">· {item.context}</span>
+            ) : null}
+          </span>
+        </span>
+        <ReasonLabel item={item} />
       </Link>
     </li>
   )
 }
 
-/** "2 days late", "Today", "Thu, Dec 10". */
-function DueDate({ due, late }: { due: string; late: boolean }) {
-  const days = differenceInCalendarDays(parseISO(due), new Date())
-  const text = late
-    ? days === -1
-      ? "1 day late"
-      : days < 0
-        ? `${-days} days late`
-        : "Late"
-    : days === 0
-      ? "Today"
-      : days === 1
-        ? "Tomorrow"
-        : format(parseISO(due), "EEE, MMM d")
+/** The reason's icon and label, in its colour, with its detail under it. */
+function ReasonLabel({ item }: { item: NeedsYouItem }) {
+  const style = REASON_STYLE[item.reason]
+  const Icon = style.icon
+  let label: React.ReactNode = style.label
+  let detail: React.ReactNode = null
+  if (item.reason === "overdue") {
+    label = lateText(item.due)
+  } else if (item.reason === "due-soon") {
+    label = dueText(item.due)
+  } else if (item.reason === "blocked" && item.since) {
+    const days = differenceInCalendarDays(new Date(), new Date(item.since))
+    detail =
+      days < 1 ? "since today" : `for ${days} ${days === 1 ? "day" : "days"}`
+  } else if (item.reason === "review" && item.requestedBy && item.requestedAt) {
+    detail = (
+      <>
+        {item.requestedBy.split(" ")[0]} ·{" "}
+        <RelativeTime value={item.requestedAt} />
+      </>
+    )
+  }
   return (
-    <time
-      dateTime={due}
-      className={cn(
-        late
-          ? "text-destructive"
-          : days === 0
-            ? "text-warning"
-            : "text-muted-foreground"
-      )}
-    >
-      {text}
-    </time>
+    <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+      <span
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-medium whitespace-nowrap",
+          style.text
+        )}
+      >
+        <Icon aria-hidden="true" className="size-3.5" />
+        {label}
+      </span>
+      {detail ? (
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
+          {detail}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
-function InboxRow({
-  entry,
-  projectTitles,
-}: {
-  entry: NeedsYouInboxRecord
-  projectTitles: ReadonlyMap<string, string>
-}) {
-  const { item, mentioned } = entry
-  const { record } = item
-  const link = inboxLink(record)
-  const actor = item.actor?.full_name || item.actor?.name || "Someone"
-  const reason = mentioned
-    ? `${actor} mentioned you`
-    : item.type === "Assignment"
-      ? `${actor} assigned you`
-      : item.summary
-  const projectTitle =
-    record.project_title ??
-    (record.project ? projectTitles.get(record.project) : undefined)
-  const row = (
-    <Row
-      id={
-        record.kind === "task" || record.kind === "milestone" ? record.name : ""
-      }
-      title={record.title ?? record.name}
-      reason={reason}
-      chip={
-        record.project && projectTitle ? (
-          <ProjectChip project={record.project} title={projectTitle} />
-        ) : null
-      }
-      date={
-        <span className="font-normal text-muted-foreground">
-          <RelativeTime value={item.creation} />
-        </span>
-      }
-    />
-  )
-  return (
-    <li>
-      {link ? (
-        <Link {...link} className={ROW_CLASS}>
-          {row}
-        </Link>
-      ) : (
-        <div className={ROW_CLASS}>{row}</div>
-      )}
-    </li>
-  )
+/** "30 days late", "1 day late"; "Late" without a due date. */
+function lateText(due: string | null): string {
+  if (!due) return "Late"
+  const days = -differenceInCalendarDays(parseISO(due), new Date())
+  if (days <= 0) return "Late"
+  return `${days} ${days === 1 ? "day" : "days"} late`
+}
+
+/** "Due today", "Due tomorrow", "Due Thu, Dec 10". */
+function dueText(due: string | null): string {
+  if (!due) return "Due soon"
+  const days = differenceInCalendarDays(parseISO(due), new Date())
+  if (days <= 0) return "Due today"
+  if (days === 1) return "Due tomorrow"
+  return `Due ${format(parseISO(due), "EEE, MMM d")}`
 }
 
 const SKELETON_ROWS = [0, 1, 2, 3]
@@ -299,9 +233,8 @@ function NeedsYouSkeleton() {
       {SKELETON_ROWS.map((row) => (
         <div
           key={row}
-          className="flex min-h-13 items-center gap-3.5 border-b py-2 max-md:py-3.5"
+          className="flex min-h-13 items-center gap-3.5 border-b py-2 ps-6 max-md:py-3.5"
         >
-          <Skeleton className="h-3 w-14 max-md:hidden" />
           <span className="flex grow flex-col gap-1.5">
             <Skeleton className="h-3.5 w-56 max-w-full" />
             <Skeleton className="h-3 w-32" />

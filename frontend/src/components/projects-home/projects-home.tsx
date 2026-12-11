@@ -4,9 +4,12 @@ import { ForYou } from "@/components/projects-home/for-you"
 import { Greeting, GreetingSkeleton } from "@/components/projects-home/greeting"
 import { MilestonesDue } from "@/components/projects-home/milestones-due"
 import { NeedsYouList } from "@/components/projects-home/needs-you"
-import { NeedsYouHeader } from "@/components/projects-home/needs-you-header"
+import {
+  NeedsYouHeader,
+  type NeedsYouReasonFilter,
+} from "@/components/projects-home/needs-you-header"
 import { useDueMilestones } from "@/lib/milestones"
-import { useNeedsYou } from "@/lib/needs-you"
+import { filterNeedsYouByReason, useNeedsYou } from "@/lib/needs-you"
 import { useBlockedTaskCount, type ProjectSummary } from "@/lib/projects"
 
 const NO_PROJECTS: readonly string[] = []
@@ -34,9 +37,14 @@ export function ProjectsHome({
   const { data: blocked } = useBlockedTaskCount()
   const { data: allDue } = useDueMilestones(NO_PROJECTS)
   const needsYou = useNeedsYou(selected)
-  const projectTitles = React.useMemo(
-    () => new Map((projects ?? []).map((p) => [p.name, p.project_name])),
-    [projects]
+  const [reason, setReason] = React.useState<NeedsYouReasonFilter>("all")
+  const shown = React.useMemo(
+    () => filterNeedsYouByReason(needsYou.groups, reason),
+    [needsYou.groups, reason]
+  )
+  const shownProjects = React.useMemo(
+    () => shown.projects.map((group) => group.project),
+    [shown]
   )
 
   return (
@@ -72,12 +80,15 @@ export function ProjectsHome({
             projects={projects ?? []}
             selected={selected}
             onSelectedChange={onSelectedChange}
+            reason={reason}
+            onReasonChange={setReason}
+            shownProjects={shownProjects}
           />
           <NeedsYouList
-            groups={needsYou.groups}
+            groups={shown}
             isLoading={needsYou.isLoading}
             error={needsYou.error}
-            projectTitles={projectTitles}
+            reason={reason}
           />
         </section>
         <div className="w-95 shrink-0 max-lg:w-auto">

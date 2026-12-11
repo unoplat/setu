@@ -1,9 +1,13 @@
-import { useCallback, useId } from "react"
+import { useCallback, useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import type { FrappeError } from "frappe-react-sdk"
 import { CheckCheckIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import {
+  CollapseAllButton,
+  ProjectGroup,
+} from "@/components/app-ui/project-group"
 import { InboxEmpty, InboxLoadError } from "@/components/inbox/inbox-empty"
 import { InboxFilters } from "@/components/inbox/inbox-filters"
 import { InboxRow, InboxRowSkeleton } from "@/components/inbox/inbox-row"
@@ -37,10 +41,9 @@ import {
 } from "@/lib/inbox-store"
 
 // Paper 10c: the Inbox, the signed-in user's Notification Log rows on
-// Envision records (lib/inbox.ts), one row per notification. The rows come
-// unread first, then newest first, so the Unread and Earlier sections are
-// the list cut where the read rows start, never re-sorted. Paper 10b is its
-// empty state.
+// Envision records (lib/inbox.ts), one row per notification, grouped under a
+// collapsible header for each Project (Paper: Envision-Erpnext, "Project
+// groups"), newest first inside each. Paper 10b is its empty state.
 
 const SKELETON_ROWS = [0, 1, 2, 3]
 
@@ -150,11 +153,48 @@ export function InboxPage() {
   )
 }
 
+/** One Project's loaded rows, newest first; `project` null for none. */
+interface InboxGroup {
+  project: string | null
+  title: string
+  items: InboxItem[]
+  unread: number
+}
+
+/**
+ * The loaded rows by Project, newest first in each: the server sends them
+ * unread first, which the groups' "N new" now says instead. Projects come in
+ * the order of their newest row; rows on no Project go last.
+ */
+function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
+  const sorted = [...items].sort((a, b) => b.creation.localeCompare(a.creation))
+  const groups = new Map<string, InboxGroup>()
+  for (const item of sorted) {
+    const { project, project_title } = item.record
+    const key = project ?? ""
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        project,
+        title: project ? (project_title ?? project) : "No project",
+        items: [],
+        unread: 0,
+      }
+      groups.set(key, group)
+    }
+    group.items.push(item)
+    if (!item.read) group.unread += 1
+  }
+  return [...groups.values()].sort(
+    (a, b) => Number(a.project === null) - Number(b.project === null)
+  )
+}
+
 /**
  * The rows, or what stands in for them: skeletons while the first page loads,
- * the error when it fails, the empty state when nothing matches. The rows come
- * unread first, so the two sections are the list cut where the read rows
- * start. "Load more" waits on the page it asked for, the one still missing.
+ * the error when it fails, the empty state when nothing matches. The rows
+ * loaded so far are grouped by Project, so "Load more" can grow a group or
+ * add one. "Load more" waits on the page it asked for, the one still missing.
  */
 function InboxBody({
   pages,
@@ -175,6 +215,10 @@ function InboxBody({
   onLoadMore: () => void
   onMarkRead: (record: InboxRecord) => void
 }) {
+  const groups = useMemo(
+    () => (pages ? groupByProject(inboxItems(pages)) : []),
+    [pages]
+  )
   if (!pages) {
     // A retry after a failure shows the skeletons again until it answers.
     return error && !loading ? (
@@ -187,20 +231,39 @@ function InboxBody({
       </div>
     )
   }
-  const items = inboxItems(pages)
-  if (!items.length) return <InboxEmpty filtered={filtered} />
+  if (!groups.length) return <InboxEmpty filtered={filtered} />
   return (
-    <div className="flex flex-col gap-8">
-      <InboxSection
-        label="Unread"
-        items={items.filter((item) => !item.read)}
-        onMarkRead={onMarkRead}
-      />
-      <InboxSection
-        label="Earlier"
-        items={items.filter((item) => item.read)}
-        onMarkRead={onMarkRead}
-      />
+    <div className="flex flex-col gap-4">
+      {groups.length > 1 ? (
+        <div className="-mt-4 flex justify-end">
+          <CollapseAllButton
+            list="inbox"
+            projects={groups.map((group) => group.project ?? "")}
+          />
+        </div>
+      ) : null}
+      {groups.map((group) => (
+        <ProjectGroup
+          key={group.project ?? ""}
+          list="inbox"
+          project={group.project}
+          title={group.title}
+          count={group.items.length}
+          summary={
+            group.unread ? (
+              <span className="font-medium text-sidebar-primary">
+                {group.unread} new
+              </span>
+            ) : null
+          }
+        >
+          <div role="list" className="flex flex-col gap-1 pt-1">
+            {group.items.map((item) => (
+              <InboxRow key={item.name} item={item} onMarkRead={onMarkRead} />
+            ))}
+          </div>
+        </ProjectGroup>
+      ))}
       {inboxHasMore(pages) ? (
         <div className="flex justify-center pt-2">
           <Button
@@ -215,34 +278,5 @@ function InboxBody({
         </div>
       ) : null}
     </div>
-  )
-}
-
-/** 10c's "Unread Group" and "Earlier Group"; left out when empty. */
-function InboxSection({
-  label,
-  items,
-  onMarkRead,
-}: {
-  label: string
-  items: readonly InboxItem[]
-  onMarkRead: (record: InboxRecord) => void
-}) {
-  const headingId = useId()
-  if (!items.length) return null
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-1">
-      <h2
-        id={headingId}
-        className="px-3 pb-2 text-xs font-medium tracking-wider text-muted-foreground uppercase"
-      >
-        {label}
-      </h2>
-      <div role="list" className="flex flex-col gap-1">
-        {items.map((item) => (
-          <InboxRow key={item.name} item={item} onMarkRead={onMarkRead} />
-        ))}
-      </div>
-    </section>
   )
 }

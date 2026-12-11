@@ -1,7 +1,12 @@
+import * as React from "react"
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
 import { Link } from "@tanstack/react-router"
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
 
+import {
+  CollapseAllButton,
+  ProjectGroup,
+} from "@/components/app-ui/project-group"
 import { ProgressIndicator, ProgressTrack } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDueMilestones, type DueMilestone } from "@/lib/milestones"
@@ -13,62 +18,122 @@ const NEAR_DAYS = 7
 
 const SKELETON_ROWS = [0, 1, 2]
 
+/** One Project's milestones, soonest first. */
+interface MilestoneGroup {
+  project: string
+  title: string
+  milestones: DueMilestone[]
+}
+
+/** The milestones by Project, in the order their soonest one comes. */
+function groupByProject(milestones: readonly DueMilestone[]): MilestoneGroup[] {
+  const groups = new Map<string, MilestoneGroup>()
+  for (const milestone of milestones) {
+    let group = groups.get(milestone.project)
+    if (!group) {
+      group = {
+        project: milestone.project,
+        title: milestone.project_name,
+        milestones: [],
+      }
+      groups.set(milestone.project, group)
+    }
+    group.milestones.push(milestone)
+  }
+  return [...groups.values()]
+}
+
 /**
- * "Milestones due" (Paper: C1b · Home — All projects, right rail): the four
+ * "Milestones due" (Paper: Envision-Erpnext, Home — Milestones due): the
  * open milestones due soonest on the picked Projects (every Project with
- * none), each with a calendar date, how far off it is, its Project and
- * progress (linked Tasks Done, as the Milestones page counts them). "All
- * milestones" opens one Project's list, so it shows only with exactly one
- * Project picked.
+ * none), under a collapsible header for each Project, each with a calendar
+ * date, how far off it is, and progress (linked Tasks Done, as the
+ * Milestones page counts them). "All milestones" opens one Project's list,
+ * so it shows only with exactly one Project picked.
  */
 export function MilestonesDue({ projects }: { projects: readonly string[] }) {
   const { data, isLoading, error } = useDueMilestones(projects)
-  const milestones = data?.message ?? []
+  const groups = React.useMemo(
+    () => groupByProject(data?.message ?? []),
+    [data]
+  )
+  const total = data?.message.length ?? 0
   const [only] = projects
-  if (!isLoading && (error || milestones.length === 0)) return null
+  if (!isLoading && (error || total === 0)) return null
   return (
     <section
       aria-labelledby="milestones-due-heading"
       className="flex flex-col gap-1"
     >
-      <div className="flex items-baseline justify-between gap-3 pb-2 max-md:h-11 max-md:items-center max-md:pb-0">
-        <h2
-          id="milestones-due-heading"
-          className="text-subtitle font-semibold text-foreground max-md:text-xl/6 max-md:font-bold max-md:tracking-tight"
-        >
-          Milestones due
-        </h2>
-        {projects.length === 1 && only !== undefined ? (
-          <Link
-            to="/projects/$name/milestones"
-            params={{ name: only }}
-            className="rounded-sm text-compact font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex max-md:h-11 max-md:items-center max-md:ps-3 max-md:text-sm dark:text-sidebar-primary"
+      <div className="flex items-start justify-between gap-3 pb-2 max-md:pb-1">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2
+            id="milestones-due-heading"
+            className="text-subtitle font-semibold text-foreground max-md:flex max-md:h-11 max-md:items-center max-md:text-xl/6 max-md:font-bold max-md:tracking-tight"
           >
-            All milestones
-          </Link>
-        ) : null}
+            Milestones due
+          </h2>
+          <p className="text-xs text-muted-foreground max-md:text-compact">
+            {isLoading
+              ? "\u00a0"
+              : `${total} across ${groups.length} ${groups.length === 1 ? "project" : "projects"}, soonest first`}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {groups.length > 1 ? (
+            <CollapseAllButton
+              list="milestones-due"
+              projects={groups.map((group) => group.project)}
+            />
+          ) : null}
+          {projects.length === 1 && only !== undefined ? (
+            <Link
+              to="/projects/$name/milestones"
+              params={{ name: only }}
+              className="rounded-sm text-compact font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 max-md:flex max-md:h-11 max-md:items-center max-md:ps-3 max-md:text-sm dark:text-sidebar-primary"
+            >
+              All milestones
+            </Link>
+          ) : null}
+        </div>
       </div>
-      <ul className="flex flex-col">
-        {isLoading
-          ? SKELETON_ROWS.map((row) => (
-              <li
-                key={row}
-                aria-hidden="true"
-                className="flex items-center gap-3.5 border-t py-2.5"
-              >
-                <Skeleton className="size-13" />
-                <span className="flex grow flex-col gap-2">
-                  <Skeleton className="h-3.5 w-32" />
-                  <Skeleton className="h-3 w-full" />
-                </span>
-              </li>
-            ))
-          : milestones.map((milestone) => (
-              <li key={milestone.name} className="border-t">
-                <MilestoneRow milestone={milestone} />
-              </li>
-            ))}
-      </ul>
+      {isLoading ? (
+        <ul className="flex flex-col">
+          {SKELETON_ROWS.map((row) => (
+            <li
+              key={row}
+              aria-hidden="true"
+              className="flex items-center gap-3.5 border-t py-2.5"
+            >
+              <Skeleton className="size-13" />
+              <span className="flex grow flex-col gap-2">
+                <Skeleton className="h-3.5 w-32" />
+                <Skeleton className="h-3 w-full" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {groups.map((group) => (
+            <ProjectGroup
+              key={group.project}
+              list="milestones-due"
+              project={group.project}
+              title={group.title}
+              count={group.milestones.length}
+            >
+              <ul className="flex flex-col">
+                {group.milestones.map((milestone) => (
+                  <li key={milestone.name} className="border-t">
+                    <MilestoneRow milestone={milestone} />
+                  </li>
+                ))}
+              </ul>
+            </ProjectGroup>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
@@ -127,13 +192,6 @@ function MilestoneRow({ milestone }: { milestone: DueMilestone }) {
           </span>
         </span>
         <span className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={cn("size-2 shrink-0 rounded-xs", accent.fill)}
-          />
-          <span className="w-19 shrink-0 truncate text-xs text-muted-foreground">
-            {milestone.project_name}
-          </span>
           {/* The bar takes the Project's colour, so the vendored Progress
               (always a primary indicator) is composed from its parts. */}
           <ProgressPrimitive.Root
