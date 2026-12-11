@@ -1,3 +1,5 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import add as assign_to
@@ -673,7 +675,8 @@ def list_project_tasks(project: str) -> list[dict]:
 def list_my_tasks() -> list[dict]:
 	"""My tasks (CONTEXT.md): the Tasks assigned to the signed-in user on every
 	Envision-enabled Project they can read, as the Board lists them, each also
-	with its project and the titles of its Milestone and Module.
+	with its project, the titles of its Milestone and Module, and when its
+	Status last changed (``status_since``, Home's "Blocked for 6 days").
 
 	Assignment is read from ToDo (``ASSIGNED``), not ``_assign``, so a Done
 	Task stays on My tasks.
@@ -699,16 +702,44 @@ def list_my_tasks() -> list[dict]:
 	if not tasks or not projects:
 		return []
 	rows = board_tasks(
-		{"name": ["in", tasks], "project": ["in", list(projects)]}, [*TASK_LIST_FIELDS, "project"]
+		{"name": ["in", tasks], "project": ["in", list(projects)]},
+		[*TASK_LIST_FIELDS, "project", "modified"],
 	)
 	# The user can read these Tasks, so their Milestone and Module titles too.
 	milestones = titles("Task", "subject", {row.envision_milestone for row in rows})
 	modules = titles("Envision Module", "module_name", {row.envision_module for row in rows})
+	since = status_changed_at([row.name for row in rows])
 	for row in rows:
+		modified = row.pop("modified")
+		row["status_since"] = timestamp(since.get(row.name) or modified)
 		row["project_name"] = projects[row.project]
 		row["milestone_subject"] = milestones.get(row.envision_milestone)
 		row["module_name"] = modules.get(row.envision_module)
 	return rows
+
+
+def status_changed_at(tasks: list[str]) -> dict:
+	"""When each Task's Status last changed, from its Version rows (Task has
+	track_changes on, setup/property_setters.py), in one query. A Task whose
+	Status never changed since it was tracked has no entry."""
+	if not tasks:
+		return {}
+	since = {}
+	for version in frappe.get_all(
+		"Version",
+		filters={"ref_doctype": "Task", "docname": ["in", tasks], "data": ["like", '%"status"%']},
+		fields=["docname", "data", "creation"],
+		order_by="creation desc",
+	):
+		if version.docname in since:
+			continue
+		try:
+			changed = json.loads(version.data or "{}").get("changed") or []
+		except ValueError:
+			continue
+		if any(fieldname == "status" for fieldname, *_values in changed):
+			since[version.docname] = version.creation
+	return since
 
 
 def board_tasks(filters: dict, fields: list[str] = TASK_LIST_FIELDS) -> list[dict]:
