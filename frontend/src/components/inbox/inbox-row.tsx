@@ -193,13 +193,13 @@ function TypeTag({ type, read }: { type: string; read: boolean }) {
 
 /**
  * The Task's or milestone's Status with its Board icon, then the record's
- * kind and its Project, as "Open · Task · Customer Portal".
+ * kind, as "Open · Task". The Project is the group the row sits under.
  */
 function RecordMeta({ record }: { record: InboxRecord }) {
   const status =
     record.kind === "task" || record.kind === "milestone" ? record.status : null
   const column = status ? boardColumnOf(status) : undefined
-  const parts = [status, KIND_LABELS[record.kind], record.project_title].filter(
+  const parts = [status, KIND_LABELS[record.kind]].filter(
     (part): part is string => Boolean(part)
   )
   return (
