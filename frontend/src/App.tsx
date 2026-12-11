@@ -3,7 +3,11 @@ import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import { RouterProvider } from "@tanstack/react-router"
-import { FrappeProvider, type FrappeError } from "frappe-react-sdk"
+import {
+  FrappeProvider,
+  type FrappeConfig,
+  type FrappeError,
+} from "frappe-react-sdk"
 
 import { EnvisionLogo } from "@/components/envision-logo"
 import { Button } from "@/components/ui/button"
@@ -69,10 +73,54 @@ export function App() {
   )
 }
 
+// Hidden longer than Frappe's Socket.IO ping interval plus timeout (25 s +
+// 20 s): the connection may have died while the page was suspended without
+// the client noticing, since its timers were paused too.
+const STALE_SOCKET_AFTER_MS = 45_000
+
+type FrappeSocket = NonNullable<FrappeConfig["socket"]>
+
+/**
+ * Bring the realtime socket back when the page is shown again. Phones (an
+ * installed app on iOS most of all) suspend a background page, which can
+ * leave a socket that looks connected but no longer receives anything.
+ * Reconnecting fires each listener's `connect` handler, which refetches what
+ * was missed (src/lib/activity.ts, src/lib/inbox.ts, src/lib/members.ts).
+ */
+function useReconnectOnResume(
+  socket: FrappeSocket | undefined,
+  signedIn: boolean
+) {
+  useEffect(() => {
+    if (!socket || !signedIn) return
+    let hiddenAt: number | null =
+      document.visibilityState === "hidden" ? Date.now() : null
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt = Date.now()
+        return
+      }
+      const hiddenFor = hiddenAt === null ? 0 : Date.now() - hiddenAt
+      hiddenAt = null
+      if (!socket.connected) socket.connect()
+      else if (hiddenFor > STALE_SOCKET_AFTER_MS) {
+        socket.disconnect()
+        socket.connect()
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  }, [socket, signedIn])
+}
+
 function RouterWithAuth() {
   // Re-checked on window focus (useCurrentUser), so a session that ended
   // elsewhere clears `currentUser` and the next navigation hits the login
-  // redirect in `_authenticated`.
+  // redirect in `_authenticated`. TanStack Query's focus revalidation also
+  // fires on `visibilitychange`, which is what an installed app on iOS gets
+  // when it comes back from the app switcher.
   const { currentUser, isLoading: authLoading } = useCurrentUser()
   const {
     access,
@@ -123,6 +171,7 @@ function RouterWithAuth() {
       socket.disconnect()
     }
   }, [socket, currentUser, authLoading])
+  useReconnectOnResume(socket, Boolean(currentUser) && !authLoading)
 
   // Re-run the route guards once a new identity or Envision access state has
   // reached the router's context (RouterProvider applies it while rendering,
@@ -161,7 +210,6 @@ function RouterWithAuth() {
       />
     )
   }
-
   return (
     <RouterProvider
       router={router}
