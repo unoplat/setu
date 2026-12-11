@@ -72,7 +72,7 @@ export function RelatedTasks({
           <p className="text-compact text-muted-foreground">{emptyText}</p>
         </div>
       ) : (
-        <LinkedTaskTable project={project} tasks={tasks} />
+        <LinkedTaskTable project={project} tasks={tasks} canEdit={canAdd} />
       )}
 
       {canAdd ? (

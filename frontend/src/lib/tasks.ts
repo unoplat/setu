@@ -719,6 +719,132 @@ export function useMoveTask<T extends TaskSummary>(listKey: QueryKey) {
   )
 }
 
+/**
+ * One field edited in place on a Task's row (Paper 09n–09p and the mobile
+ * Subtasks list), as setu.api.task.update_task takes it. Only what is sent
+ * changes; `due_date: ""` clears it and `assignees: []` unassigns everyone.
+ */
+export interface TaskFieldPatch {
+  status?: BoardStatus
+  priority?: TaskPriority
+  /** "YYYY-MM-DD", or "" to clear. */
+  due_date?: string
+  /** Everyone assigned, as user ids. */
+  assignees?: string[]
+}
+
+function applyFieldPatch<T extends TaskSummary>(
+  task: T,
+  patch: TaskFieldPatch
+): T {
+  return {
+    ...task,
+    ...(patch.status !== undefined && { status: patch.status }),
+    ...(patch.priority !== undefined && { priority: patch.priority }),
+    ...(patch.due_date !== undefined && {
+      exp_end_date: patch.due_date || null,
+    }),
+    ...(patch.assignees !== undefined && { assignees: patch.assignees }),
+  }
+}
+
+/**
+ * Saves fields of one Task listed under `listKey`: shown at once, saved, and
+ * taken back if the save fails, as useMoveTask does for a drag.
+ *
+ * - Saves to one Task run one after another (a mutation `scope`), so two
+ *   quick edits, each sending the whole assignee list, land in order.
+ * - The cache is patched before anything is awaited, so a second click
+ *   builds on the first.
+ * - A failure puts back only the fields it changed, and only where they
+ *   still hold what it set; a later save that worked stays.
+ * - The list is refetched when the last save on it settles (TkDodo,
+ *   "Concurrent Optimistic Updates").
+ * Resolves to whether it was saved.
+ */
+/** `listKey` must keep its identity across renders (memoize it). */
+export function useUpdateTaskField<T extends TaskSummary>(listKey: QueryKey) {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  return React.useCallback(
+    async (task: T, patch: TaskFieldPatch): Promise<boolean> => {
+      const mutationKey = ["tasks", "update", ...listKey]
+      const before = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      queryClient.setQueryData<T[]>(listKey, (current) =>
+        current?.map((t) =>
+          t.name === task.name ? applyFieldPatch(t, patch) : t
+        )
+      )
+      const patched = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      void queryClient.cancelQueries({ queryKey: listKey })
+      try {
+        await queryClient
+          .getMutationCache()
+          .build(queryClient, {
+            mutationKey,
+            scope: { id: `task:${task.name}` },
+            mutationFn: () =>
+              call.post<{ message: TaskDetail }>("setu.api.task.update_task", {
+                name: task.name,
+                ...patch,
+              }),
+          })
+          .execute(undefined)
+        if (patch.status !== undefined || patch.due_date !== undefined) {
+          void queryClient.invalidateQueries(milestoneProgressFilter)
+        }
+        void queryClient.invalidateQueries({ queryKey: taskKey(task.name) })
+        void queryClient.invalidateQueries({
+          queryKey: taskActivityKey(task.name),
+        })
+        return true
+      } catch (error) {
+        if (before && patched) {
+          const fields = PATCH_FIELDS.filter(
+            (field) => field.patch in patch
+          ).map((field) => field.task)
+          queryClient.setQueryData<T[]>(listKey, (current) =>
+            current?.map((t) => {
+              if (t.name !== task.name) return t
+              const restored = { ...t }
+              for (const field of fields) {
+                if (t[field] === patched[field]) {
+                  Object.assign(restored, { [field]: before[field] })
+                }
+              }
+              return restored
+            })
+          )
+        }
+        toast.error(`“${task.subject}” could not be saved`, {
+          description: frappeErrorMessage(error as FrappeError),
+        })
+        return false
+      } finally {
+        if (queryClient.isMutating({ mutationKey, exact: true }) === 0) {
+          void queryClient.invalidateQueries({ queryKey: listKey })
+        }
+      }
+    },
+    [call, queryClient, listKey]
+  )
+}
+
+/** Each patch field and the TaskSummary field it changes. */
+const PATCH_FIELDS = [
+  { patch: "status", task: "status" },
+  { patch: "priority", task: "priority" },
+  { patch: "due_date", task: "exp_end_date" },
+  { patch: "assignees", task: "assignees" },
+] as const satisfies readonly {
+  patch: keyof TaskFieldPatch
+  task: keyof TaskSummary
+}[]
+
 /** What the user last did to a section, and whether it was empty then. */
 export interface SectionOverride {
   collapsed: boolean
