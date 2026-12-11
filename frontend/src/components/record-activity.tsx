@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useLocation } from "@tanstack/react-router"
 import {
   useFrappeAuth,
   useFrappeGetDoc,
@@ -39,6 +40,7 @@ import {
   type CommandScope,
 } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { commentFromHash } from "@/lib/inbox"
 import { cn } from "@/lib/utils"
 
 // Loaded lazily with the rest of the editor, the largest dependency.
@@ -137,11 +139,11 @@ export function RecordComments({
   const flashTimer = React.useRef<number>(undefined)
   React.useEffect(() => () => window.clearTimeout(flashTimer.current), [])
 
-  function jumpTo(id: string) {
+  function jumpTo(id: string, flashFor = 1600) {
     const target = list.current?.querySelector<HTMLElement>(
       `[data-comment-id="${CSS.escape(id)}"]`
     )
-    if (!target) return
+    if (!target) return false
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
@@ -152,8 +154,31 @@ export function RecordComments({
     target.focus({ preventScroll: true })
     setFlashed(id)
     window.clearTimeout(flashTimer.current)
-    flashTimer.current = window.setTimeout(() => setFlashed(null), 1600)
+    flashTimer.current = window.setTimeout(() => setFlashed(null), flashFor)
+    return true
   }
+
+  // A link to one comment (an Inbox mention: `#comment-<name>`) scrolls to it
+  // once the comments are on screen, and marks it a little longer. Each link
+  // is followed once; a comment since deleted is said so, on the record.
+  const hash = useLocation({ select: (location) => location.hash })
+  const linked = commentFromHash(hash)
+  const followed = React.useRef<string | null>(null)
+  const loaded = Boolean(activity)
+  React.useEffect(() => {
+    if (!linked || !loaded) return
+    const key = `${record}:${linked}`
+    if (followed.current === key) return
+    followed.current = key
+    // After the list has been laid out.
+    window.requestAnimationFrame(() => {
+      if (!jumpTo(linked, 2400)) {
+        toast.info("That comment is no longer available", {
+          description: "It may have been deleted.",
+        })
+      }
+    })
+  }, [linked, loaded, record])
 
   function personOf(user: string) {
     return activity?.users[user] ?? fallbackPerson(user)
@@ -461,7 +486,7 @@ function CommentRow({
   quotePerson?: Assignee
   /** The comment box is quoting this comment. */
   replying: boolean
-  /** Just reached through "Jump to original". */
+  /** Just reached through "Jump to original", or a link to it. */
   flashed: boolean
   onReply: () => void
   onJump: (id: string) => void
@@ -474,6 +499,7 @@ function CommentRow({
       : null
   return (
     <article
+      id={`comment-${entry.id}`}
       data-comment-id={entry.id}
       tabIndex={-1}
       className={cn(

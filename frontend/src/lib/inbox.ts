@@ -67,6 +67,11 @@ export interface InboxItem {
   excerpt: string | null
   actor: InboxPerson | null
   record: InboxRecord
+  /**
+   * The Comment a mention was written in, which the record's page scrolls
+   * to; null for anything else.
+   */
+  comment: string | null
 }
 
 export interface InboxPage {
@@ -276,30 +281,57 @@ export function useMarkRecordRead(kind: InboxRecordKind, name: string) {
   }, [markRecordRead, kind, name])
 }
 
-/** Where a row opens: its record's page, or null once the record is gone. */
-export function inboxLink(record: InboxRecord) {
+/** The URL hash that points a record's page at one of its comments. */
+const COMMENT_HASH_PREFIX = "comment-"
+
+export function commentHash(comment: string) {
+  return `${COMMENT_HASH_PREFIX}${comment}`
+}
+
+/** The comment a URL hash points at, if it points at one. */
+export function commentFromHash(hash: string) {
+  return hash.startsWith(COMMENT_HASH_PREFIX)
+    ? hash.slice(COMMENT_HASH_PREFIX.length) || null
+    : null
+}
+
+/**
+ * Where a row opens: its record's page, or null once the record is gone. A
+ * mention opens on the comment it was written in, which the page's comments
+ * scroll to (RecordComments).
+ */
+export function inboxLink(record: InboxRecord, comment: string | null = null) {
   const name = record.project
   if (record.title === null || name === null) return null
+  // Scrolling waits for the comments to load, so the router's own hash
+  // scroll, which runs before they are there, is turned off.
+  const hash = comment
+    ? { hash: commentHash(comment), hashScrollIntoView: false }
+    : {}
   switch (record.kind) {
     case "task":
       return linkOptions({
         to: "/projects/$name/tasks/$task",
         params: { name, task: record.name },
+        ...hash,
       })
     case "milestone":
       return linkOptions({
         to: "/projects/$name/milestones/$milestone",
         params: { name, milestone: record.name },
+        ...hash,
       })
     case "module":
       return linkOptions({
         to: "/projects/$name/modules/$module",
         params: { name, module: record.name },
+        ...hash,
       })
     case "link":
       return linkOptions({
         to: "/projects/$name/links/$link",
         params: { name, link: record.name },
+        ...hash,
       })
     case "project":
       return linkOptions({ to: "/projects/$name", params: { name } })
