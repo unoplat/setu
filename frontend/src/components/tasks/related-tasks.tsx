@@ -1,10 +1,10 @@
 import * as React from "react"
-import { useSWRConfig } from "frappe-react-sdk"
 import { PlusIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { isMilestoneProgressKey } from "@/lib/milestones"
+import { useInvalidate } from "@/lib/frappe-query"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import { projectTasksKey, useRelatedTasks, type TaskLink } from "@/lib/tasks"
 
 import { CreateTaskSheet } from "./create-task-sheet"
@@ -33,7 +33,7 @@ export function RelatedTasks({
   emptyText: string
   canAdd: boolean
 }) {
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const { tasks, total, loading } = useRelatedTasks(project, link)
   const [adding, setAdding] = React.useState(false)
 
@@ -87,8 +87,8 @@ export function RelatedTasks({
           // A new Task changes the list here and its milestone's progress.
           onCreated={() =>
             Promise.all([
-              mutate(projectTasksKey(project)),
-              mutate(isMilestoneProgressKey),
+              revalidate(projectTasksKey(project)),
+              revalidate(milestoneProgressFilter),
             ])
           }
         />

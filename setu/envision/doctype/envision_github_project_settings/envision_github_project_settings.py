@@ -3,6 +3,7 @@ from frappe.model.db_query import DatabaseQuery
 from frappe.model.document import Document
 from frappe.utils import now_datetime
 
+from setu.access import has_envision_access
 from setu.github import projects
 
 # One Project's route to one GitHub repository (docs/adr/0007). Generic
@@ -52,11 +53,15 @@ class EnvisionGitHubProjectSettings(Document):
 		projects.require_route_permission(self.project)
 
 
+def _can_read_github_route(user: str) -> bool:
+	return has_envision_access(user) or "System Manager" in frappe.get_roles(user)
+
+
 def has_permission(doc, ptype="read", user=None) -> bool:
-	"""Generic access is read-only and scoped to the route's Project. Any
-	falsey return, including None, denies."""
+	"""Generic access is read-only and scoped to Envision members or System Managers
+	who can read the Project. Any falsey return, including None, denies."""
 	user = user or frappe.session.user
-	if user == "Guest" or ptype not in ("read", "report"):
+	if not _can_read_github_route(user) or ptype not in ("read", "report"):
 		return False
 	return bool(doc.project and frappe.has_permission("Project", "read", doc=doc.project, user=user))
 
@@ -65,7 +70,7 @@ def get_permission_query_conditions(user=None):
 	"""Desk, REST lists and reports obey the same Project scope as reads
 	(the same subquery approach as Board Message)."""
 	user = user or frappe.session.user
-	if user == "Guest" or not frappe.has_permission("Project", "read", user=user):
+	if not _can_read_github_route(user) or not frappe.has_permission("Project", "read", user=user):
 		return "1=0"
 	query = DatabaseQuery("Project", user=user).execute(
 		fields=["name"], order_by="", limit_page_length=0, run=False

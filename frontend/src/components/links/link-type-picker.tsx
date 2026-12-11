@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
-import { useSWRConfig } from "frappe-react-sdk"
+import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDownIcon, PlusIcon } from "lucide-react"
 
 import { PickerTrigger } from "@/components/app-ui/field-controls"
@@ -145,7 +145,7 @@ export function NewTypePanel({
   onCancel: () => void
   className?: string
 }) {
-  const { mutate } = useSWRConfig()
+  const queryClient = useQueryClient()
   const { call, error, reset } = useCreateLinkType()
   const nameId = React.useId()
 
@@ -159,18 +159,18 @@ export function NewTypePanel({
       if (!response) return
       const created = response.message
       // Shown at once, then confirmed by the server's own order.
-      void mutate(
+      queryClient.setQueryData<{ message: LinkType[] }>(
         LINK_TYPES_KEY,
-        (current?: { message: LinkType[] }) => ({
+        (current) => ({
           message: [
             ...(current?.message ?? []).filter(
               (type) => type.name !== created.name
             ),
             created,
           ],
-        }),
-        { revalidate: true }
+        })
       )
+      void queryClient.invalidateQueries({ queryKey: LINK_TYPES_KEY })
       reset()
       onCreated(created)
     },

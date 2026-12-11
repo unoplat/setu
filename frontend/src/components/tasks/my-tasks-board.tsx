@@ -1,10 +1,5 @@
 import * as React from "react"
 import { useNavigate } from "@tanstack/react-router"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import {
@@ -14,6 +9,8 @@ import {
   type KanbanItem,
 } from "@/components/kanban-board"
 import { MyTasksHeader } from "@/components/my-tasks-header"
+import { MyTasksLayoutControls } from "@/components/tasks/my-tasks-layout-controls"
+import { MyTasksList } from "@/components/tasks/my-tasks-list"
 import { TaskDragPreview } from "@/components/tasks/task-card"
 import { taskCardRenderer } from "@/components/tasks/task-card-renderer"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -24,11 +21,11 @@ import type { ProjectChoice } from "@/components/views/task-filter-bar"
 import { useAssignees, type Assignee } from "@/lib/assignees"
 import { useBoardView, useBoardViewActions } from "@/lib/board-view"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useMilestoneOptions, type MilestoneOption } from "@/lib/milestones"
 import {
-  isMilestoneProgressKey,
-  useMilestoneOptions,
-  type MilestoneOption,
-} from "@/lib/milestones"
+  useMyTasksGroupBy,
+  useMyTasksLayout,
+} from "@/lib/my-tasks-layout-store"
 import { useProjects } from "@/lib/projects"
 import {
   filterTasks,
@@ -43,15 +40,13 @@ import {
   columnStatus,
   MY_TASKS_KEY,
   projectTasksKey,
-  taskActivityKey,
-  taskKey,
   taskMove,
   toProjectRowsData,
+  useMoveTask,
   useMyTasks,
   useTags,
   type MyTask,
   type TaskCardData,
-  type TaskDetail,
   type TaskMove,
 } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
@@ -72,6 +67,10 @@ import { useViews, type View } from "@/lib/views"
 //
 // Paper: My Tasks 06 and 07. Filters, saving and views work as on a Project's
 // Board, with Project as a filter and the user's own assignment locked on.
+//
+// Paper: Envision-Erpnext, My tasks — List. The same Tasks and filters as a
+// list grouped under a collapsible header per Project (or per due date),
+// picked beside the toolbar and remembered on the device.
 const renderers = [taskCardRenderer]
 
 // Stable empties, so the toolbar's lists keep their identity while loading.
@@ -112,12 +111,13 @@ export function MyTasksBoard({
   const { data: milestoneOptions } = useMilestoneOptions()
   const { data: openProjects } = useProjects()
   const { data: people } = useAssignees()
-  const { mutate } = useSWRConfig()
 
   // Each view remembers its collapsed columns and rows, apart from All my
   // tasks (lib/board-view.ts).
-  const boardKey = view ? `my-tasks::${view.name}` : "my-tasks"
+  const boardKey = view ? (`my-tasks::${view.name}` as const) : "my-tasks"
   const boardView = useBoardView(boardKey)
+  const layout = useMyTasksLayout()
+  const groupBy = useMyTasksGroupBy()
   const { boardChanged } = useBoardViewActions()
 
   const projects = React.useMemo(
@@ -173,37 +173,14 @@ export function MyTasksBoard({
     (next: KanbanData) => boardChanged(boardKey, board, next),
     [board, boardChanged, boardKey]
   )
-  const { call: updateTask } = useFrappePostCall<{ message: TaskDetail }>(
-    "setu.api.task.update_task"
-  )
   // One move of one Task, as ProjectBoard's moveTask: shown at once, saved,
   // and taken back if the save fails. Resolves to whether it was saved.
+  const move = useMoveTask<MyTask>(MY_TASKS_KEY)
   const moveTask = React.useCallback(
-    (task: MyTask, move: TaskMove): Promise<boolean> =>
-      mutate<MyTask[] | undefined, unknown>(
-        MY_TASKS_KEY,
-        updateTask({ name: task.name, ...move }),
-        {
-          optimisticData: (_committed, displayed) =>
-            displayed && applyTaskMove(displayed, task.name, move),
-          populateCache: false,
-        }
-      )
-        .then(() => {
-          // The Task's Project Board too, besides what a move there updates.
-          void mutate(projectTasksKey(task.project))
-          void mutate(isMilestoneProgressKey)
-          void mutate(taskKey(task.name))
-          void mutate(taskActivityKey(task.name))
-          return true
-        })
-        .catch((error: FrappeError) => {
-          toast.error(`“${task.subject}” could not be moved`, {
-            description: frappeErrorMessage(error),
-          })
-          return false
-        }),
-    [mutate, updateTask]
+    // The Task's Project Board too, besides what a move there updates.
+    (task: MyTask, change: TaskMove) =>
+      move(task, change, [projectTasksKey(task.project)]),
+    [move]
   )
   const onItemMove = React.useCallback<
     NonNullable<KanbanBoardProps["onItemMove"]>
@@ -287,20 +264,26 @@ export function MyTasksBoard({
           people={people?.message ?? NO_PEOPLE}
           tags={tagList?.message.tags ?? NO_TAGS}
         />
+        <div className="pt-4">
+          <MyTasksLayoutControls />
+        </div>
       </MobileBoardHeader>
       <main className="flex min-h-0 flex-1 flex-col">
         {/* On a phone the toolbar lives in the View & filter sheet. */}
-        <div className="max-md:hidden">
-          <BoardToolbar
-            project={null}
-            view={view}
-            views={views ?? NO_VIEWS}
-            board={filters}
-            projects={projects}
-            milestones={milestoneOptions?.message ?? NO_MILESTONES}
-            people={people?.message ?? NO_PEOPLE}
-            tags={tagList?.message.tags ?? NO_TAGS}
-          />
+        <div className="flex items-start gap-2 max-md:hidden">
+          <div className="min-w-0 flex-1">
+            <BoardToolbar
+              project={null}
+              view={view}
+              views={views ?? NO_VIEWS}
+              board={filters}
+              projects={projects}
+              milestones={milestoneOptions?.message ?? NO_MILESTONES}
+              people={people?.message ?? NO_PEOPLE}
+              tags={tagList?.message.tags ?? NO_TAGS}
+            />
+          </div>
+          <MyTasksLayoutControls className="shrink-0 pe-6 pt-4" />
         </div>
         {isLoading || (!tasks && !error) ? (
           <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-6">
@@ -312,6 +295,13 @@ export function MyTasksBoard({
           <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
             {frappeErrorMessage(error)}
           </div>
+        ) : layout === "list" ? (
+          <MyTasksList
+            tasks={shown}
+            groupBy={groupBy}
+            // Folded Projects and folded due dates are remembered apart.
+            list={groupBy === "due" ? (`${boardKey}::due` as const) : boardKey}
+          />
         ) : (
           <KanbanBoard
             aria-label="My tasks"

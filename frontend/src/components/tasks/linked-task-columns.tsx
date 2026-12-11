@@ -5,7 +5,12 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { formatShortDay } from "@/lib/milestones"
 import type { DataTableFeatures } from "@/lib/table/features"
-import { BOARD_COLUMNS, boardColumnOf, TASK_PRIORITIES } from "@/lib/tasks"
+import {
+  BOARD_COLUMNS,
+  boardColumnOf,
+  isTaskOverdue,
+  TASK_PRIORITIES,
+} from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 
 import {
@@ -151,7 +156,7 @@ export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
         <span
           className={cn(
             "text-sm/5 whitespace-nowrap",
-            status === "Overdue" && "text-destructive"
+            isTaskOverdue(status, exp_end_date) && "text-destructive"
           )}
         >
           {formatShortDay(exp_end_date.slice(0, 10))}

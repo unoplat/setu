@@ -3,6 +3,8 @@ import json
 import frappe
 from werkzeug.wrappers import Response
 
+from setu.access import envision_endpoint
+
 # Envision's Web App Manifest, so a phone or desktop browser can install
 # /envision as its own app (no service worker; the app stays online-only).
 #
@@ -20,7 +22,8 @@ ICONS_PATH = "/assets/setu/images"
 BACKGROUND_COLOR = "#ffffff"
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@envision_endpoint("public")
 def get_manifest() -> Response:
 	"""The Web App Manifest for Envision, as application/manifest+json."""
 	manifest = {

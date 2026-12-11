@@ -1,10 +1,11 @@
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBlockquote } from "reactjs-tiptap-editor/blockquote"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
 import { RichTextBubbleCodeBlock } from "reactjs-tiptap-editor/bubble/codeblock"
 import { RichTextBubbleColumns } from "reactjs-tiptap-editor/bubble/columns"
+import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
 import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
 import { RichTextBubbleImage } from "reactjs-tiptap-editor/bubble/media"
 import { RichTextBubbleTable } from "reactjs-tiptap-editor/bubble/table"
@@ -17,16 +18,13 @@ import { RichTextColor } from "reactjs-tiptap-editor/color"
 import { RichTextColumn } from "reactjs-tiptap-editor/column"
 import { RichTextDetails } from "reactjs-tiptap-editor/details"
 import { RichTextEmoji } from "reactjs-tiptap-editor/emoji"
-import { RichTextFontFamily } from "reactjs-tiptap-editor/fontfamily"
-import { RichTextFontSize } from "reactjs-tiptap-editor/fontsize"
-import { RichTextFormatPainter } from "reactjs-tiptap-editor/formatpainter"
 import { RichTextHeading } from "reactjs-tiptap-editor/heading"
 import { RichTextHighlight } from "reactjs-tiptap-editor/highlight"
 import { RichTextRedo, RichTextUndo } from "reactjs-tiptap-editor/history"
 import { RichTextHorizontalRule } from "reactjs-tiptap-editor/horizontalrule"
 import { RichTextIndent } from "reactjs-tiptap-editor/indent"
 import { RichTextItalic } from "reactjs-tiptap-editor/italic"
-import { RichTextLineHeight } from "reactjs-tiptap-editor/lineheight"
+import { RichTextKatex } from "reactjs-tiptap-editor/katex"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
 import { RichTextMoreMark } from "reactjs-tiptap-editor/moremark"
 import { RichTextOrderedList } from "reactjs-tiptap-editor/orderedlist"
@@ -36,7 +34,6 @@ import { RichTextStrike } from "reactjs-tiptap-editor/strike"
 import { RichTextTable } from "reactjs-tiptap-editor/table"
 import { RichTextTaskList } from "reactjs-tiptap-editor/tasklist"
 import { RichTextAlign } from "reactjs-tiptap-editor/textalign"
-import { RichTextTextDirection } from "reactjs-tiptap-editor/textdirection"
 import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
@@ -54,22 +51,23 @@ import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
 
 import {
-  descriptionEditorOptions,
-  descriptionFieldEditorOptions,
+  buildDescriptionEditorOptions,
+  type EditorFlavour,
 } from "./description-extensions"
 import {
   editorDescription,
   replaceDocument,
   storedDescription,
 } from "./description-html"
-import { descriptionSlashCommands } from "./slash-commands"
+import { GitHubMarkButtons, TableColumnAlignButtons } from "./github-toolbar"
+import { descriptionSlashCommands, githubSlashCommands } from "./slash-commands"
 
 // The description field of the Create Project form, in both of its layouts:
 // a bordered box in the compact dialog and the full writing surface of Paper's
 // "Expanded Description". `expanded` only changes what surrounds the document,
-// so one editor instance carries the draft across. The toolbar carries every
-// playground control whose result survives being saved as HTML in ERPNext
-// (see description-extensions.ts).
+// so one editor instance carries the draft across. All ERPNext-safe extensions
+// remain registered in description-extensions.ts for HTML round-tripping; the
+// toolbar keeps daily writing controls on one scrollable row.
 
 // Shown over a text selection. The package's default set assumes AI is
 // registered, so name the controls this editor has.
@@ -86,6 +84,24 @@ const selectionControls = (
   </>
 )
 
+// GitHub has no text colour, and one highlight colour.
+function GitHubSelectionControls({ editor }: { editor: Editor }) {
+  return (
+    <>
+      <RichTextBold />
+      <RichTextItalic />
+      <RichTextUnderline />
+      <RichTextStrike />
+      <RichTextCode />
+      <GitHubMarkButtons editor={editor} />
+      <RichTextLink />
+    </>
+  )
+}
+
+// Merged cells have no Markdown; GitHub's tables are a plain grid.
+const GITHUB_HIDDEN_TABLE_ACTIONS = ["mergeCells", "splitCells"]
+
 export default function DescriptionEditor({
   value,
   revision = 0,
@@ -94,7 +110,12 @@ export default function DescriptionEditor({
   expanded,
   plain = false,
   label = "Project description",
+  placeholder,
+  autoFocus = false,
   publicImagesOnly = false,
+  privateImagesOnly = false,
+  publicImagesReason,
+  flavour = "full",
 }: {
   /** The saved HTML; the editor reads it at first and on each `revision`. */
   value: string
@@ -110,20 +131,38 @@ export default function DescriptionEditor({
   expanded: boolean
   /**
    * The description as a field of a record page (Paper 09, 09b, 09c): an
-   * outlined box as tall as its text, with the "/" hint while it is empty or
-   * being written.
+   * outlined box as tall as its text, with the "/" hint only while it is
+   * empty. Tying the hint to focus made the box shrink as focus left, moving
+   * the Save bar below it out from under the pointer mid-click.
    */
   plain?: boolean
   /** The document's accessible name. */
   label?: string
-  /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
+  /** Optional custom placeholder text for non-project callers such as feedback. */
+  placeholder?: string
+  /** Focus the editor on initial mount in the compact layout. */
+  autoFocus?: boolean
+  /** Disallow private image uploads (GitHub-synced tasks or feedback). */
   publicImagesOnly?: boolean
+  /** Force private image uploads (personal todos). */
+  privateImagesOnly?: boolean
+  /** Optional explanation shown in image/drawing dialogs when `publicImagesOnly` is set. */
+  publicImagesReason?: string
+  /**
+   * `github` for Tasks: only what a GitHub Issue draws (githubExtensions).
+   * Fixed for the editor's life.
+   */
+  flavour?: EditorFlavour
 }) {
+  const github = flavour === "github"
   const { resolvedTheme } = useTheme()
 
   // `value` follows every keystroke, but it only seeds the document: handing
   // the live value back to useEditor would re-apply the options on each render.
   const [initialContent] = React.useState(() => editorDescription(value))
+  const [editorOptions] = React.useState(() =>
+    buildDescriptionEditorOptions({ plain, placeholder, flavour })
+  )
   // Fixed for the editor's life, like the content: new options on a later
   // render would be re-applied to the editor.
   const [editorProps] = React.useState(() => ({
@@ -131,7 +170,7 @@ export default function DescriptionEditor({
   }))
 
   const editor = useEditor({
-    ...(plain ? descriptionFieldEditorOptions : descriptionEditorOptions),
+    ...editorOptions,
     content: initialContent,
     editorProps,
     // Only real edits emit an update, so an untouched editor never dirties
@@ -177,8 +216,8 @@ export default function DescriptionEditor({
 
   // Changing layout unmounts the control that asked for it, so bring focus
   // back to the document, where the selection is still in place. The compact
-  // layout leaves the first focus to the project name.
-  const focusedLayout = React.useRef(false)
+  // layout leaves the first focus to the project name unless `autoFocus` is set.
+  const focusedLayout = React.useRef<boolean | null>(autoFocus ? null : false)
   React.useEffect(() => {
     if (!editor || focusedLayout.current === expanded) return
     const frame = requestAnimationFrame(() => {
@@ -214,11 +253,8 @@ export default function DescriptionEditor({
             <span className="envision-rte-separator" />
             <RichTextSearchAndReplace />
             <RichTextClear />
-            <RichTextFormatPainter />
             <span className="envision-rte-separator" />
             <RichTextHeading />
-            <RichTextFontFamily />
-            <RichTextFontSize />
             <span className="envision-rte-separator" />
             <RichTextBold />
             <RichTextItalic />
@@ -226,15 +262,23 @@ export default function DescriptionEditor({
             <RichTextStrike />
             <RichTextMoreMark />
             <RichTextCode />
-            <RichTextColor />
-            <RichTextHighlight />
+            {github ? (
+              <GitHubMarkButtons editor={editor} />
+            ) : (
+              <>
+                <RichTextColor />
+                <RichTextHighlight />
+              </>
+            )}
             <RichTextEmoji />
             <span className="envision-rte-separator" />
-            <RichTextAlign />
-            <RichTextIndent />
-            <RichTextLineHeight />
-            <RichTextTextDirection />
-            <span className="envision-rte-separator" />
+            {github ? null : (
+              <>
+                <RichTextAlign />
+                <RichTextIndent />
+                <span className="envision-rte-separator" />
+              </>
+            )}
             <RichTextBulletList />
             <RichTextOrderedList />
             <RichTextTaskList />
@@ -246,29 +290,84 @@ export default function DescriptionEditor({
             <RichTextHorizontalRule />
             <RichTextCodeBlock />
             <RichTextTable />
-            <RichTextColumn />
+            {github ? (
+              <>
+                <TableColumnAlignButtons editor={editor} />
+                <RichTextKatex />
+              </>
+            ) : (
+              <RichTextColumn />
+            )}
             <RichTextDetails />
-            <span className="envision-rte-label">Rich text</span>
           </div>
         ) : null}
-        <EditorContent editor={editor} className="envision-rte-content" />
-        <RichTextBubbleText buttonBubble={selectionControls} />
+        <EditorContent
+          editor={editor}
+          className="envision-rte-content"
+          onMouseDown={
+            expanded
+              ? (event) => {
+                  const el = event.currentTarget
+                  if (event.button !== 0 || event.target !== el) return
+                  const rect = el.getBoundingClientRect()
+                  if (
+                    event.clientX >= rect.left + el.clientWidth ||
+                    event.clientY >= rect.top + el.clientHeight
+                  ) {
+                    return
+                  }
+                  event.preventDefault()
+                  editor.commands.focus("end")
+                }
+              : undefined
+          }
+        />
+        <RichTextBubbleText
+          buttonBubble={
+            github ? (
+              <GitHubSelectionControls editor={editor} />
+            ) : (
+              selectionControls
+            )
+          }
+        />
         <RichTextBubbleLink />
         <RichTextBubbleImage />
         <ExcalidrawImageBubble editor={editor} />
-        <RichTextBubbleTable />
-        <RichTextBubbleColumns />
+        {github ? (
+          <>
+            <RichTextBubbleTable hiddenActions={GITHUB_HIDDEN_TABLE_ACTIONS} />
+            <RichTextBubbleKatex />
+          </>
+        ) : (
+          <>
+            <RichTextBubbleTable />
+            <RichTextBubbleColumns />
+          </>
+        )}
         <RichTextBubbleCodeBlock />
-        <SlashCommandList commandList={descriptionSlashCommands} />
+        <SlashCommandList
+          commandList={github ? githubSlashCommands : descriptionSlashCommands}
+        />
       </RichTextProvider>
-      <EditorImageDialog editor={editor} publicOnly={publicImagesOnly} />
-      <EditorExcalidrawDialog editor={editor} publicOnly={publicImagesOnly} />
+      <EditorImageDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+        publicOnlyReason={publicImagesReason}
+      />
+      <EditorExcalidrawDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+        publicOnlyReason={publicImagesReason}
+      />
       {/* Outside the provider: the package redefines the colour variables
           for everything inside it. Clicking the hint writes at the end. */}
       {plain && !expanded ? (
         <div
           aria-hidden
-          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-focus-within/field:flex group-has-[.is-editor-empty]/field:flex"
+          className="hidden cursor-text items-center justify-end gap-1 px-3.5 pb-2.5 text-xs text-muted-foreground group-has-[.is-editor-empty]/field:flex"
           onMouseDown={(event) => {
             event.preventDefault()
             editor.commands.focus("end")

@@ -20,6 +20,7 @@ import {
   RailEnd,
 } from "@/components/record-detail"
 import type { AutosaveListeners, ConflictChoice } from "@/lib/autosave"
+import { EDIT_ON_GITHUB_MESSAGE } from "@/lib/github"
 import { dueHint, formatDay, useMilestones } from "@/lib/milestones"
 import { useModules } from "@/lib/modules"
 import { directParent, type TaskDetail } from "@/lib/tasks"
@@ -144,7 +145,7 @@ export const TaskForm = withForm({
                       />
                     )}
                   </form.Field>
-                  <OverdueNote status={task.status} />
+                  <OverdueNote status={task.status} dueDate={task.due_date} />
                 </Property>
                 <Property label="Priority" htmlFor="task-priority">
                   <form.Field name="priority" listeners={listeners.picked}>
@@ -164,6 +165,7 @@ export const TaskForm = withForm({
                     {(field) => (
                       <AssigneesCombobox
                         id="task-assignees"
+                        project={project}
                         variant="inline"
                         value={field.state.value}
                         onChange={field.handleChange}
@@ -378,6 +380,12 @@ export const TaskForm = withForm({
                 saveCommand="task.save"
                 save={descriptionSave}
                 publicImagesOnly={publicImagesOnly}
+                flavour="github"
+                readOnlyReason={
+                  task.description_edit_on_github
+                    ? EDIT_ON_GITHUB_MESSAGE
+                    : null
+                }
               />
             )}
           </form.Field>

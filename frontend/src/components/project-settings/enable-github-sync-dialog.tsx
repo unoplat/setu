@@ -63,7 +63,7 @@ export function EnableGitHubSyncDialog({
   const current = preview.data?.message
   const [error, setError] = React.useState<string | null>(null)
   // The form is made while the dialog is closed; read what is current now.
-  const refreshPreview = preview.mutate
+  const refreshPreview = preview.refetch
   const latest = React.useRef({
     onEnabled,
     onOpenChange,
@@ -150,7 +150,7 @@ export function EnableGitHubSyncDialog({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => void preview.mutate()}
+              onClick={() => void preview.refetch()}
             >
               Try again
             </Button>
@@ -334,10 +334,10 @@ export function MissingEvents({ events }: { events: string[] }) {
       role="alert"
       className="rounded-[12px] border border-destructive/35 bg-destructive/6 px-4 py-3 text-sm leading-5"
     >
-      The GitHub App doesn't receive these events: {events.join(", ")}. Sync
-      can't be turned on until it receives them. A System Manager subscribes the
-      app to them on GitHub (Permissions & events), then uses Refresh in
-      Settings → GitHub.
+      The GitHub App doesn&apos;t receive these events: {events.join(", ")}. Sync
+      can&apos;t be turned on until it receives them. An Envision Administrator
+      subscribes the app to them on GitHub (Permissions & events), then uses
+      Refresh in Settings → GitHub.
     </p>
   )
 }

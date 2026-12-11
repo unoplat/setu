@@ -1,12 +1,12 @@
 import * as React from "react"
 import { useSelector } from "@tanstack/react-form"
-import { useFrappePostCall } from "frappe-react-sdk"
 
 import { DiscardDraftDialog } from "@/components/milestones/discard-draft-dialog"
 import { CreateSheetContent } from "@/components/app-ui/editor-panel"
 import { Sheet } from "@/components/ui/sheet"
 import { bindingKey, getBinding, useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import type { Module } from "@/lib/modules"
 
 import { CreateModuleForm } from "./create-module-form"
@@ -52,7 +52,7 @@ export function CreateModuleSheet({
   const [expanded, setExpanded] = React.useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = React.useState(false)
   const popup = React.useRef<HTMLDivElement>(null)
-  const { call, error, reset } = useFrappePostCall<{ message: Module }>(
+  const { call, error, reset } = useFrappePost<{ message: Module }>(
     "setu.api.module.create_module"
   )
 

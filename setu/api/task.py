@@ -1,3 +1,5 @@
+import json
+
 import frappe
 from frappe import _
 from frappe.desk.form.assign_to import add as assign_to
@@ -7,6 +9,13 @@ from frappe.model.document import Document
 from frappe.utils import format_date, getdate, today
 from frappe.utils.nestedset import get_ancestors_of, get_descendants_of
 
+from setu.access import (
+	can_access_project,
+	envision_endpoint,
+	has_envision_access,
+	is_envision_enabled,
+	validate_member_users,
+)
 from setu.api.milestone import (
 	ASSIGNED,
 	as_date,
@@ -15,10 +24,18 @@ from setu.api.milestone import (
 	envision_projects,
 	replace_assignee,
 )
-from setu.api.timeline import comment_on, document_activity, people_details, timestamp
+from setu.api.timeline import (
+	comment_on,
+	delete_comment,
+	document_activity,
+	edit_comment,
+	people_details,
+	timestamp,
+)
 from setu.api.view import rename_filter_value
+from setu.github import convert, link_state
 from setu.github import links as github_links
-from setu.github.store import GITHUB_LINK_DOCTYPES
+from setu.github.store import GITHUB_LINK_DOCTYPES, ISSUE_SYNC
 
 # Envision's Task endpoints (Paper: 03 — Create Task, 04 — Task Created, 09 —
 # Task Detail). A
@@ -34,16 +51,22 @@ CREATE_STATUSES = ("Open", "Working", "Pending Review", "Blocked", "Completed")
 # Status). A linked GitHub Issue closes as not_planned (setu.github.issues).
 BOARD_STATUSES = (*CREATE_STATUSES, "Cancelled")
 PRIORITIES = ("Low", "Medium", "High", "Urgent")
+# Work in progress that ERPNext's overdue job must not reset to Overdue (Todo).
+KEEP_STATUS_PAST_DUE = ("Working", "Pending Review", "Blocked")
 
 
 class EnvisionTask:
 	"""Mixed into ERPNext's Task through ``extend_doctype_class``."""
 
 	def update_status(self):
-		# ERPNext's daily job turns every open Task past its due date into
-		# Overdue. A Blocked Task stays Blocked: the blocker is the news, and
-		# the Card still shows the due date.
-		if self.status == "Blocked":
+		# ERPNext's daily job (set_tasks_as_overdue) overwrites the status of
+		# every open Task past its due date with Overdue, silently (db_set, no
+		# modified bump, no timeline entry). Overdue reads as the Todo column,
+		# so a Task In Progress, in Review or Blocked would jump back to Todo and
+		# lose where it was. Only a Todo (Open) Task becomes Overdue; the others
+		# keep their status, and the Board and Task page show them as late from
+		# the due date (frontend isTaskOverdue).
+		if self.status in KEEP_STATUS_PAST_DUE:
 			return
 		super().update_status()
 
@@ -81,6 +104,7 @@ def validate_task_links(doc, method=None) -> None:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_task(
 	project: str,
 	subject: str,
@@ -115,7 +139,9 @@ def create_task(
 	frappe.get_doc("Project", project).check_permission("read")
 	check_one_assignee_field(assignee, assignees)
 	if assignees is not None:
-		assignees = clean_assignees(assignees, [])
+		assignees = clean_assignees(assignees, [], project)
+	elif assignee:
+		validate_member_users([assignee], label=_("Assignee"), project=project)
 
 	subject = (subject or "").strip()
 	if not subject:
@@ -187,12 +213,14 @@ def create_task(
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_task(name: str) -> dict:
 	"""One Task and its project's title (Paper: 09 — Task Detail)."""
 	return task_detail(task_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_task(
 	name: str,
 	subject: str | None = None,
@@ -233,7 +261,7 @@ def update_task(
 	if assignees is not None:
 		# Checked before anything is saved; people already assigned may stay
 		# even if they cannot be assigned anew.
-		assignees = clean_assignees(assignees, assignees_of([task.name])[task.name])
+		assignees = clean_assignees(assignees, assignees_of([task.name])[task.name], task.project)
 
 	if subject is not None:
 		subject = subject.strip()
@@ -241,7 +269,10 @@ def update_task(
 			frappe.throw(_("Task title is required"), frappe.MandatoryError)
 		task.subject = subject
 	if description is not None:
-		task.description = description.strip()
+		description = description.strip()
+		if convert.html_digest(description) != convert.html_digest(task.description):
+			check_description_editable(task.name)
+		task.description = description
 	if start_date is not None:
 		task.exp_start_date = start_date or None
 	if due_date is not None:
@@ -311,6 +342,25 @@ def update_task(
 	if cleaned_tags is not None or assignee is not None or assignees is not None or moved:
 		task.reload()
 	return task_detail(task)
+
+
+def description_edit_on_github(task_name: str) -> bool:
+	"""Whether the linked Issue's body uses formatting Envision can't keep, so the
+	description may only be edited on GitHub (setu.github.convert.blocks_edit). An
+	unlinked or deleted link no longer syncs, so it does not hold the description."""
+	return bool(
+		frappe.db.exists(
+			ISSUE_SYNC,
+			{"task": task_name, "inbound_lossy": 1, "sync_state": ("not in", list(link_state.MARKS))},
+		)
+	)
+
+
+def check_description_editable(task_name: str) -> None:
+	if description_edit_on_github(task_name):
+		frappe.throw(
+			_("Edit this on GitHub; it uses formatting Envision can't keep."), frappe.PermissionError
+		)
 
 
 def check_parent_task(task: Document, parent: str) -> None:
@@ -397,13 +447,14 @@ def check_one_assignee_field(assignee: str | None, assignees) -> None:
 		frappe.throw(_("Send either assignee or assignees, not both."))
 
 
-def clean_assignees(assignees: list[str] | str, assigned: list[str]) -> list[str]:
+def clean_assignees(assignees: list[str] | str, assigned: list[str], project: str | None = None) -> list[str]:
 	"""The users in ``assignees``, trimmed, without repeats, in the order sent.
 
 	A list, or one sent as JSON. Users not already ``assigned`` must be ones
-	the picker offers (setu.api.user.list_assignees): enabled System Users.
-	Someone already assigned may stay after being disabled, so keeping the
-	same people never fails.
+	the picker offers (setu.api.user.list_assignees): enabled System Users
+	who can open the Task's ``project`` (its members and Envision
+	Administrators). Someone already assigned may stay after being disabled
+	or removed from the project, so keeping the same people never fails.
 	"""
 	values = assignees
 	if isinstance(assignees, str):
@@ -446,6 +497,10 @@ def clean_assignees(assignees: list[str] | str, assigned: list[str]) -> list[str
 			frappe.throw(_("User {0} is disabled.").format(row.name))
 		if row.user_type != "System User":
 			frappe.throw(_("User {0} cannot be assigned to tasks.").format(row.name))
+		if not has_envision_access(row.name):
+			frappe.throw(_("User {0} does not have access to Envision.").format(row.name))
+		if is_envision_enabled(project) and not can_access_project(project, row.name):
+			frappe.throw(_("User {0} is not a member of this project.").format(row.name))
 		cleaned[row.name] = None
 	return list(cleaned)
 
@@ -542,15 +597,31 @@ def task_tags(task) -> list[str]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_task_activity(name: str) -> dict:
 	"""The Task's timeline (09: "Activity (Frappe form timeline)")."""
 	return document_activity(task_doc(name))
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def add_task_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a Task (09: "Comment"), as Desk's timeline does."""
 	return comment_on(task_doc(name, "read"), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def update_task_comment(name: str, comment: str, content: str) -> dict:
+	"""Edit the signed-in user's own comment on a Task."""
+	return edit_comment(task_doc(name, "read"), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def delete_task_comment(name: str, comment: str) -> dict:
+	"""Delete the signed-in user's own comment on a Task."""
+	return delete_comment(task_doc(name, "read"), comment)
 
 
 def task_doc(name: str, ptype: str = "read"):
@@ -598,6 +669,7 @@ TASK_LIST_FIELDS = [
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_project_tasks(project: str) -> list[dict]:
 	"""A project's Tasks as the Board lists them."""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -605,15 +677,23 @@ def list_project_tasks(project: str) -> list[dict]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_my_tasks() -> list[dict]:
 	"""My tasks (CONTEXT.md): the Tasks assigned to the signed-in user on every
 	Envision-enabled Project they can read, as the Board lists them, each also
-	with its project and the titles of its Milestone and Module.
+	with its project, the titles of its Milestone and Module, and when its
+	Status last changed (``status_since``, Home's "Blocked for 6 days").
 
 	Assignment is read from ToDo (``ASSIGNED``), not ``_assign``, so a Done
 	Task stays on My tasks.
 	"""
-	frappe.has_permission("Task", "read", throw=True)
+	if not frappe.has_permission("Task", "read"):
+		frappe.throw(
+			_(
+				"You don't have permission to view Tasks. Ask an administrator to give you the Envision User role in Frappe Desk."
+			),
+			frappe.PermissionError,
+		)
 	tasks = frappe.get_all(
 		"ToDo",
 		filters={
@@ -628,16 +708,44 @@ def list_my_tasks() -> list[dict]:
 	if not tasks or not projects:
 		return []
 	rows = board_tasks(
-		{"name": ["in", tasks], "project": ["in", list(projects)]}, [*TASK_LIST_FIELDS, "project"]
+		{"name": ["in", tasks], "project": ["in", list(projects)]},
+		[*TASK_LIST_FIELDS, "project", "modified"],
 	)
 	# The user can read these Tasks, so their Milestone and Module titles too.
 	milestones = titles("Task", "subject", {row.envision_milestone for row in rows})
 	modules = titles("Envision Module", "module_name", {row.envision_module for row in rows})
+	since = status_changed_at([row.name for row in rows])
 	for row in rows:
+		modified = row.pop("modified")
+		row["status_since"] = timestamp(since.get(row.name) or modified)
 		row["project_name"] = projects[row.project]
 		row["milestone_subject"] = milestones.get(row.envision_milestone)
 		row["module_name"] = modules.get(row.envision_module)
 	return rows
+
+
+def status_changed_at(tasks: list[str]) -> dict:
+	"""When each Task's Status last changed, from its Version rows (Task has
+	track_changes on, setup/property_setters.py), in one query. A Task whose
+	Status never changed since it was tracked has no entry."""
+	if not tasks:
+		return {}
+	since = {}
+	for version in frappe.get_all(
+		"Version",
+		filters={"ref_doctype": "Task", "docname": ["in", tasks], "data": ["like", '%"status"%']},
+		fields=["docname", "data", "creation"],
+		order_by="creation desc",
+	):
+		if version.docname in since:
+			continue
+		try:
+			changed = json.loads(version.data or "{}").get("changed") or []
+		except ValueError:
+			continue
+		if any(fieldname == "status" for fieldname, *_values in changed):
+			since[version.docname] = version.creation
+	return since
 
 
 def board_tasks(filters: dict, fields: list[str] = TASK_LIST_FIELDS) -> list[dict]:
@@ -688,6 +796,7 @@ def task_subtree(task) -> list[str]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def count_subtasks(name: str) -> dict:
 	"""How many descendant Tasks a permanent delete would remove."""
 	task = task_doc(name, "delete")
@@ -695,6 +804,7 @@ def count_subtasks(name: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_task(name: str) -> dict:
 	"""Permanently delete a Task and its entire subtree after confirmation.
 
@@ -789,6 +899,7 @@ def task_detail(task) -> dict:
 		"ancestors": task_ancestors(task),
 		"tags": task_tags(task),
 		"requires_public_images": github_links.requires_public_images(task.name, user_tags=task._user_tags),
+		"description_edit_on_github": description_edit_on_github(task.name),
 		"project": task.project,
 		"project_name": frappe.db.get_value("Project", task.project, "project_name")
 		if task.project
@@ -816,6 +927,7 @@ def task_ancestors(task: Document) -> list[dict[str, str]]:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_tags() -> dict:
 	"""Every Frappe tag on the site, for the Tags picker. Tags are site-wide.
 
@@ -829,13 +941,17 @@ def list_tags() -> dict:
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def get_tag_usage(tag: str) -> dict:
 	"""Where a tag is, for the confirm before deleting it everywhere (03f)."""
 	frappe.has_permission("Tag", "delete", throw=True)
 	documents = tagged_documents(tag)
 	tasks = [name for doctype, name in documents if doctype == "Task"]
+	# Only the projects this user can open count, so the number reveals nothing.
 	projects = (
-		frappe.get_all("Task", filters={"name": ["in", tasks]}, pluck="project", distinct=True)
+		frappe.get_list(
+			"Task", filters={"name": ["in", tasks]}, pluck="project", distinct=True, limit_page_length=0
+		)
 		if tasks
 		else []
 	)
@@ -849,6 +965,7 @@ def get_tag_usage(tag: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_tag(tag: str) -> dict:
 	"""Delete a tag everywhere (03f): off every document, then the Tag itself.
 

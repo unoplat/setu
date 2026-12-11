@@ -4,7 +4,12 @@ import type { SlashCommandList } from "reactjs-tiptap-editor/slashcommand"
 import { openExcalidrawDialog } from "@/components/editor-excalidraw/open-excalidraw-dialog"
 import { openImageDialog } from "@/components/editor-image/open-image-dialog"
 
-import { DEFAULT_MERMAID_CODE, MERMAID_LANGUAGE } from "./mermaid-code-block"
+import { ALERT_TYPES, insertFootnote, type AlertType } from "./github-nodes"
+import {
+  DEFAULT_MERMAID_CODE,
+  MATH_LANGUAGE,
+  MERMAID_LANGUAGE,
+} from "./mermaid-code-block"
 
 type CommandList = NonNullable<
   React.ComponentProps<typeof SlashCommandList>["commandList"]
@@ -188,3 +193,86 @@ export const descriptionSlashCommands: CommandList = [
     ],
   },
 ]
+
+const ALERT_LABELS: Record<AlertType, string> = {
+  note: "Note",
+  tip: "Tip",
+  important: "Important",
+  warning: "Warning",
+  caution: "Caution",
+}
+
+const DEFAULT_FORMULA = "E = mc^2"
+
+// The Task editor's "/" menu (githubExtensions): only what GitHub draws.
+// Columns are left out; alerts, formulas and footnotes are added.
+const GITHUB_LEFT_OUT = new Set(["columns"])
+
+const githubOnlyCommands: Command[] = [
+  ...ALERT_TYPES.map((kind): Command => ({
+    name: `alert-${kind}`,
+    label: `${ALERT_LABELS[kind]} alert`,
+    aliases: ["alert", "callout", kind],
+    iconName: "Callout",
+    isActive: (editor) => editor.isActive("blockquote", { alertType: kind }),
+    action: ({ editor, range }) => {
+      const chain = editor.chain().focus().deleteRange(range)
+      if (!editor.isActive("blockquote")) chain.setBlockquote()
+      chain.updateAttributes("blockquote", { alertType: kind }).run()
+    },
+  })),
+  {
+    name: "inlineMath",
+    label: "Inline formula",
+    aliases: ["math", "katex", "latex", "formula", "equation"],
+    iconName: "KatexIcon",
+    action: ({ editor, range }) => {
+      // Selected, so its bubble opens to edit the formula.
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setKatex({ text: encodeURIComponent(DEFAULT_FORMULA) })
+        .setNodeSelection(range.from)
+        .run()
+    },
+  },
+  {
+    name: "blockMath",
+    label: "Formula block",
+    aliases: ["math", "katex", "latex", "formula", "equation", "$$"],
+    iconName: "KatexIcon",
+    action: ({ editor, range }) => {
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({
+          type: "codeBlock",
+          attrs: { language: MATH_LANGUAGE },
+          content: [{ type: "text", text: DEFAULT_FORMULA }],
+        })
+        .run()
+    },
+  },
+  {
+    name: "footnote",
+    label: "Footnote",
+    aliases: ["note", "reference", "cite"],
+    iconName: "Superscript",
+    action: ({ editor, range }) => {
+      editor.chain().focus().deleteRange(range).run()
+      insertFootnote(editor)
+    },
+  },
+]
+
+export const githubSlashCommands: CommandList = descriptionSlashCommands.map(
+  (group) => ({
+    ...group,
+    commands: [
+      ...group.commands.filter((command) => !GITHUB_LEFT_OUT.has(command.name)),
+      ...(group.name === "insert" ? githubOnlyCommands : []),
+    ],
+  })
+)

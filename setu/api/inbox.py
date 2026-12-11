@@ -9,6 +9,7 @@ from frappe.query_builder.functions import Coalesce, Count, Max, Sum
 from frappe.utils import strip_html
 from pypika.queries import QueryBuilder
 
+from setu.access import envision_endpoint, is_envision_admin, member_projects
 from setu.api.timeline import people_details, timestamp
 
 # Envision's Inbox (Paper: 10 — Inbox, 10b — Inbox: Empty): the Notification
@@ -81,6 +82,9 @@ class InboxItem(TypedDict):
 	excerpt: str | None
 	actor: InboxPerson | None
 	record: InboxRecord
+	# The Comment a mention was written in, for the page to scroll to; None
+	# for anything else, or for rows Frappe wrote before it recorded it.
+	comment: str | None
 
 
 class InboxPage(TypedDict):
@@ -106,6 +110,8 @@ class InboxRow(TypedDict):
 	from_user: str | None
 	document_type: str
 	document_name: str
+	source_doctype: str | None
+	source_name: str | None
 	is_milestone: int | None
 	task_title: str | None
 	task_status: str | None
@@ -116,6 +122,7 @@ class InboxRow(TypedDict):
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_inbox(
 	start: int = 0,
 	limit: int = 30,
@@ -151,6 +158,8 @@ def list_inbox(
 			LOG.from_user,
 			LOG.document_type,
 			LOG.document_name,
+			LOG.source_doctype,
+			LOG.source_name,
 			TASK.is_milestone,
 			TASK.subject.as_("task_title"),
 			TASK.status.as_("task_status"),
@@ -175,6 +184,7 @@ def list_inbox(
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def inbox_counts(project: str | None = None) -> InboxCounts:
 	"""How many records the session user has unread Inbox items on: all of
 	them (the sidebar badge), and those with an unread assignment or mention.
@@ -213,6 +223,7 @@ def inbox_counts(project: str | None = None) -> InboxCounts:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def mark_record_read(document_type: str, document_name: str) -> InboxCounts:
 	"""Mark the session user's Inbox items on one record read, as its page
 	opens, and return the counts left.
@@ -240,6 +251,7 @@ def mark_record_read(document_type: str, document_name: str) -> InboxCounts:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def mark_all_read(project: str | None = None) -> InboxCounts:
 	"""Mark every Inbox item the session user has not opened read, or only
 	``project``'s (the page's project filter), and return the counts left
@@ -274,7 +286,8 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 
 	The user is filtered explicitly: Notification Log's permission query
 	limits rows to ``for_user``, but the query builder does not apply it and
-	Administrator would bypass it anyway.
+	Administrator would bypass it anyway. Members see only their projects'
+	rows; Envision Administrators see every Envision project's.
 	"""
 	query = (
 		frappe.qb.from_(LOG)
@@ -298,6 +311,13 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 		.where(LOG.document_type.isin(INBOX_DOCTYPES))
 		.where(LOG.document_type.isin(ALWAYS_ENVISION) | (PROJECT.envision_enabled == 1))
 	)
+	if not is_envision_admin():
+		# Layer 2: someone removed from a project stops seeing and counting
+		# its rows. Modules and Links always have a project, so this covers
+		# them too.
+		projects = list(member_projects())
+		# No projects: a row's name is never null, so nothing matches.
+		query = query.where(PROJECT.name.isin(projects) if projects else LOG.name.isnull())
 	if project:
 		query = query.where(PROJECT.name == project)
 	return query
@@ -318,6 +338,7 @@ def inbox_item(row: InboxRow, people: dict[str, InboxPerson]) -> InboxItem:
 		"excerpt": inbox_excerpt(row),
 		"actor": people.get(row["from_user"]) if row["from_user"] else None,
 		"record": inbox_record(row),
+		"comment": row["source_name"] if row["source_doctype"] == "Comment" else None,
 	}
 
 

@@ -15,7 +15,8 @@ import { DeleteModuleDialog } from "./delete-module-dialog"
 
 /**
  * Paper: 07d, "Module Header Actions" (the ⋯ button), and Module Delete 01.
- * Delete is offered to those who can edit the module; the server still
+ * Delete is offered only when the server says this user may delete it
+ * (`can_delete`: Envision Administrators, Paper L2 · 03b); the server still
  * checks Frappe's delete permission. The confirm is the menu's sibling,
  * since the menu's content unmounts as it closes.
  * https://base-ui.com/react/components/menu
