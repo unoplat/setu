@@ -52,6 +52,8 @@ const requiredMark = (
 export const CreateMilestoneForm = withForm({
   ...createMilestoneFormOptions,
   props: {
+    /** The project it is created in; its people are the assignees. */
+    project: "",
     projectName: "",
     expanded: false,
     error: null as string | null,
@@ -60,6 +62,7 @@ export const CreateMilestoneForm = withForm({
   },
   render: function CreateMilestoneFormView({
     form,
+    project,
     projectName,
     expanded,
     error,
@@ -285,6 +288,7 @@ export const CreateMilestoneForm = withForm({
                   <FieldLabel htmlFor="milestone-assignee">Assignee</FieldLabel>
                   <AssigneeCombobox
                     id="milestone-assignee"
+                    project={project}
                     value={field.state.value}
                     onChange={field.handleChange}
                     onBlur={field.handleBlur}
@@ -304,8 +308,11 @@ export const CreateMilestoneForm = withForm({
                 Changes stay in your milestone draft
               </span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="createMilestone.collapseDescription" /> to
-                return to the form · Your milestone isn’t created yet
+                <span className="max-md:hidden">
+                  <HotkeyText command="createMilestone.collapseDescription" />{" "}
+                  to return to the form ·{" "}
+                </span>
+                Your milestone isn’t created yet
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />
@@ -345,8 +352,8 @@ function createHint(state: ReturnType<typeof createState>): React.ReactNode {
   if (state === "incomplete") return MISSING_DETAILS
   if (state === "invalid") return "Fix the highlighted field to create."
   return (
-    <>
+    <span className="max-md:hidden">
       <HotkeyText command="createMilestone.submit" /> to create · Esc to close
-    </>
+    </span>
   )
 }

@@ -9,6 +9,7 @@ from frappe.query_builder.functions import Coalesce, Count, Max, Sum
 from frappe.utils import strip_html
 from pypika.queries import QueryBuilder
 
+from setu.access import envision_endpoint, is_envision_admin, member_projects
 from setu.api.timeline import people_details, timestamp
 
 # Envision's Inbox (Paper: 10 — Inbox, 10b — Inbox: Empty): the Notification
@@ -121,6 +122,7 @@ class InboxRow(TypedDict):
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_inbox(
 	start: int = 0,
 	limit: int = 30,
@@ -182,6 +184,7 @@ def list_inbox(
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def inbox_counts(project: str | None = None) -> InboxCounts:
 	"""How many records the session user has unread Inbox items on: all of
 	them (the sidebar badge), and those with an unread assignment or mention.
@@ -220,6 +223,7 @@ def inbox_counts(project: str | None = None) -> InboxCounts:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def mark_record_read(document_type: str, document_name: str) -> InboxCounts:
 	"""Mark the session user's Inbox items on one record read, as its page
 	opens, and return the counts left.
@@ -247,6 +251,7 @@ def mark_record_read(document_type: str, document_name: str) -> InboxCounts:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def mark_all_read(project: str | None = None) -> InboxCounts:
 	"""Mark every Inbox item the session user has not opened read, or only
 	``project``'s (the page's project filter), and return the counts left
@@ -281,7 +286,8 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 
 	The user is filtered explicitly: Notification Log's permission query
 	limits rows to ``for_user``, but the query builder does not apply it and
-	Administrator would bypass it anyway.
+	Administrator would bypass it anyway. Members see only their projects'
+	rows; Envision Administrators see every Envision project's.
 	"""
 	query = (
 		frappe.qb.from_(LOG)
@@ -305,6 +311,13 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 		.where(LOG.document_type.isin(INBOX_DOCTYPES))
 		.where(LOG.document_type.isin(ALWAYS_ENVISION) | (PROJECT.envision_enabled == 1))
 	)
+	if not is_envision_admin():
+		# Layer 2: someone removed from a project stops seeing and counting
+		# its rows. Modules and Links always have a project, so this covers
+		# them too.
+		projects = list(member_projects())
+		# No projects: a row's name is never null, so nothing matches.
+		query = query.where(PROJECT.name.isin(projects) if projects else LOG.name.isnull())
 	if project:
 		query = query.where(PROJECT.name == project)
 	return query

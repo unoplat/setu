@@ -605,6 +605,7 @@ def insert_imported(route: dict, issue: IssueData) -> SyncResult:
 			"sync_state": link_state.SYNCED,
 			"last_synced_at": now_datetime(),
 			**issue_identity(issue),
+			**convert.inbound_loss(description_html(issue)),
 		}
 	)
 	if name:
@@ -630,9 +631,7 @@ def insert_task(route: dict, issue: IssueData) -> Document:
 	task = frappe.new_doc("Task")
 	task.project = route["project"]
 	task.subject = subject
-	task.description = titles.compose(
-		None, convert.markdown_to_html(issue["body"])["html"], titles.note(rest), False
-	)
+	task.description = titles.compose(None, description_html(issue)["html"], titles.note(rest), False)
 	task.priority = "Medium"
 	# As create_task does, so imported Tasks can hold Subtasks.
 	task.is_group = 1
@@ -690,6 +689,10 @@ def apply_fields(run: KeyRun, link: frappe._dict, issue: IssueData, resources: t
 		changed = [resource for resource in resources if FIELD_WRITERS[resource](task, issue)]
 		if changed:
 			task.save(ignore_permissions=True)
+	if "description" in resources:
+		frappe.db.set_value(
+			store.ISSUE_SYNC, link.name, convert.inbound_loss(description_html(issue)), update_modified=False
+		)
 	if changed:
 		run.task = link.task
 		run.applied.extend(field_label(resource) for resource in changed)
@@ -718,12 +721,16 @@ def write_title(task: Document, issue: IssueData) -> bool:
 def write_description(task: Document, issue: IssueData) -> bool:
 	"""The body as HTML, keeping the title's note. Compared as the Task will store it,
 	Text Editor sanitizing included, so an unchanged body writes nothing."""
-	html = convert.markdown_to_html(issue["body"])["html"]
+	html = description_html(issue)["html"]
 	current = convert.html_digest(titles.content(task.description, False))
 	if current == convert.html_digest(sanitize_html(html, linkify=True)):
 		return False
 	task.description = titles.compose(task.description, html, None, False)
 	return True
+
+
+def description_html(issue: IssueData) -> convert.HtmlResult:
+	return convert.markdown_to_html(issue["body"])
 
 
 def write_status(task: Document, issue: IssueData) -> bool:

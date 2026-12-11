@@ -68,6 +68,7 @@ const FRAPPE_SITE =
   process.env.FRAPPE_SITE || (FRAPPE_URL ? new URL(FRAPPE_URL).hostname : "")
 const FRAPPE_PATHS = [
   "/api",
+  "/desk",
   "/login",
   "/assets",
   "/files",
@@ -115,7 +116,6 @@ export default defineConfig({
       "src/components/data-table/utils.ts",
       "src/hooks/use-debounce.ts",
       "src/hooks/use-hot-key.ts",
-      "src/hooks/use-local-storage.ts",
       "src/lib/actions/**",
       "src/lib/constants/local-storage.ts",
       "src/lib/data-table/**",

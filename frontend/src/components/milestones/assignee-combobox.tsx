@@ -23,8 +23,11 @@ export function AssigneeCombobox({
   current = null,
   variant = "field",
   emptyLabel = "Unassigned",
+  project,
 }: {
   id: string
+  /** Offer only the people who can open this project (Layer 2). */
+  project: string
   /** A Frappe user id, or "" for nobody. */
   value: string
   onChange: (value: string) => void
@@ -43,7 +46,7 @@ export function AssigneeCombobox({
   emptyLabel?: string
 }) {
   const inline = variant === "inline"
-  const { data, isLoading } = useAssignees()
+  const { data, isLoading } = useAssignees(project)
   const people = data?.message ?? []
   const selected =
     people.find((person) => person.name === value) ??

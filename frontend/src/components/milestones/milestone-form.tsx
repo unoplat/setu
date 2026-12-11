@@ -106,6 +106,7 @@ export const MilestoneForm = withForm({
                     {(field) => (
                       <AssigneeCombobox
                         id="milestone-assignee"
+                        project={milestone.project ?? ""}
                         variant="inline"
                         value={field.state.value}
                         onChange={field.handleChange}

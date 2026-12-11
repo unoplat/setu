@@ -229,6 +229,7 @@ export const CreateTaskForm = withForm({
                     expanded={false}
                     label="Task description"
                     publicImagesOnly={publicImagesOnly}
+                    flavour="github"
                   />
                 </React.Suspense>
               </CompactField>
@@ -323,6 +324,7 @@ export const CreateTaskForm = withForm({
                   <FieldLabel htmlFor="task-assignees">Assignees</FieldLabel>
                   <AssigneesCombobox
                     id="task-assignees"
+                    project={project}
                     value={field.state.value}
                     onChange={field.handleChange}
                     onBlur={field.handleBlur}
@@ -428,8 +430,8 @@ function createHint(state: ReturnType<typeof createState>): React.ReactNode {
   if (state === "incomplete") return MISSING_TITLE
   if (state === "invalid") return "Fix the highlighted field to create."
   return (
-    <>
+    <span className="max-md:hidden">
       <HotkeyText command="createTask.submit" /> to create · Esc to close
-    </>
+    </span>
   )
 }

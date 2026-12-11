@@ -33,3 +33,36 @@ export function frappeExceptionType(error: unknown): string | undefined {
 function stripHtml(text: string): string {
   return text.replace(/<[^>]+>/g, "").trim()
 }
+
+/**
+ * Whether a failed read means "you can't open this here": the record (or
+ * its project) is missing, or the user may not read it. Layer 2 answers a
+ * project the user is not a member of with a PermissionError and a missing
+ * one with DoesNotExistError; both read the same, so neither reveals the
+ * other. EnvisionAccessError (no Envision access at all) is left to the
+ * app-level `/no-access` redirect, a signed-out session to the login redirect
+ * (`mayBeSignedOut`), and network failures to their own message.
+ */
+export function isNotAvailableError(error: unknown): boolean {
+  if (!error) return false
+  const type = frappeExceptionType(error)
+  // Only these two refusals mean "missing, or not a member". Any other named
+  // error (EnvisionAccessError and the other Envision* errors, an expired
+  // session's CSRFTokenError or SessionExpired) is not about this project.
+  if (type) return type === "PermissionError" || type === "DoesNotExistError"
+  return (error as { httpStatus?: number }).httpStatus === 404
+}
+
+/**
+ * Whether a refusal may mean the session ended (signed out in another tab,
+ * expired): any 401 or 403. Frappe answers an expired session as Guest, so it
+ * looks like a PermissionError; the caller re-checks who is signed in, and a
+ * signed-out tab is sent to the login page instead of "Project not available".
+ */
+export function mayBeSignedOut(error: unknown): boolean {
+  const status =
+    (error as { httpStatus?: number; response?: { status?: number } } | null)
+      ?.httpStatus ??
+    (error as { response?: { status?: number } } | null)?.response?.status
+  return status === 401 || status === 403
+}

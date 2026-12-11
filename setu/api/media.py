@@ -54,9 +54,14 @@ INLINE_IMAGE_FIELDS = {
 	"Task": ("description",),
 	"Envision Module": ("description",),
 	"Envision Link": ("description",),
+	"Envision Todo": ("description",),
 }
+# DocTypes whose inline image uploads are always stored as private Files.
+PRIVATE_IMAGE_DOCTYPES = frozenset({"Envision Todo"})
 
 INLINE_IMAGE_MARK = "envision_inline_image"
+FEEDBACK_IMAGE_MARK = "envision_feedback_image"
+MAX_FEEDBACK_IMAGES = 10
 # How long an unused editor image is kept before the sweep deletes it.
 UNUSED_IMAGE_GRACE_HOURS = 12
 
@@ -77,9 +82,11 @@ def store_record_images(doc, method=None) -> None:
 	Runs before Frappe's own Text Editor extraction, which would make every
 	image private, and before the HTML is sanitised, which drops data: images.
 	On GitHub-tracked Tasks and their Subtasks, private images are refused so
-	every image stays in 2-way sync with GitHub.
+	every image stays in 2-way sync with GitHub. On private-only DocTypes such
+	as Envision Todo, uploaded images are always stored privately.
 	"""
 	require_public_data, require_public_site = _public_image_requirements(doc)
+	force_private = doc.doctype in PRIVATE_IMAGE_DOCTYPES
 	for fieldname in INLINE_IMAGE_FIELDS.get(doc.doctype, ()):
 		html = doc.get(fieldname)
 		if _has_image(html):
@@ -91,6 +98,7 @@ def store_record_images(doc, method=None) -> None:
 					doc.name,
 					require_public_data=require_public_data,
 					require_public_site=require_public_site,
+					force_private=force_private,
 				),
 			)
 
@@ -116,6 +124,7 @@ def store_comment_images(doc, method=None) -> None:
 			doc.reference_name,
 			require_public_data=require_public,
 			require_public_site=require_public,
+			force_private=doc.reference_doctype in PRIVATE_IMAGE_DOCTYPES,
 		)
 
 
@@ -124,7 +133,7 @@ def _is_envision_record(doctype: str | None, name: str | None) -> bool:
 	DocType, an Envision-enabled Project, or a Task in one."""
 	if not doctype or not name or doctype not in INLINE_IMAGE_FIELDS:
 		return False
-	if doctype in ("Envision Module", "Envision Link"):
+	if doctype in ("Envision Module", "Envision Link", "Envision Todo"):
 		return True
 	if not frappe.get_meta("Project").has_field("envision_enabled"):
 		return False
@@ -181,6 +190,7 @@ def store_images(
 	*,
 	require_public_data: bool = False,
 	require_public_site: bool = False,
+	force_private: bool = False,
 ) -> str:
 	"""Replace each data: image in ``html`` with the address of a File attached
 	to ``doctype`` ``name``, and clone any local site image owned by another
@@ -189,7 +199,14 @@ def store_images(
 
 		def replace(match: re.Match) -> str:
 			prefix, quote, uri = match.groups()
-			return f"{prefix}{quote}{store_image(unescape(uri), doctype, name, require_public=require_public_data)}{quote}"
+			url = store_image(
+				unescape(uri),
+				doctype,
+				name,
+				require_public=require_public_data,
+				force_private=force_private,
+			)
+			return f"{prefix}{quote}{url}{quote}"
 
 		html = _DATA_IMAGE.sub(replace, html)
 
@@ -199,7 +216,46 @@ def store_images(
 	return html
 
 
-def store_image(uri: str, doctype: str, name: str, *, require_public: bool = False) -> str:
+def store_feedback_images(html: str, doctype: str, name: str) -> str:
+	"""Replace each ``data:`` image in feedback ``html`` with a public File URL
+	so Unoplat support can load uploaded screenshots and Excalidraw drawings."""
+	if not html or "data:" not in html:
+		return html
+
+	count = 0
+
+	def replace(match: re.Match) -> str:
+		nonlocal count
+		count += 1
+		if count > MAX_FEEDBACK_IMAGES:
+			frappe.throw(
+				_("You can attach up to {0} images per feedback submission.").format(MAX_FEEDBACK_IMAGES),
+				frappe.ValidationError,
+			)
+		prefix, quote, uri = match.groups()
+		url = store_image(
+			unescape(uri),
+			doctype,
+			name,
+			require_public=True,
+			attached_to_field=FEEDBACK_IMAGE_MARK,
+			public_error_message=_("Images in feedback must be public so Unoplat support can view them."),
+		)
+		return f"{prefix}{quote}{url}{quote}"
+
+	return _DATA_IMAGE.sub(replace, html)
+
+
+def store_image(
+	uri: str,
+	doctype: str,
+	name: str,
+	*,
+	require_public: bool = False,
+	force_private: bool = False,
+	attached_to_field: str = INLINE_IMAGE_MARK,
+	public_error_message: str | None = None,
+) -> str:
 	header, comma, payload = uri.removeprefix("data:").partition(",")
 	parts = [part.strip() for part in header.split(";")]
 	mimetype = parts[0].lower()
@@ -218,8 +274,10 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 	if not _is_supported_image(mimetype, content):
 		frappe.throw(_("Only PNG, JPG, GIF or WebP images can be added."))
 
-	is_private = params.get("private") != "0"
+	is_private = True if force_private else params.get("private") != "0"
 	if require_public and is_private:
+		if public_error_message:
+			frappe.throw(public_error_message, frappe.ValidationError)
 		_throw_public_image_required()
 	# The same image saved again on this record (an autosave that went out
 	# before the editor took the stored address) reuses its File.
@@ -228,7 +286,7 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 		{
 			"attached_to_doctype": doctype,
 			"attached_to_name": name,
-			"attached_to_field": INLINE_IMAGE_MARK,
+			"attached_to_field": attached_to_field,
 			"content_hash": get_content_hash(content),
 			"is_private": int(is_private),
 		},
@@ -245,7 +303,7 @@ def store_image(uri: str, doctype: str, name: str, *, require_public: bool = Fal
 				"file_name": _file_name(params.get("filename"), mimetype),
 				"attached_to_doctype": doctype,
 				"attached_to_name": name,
-				"attached_to_field": INLINE_IMAGE_MARK,
+				"attached_to_field": attached_to_field,
 				"is_private": int(is_private),
 				"content": content,
 			}

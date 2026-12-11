@@ -20,6 +20,8 @@ class EnvisionGitHubCommentSync(Document):
 		create_requested_at: DF.Datetime | None
 		github_comment_id: DF.Data | None
 		github_url: DF.Data | None
+		inbound_dropped: DF.SmallText | None
+		inbound_lossy: DF.Check
 		issue_sync: DF.Link
 		origin: DF.Literal["Envision", "GitHub"]
 	# end: auto-generated types

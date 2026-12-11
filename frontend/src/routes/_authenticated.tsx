@@ -3,7 +3,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { frappeLoginHref } from "@/lib/auth"
 
 // Pathless layout: every route under `_authenticated/` requires a Frappe
-// session. Guests are sent to Frappe's login page and returned afterwards.
+// session and Envision app access. Guests go to Frappe's login page; signed-in
+// users whose access was revoked mid-session land on `/no-access`.
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ context, location }) => {
     if (!context.auth.currentUser) {
@@ -16,6 +17,15 @@ export const Route = createFileRoute("/_authenticated")({
         href: frappeLoginHref(location.publicHref),
         reloadDocument: true,
       })
+    }
+
+    const onNoAccess = location.pathname === "/no-access"
+    const hasAccess = Boolean(context.auth.access?.hasAccess)
+    if (!hasAccess && !onNoAccess) {
+      throw redirect({ to: "/no-access" })
+    }
+    if (hasAccess && onNoAccess) {
+      throw redirect({ to: "/" })
     }
   },
 })

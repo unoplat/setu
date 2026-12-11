@@ -218,7 +218,9 @@ export function ConfirmFooter({
           render={<Button type="button" variant="outline" size="lg" />}
         >
           Cancel
-          <span className="text-xs font-normal text-muted-foreground">Esc</span>
+          <span className="text-xs font-normal text-muted-foreground max-md:hidden">
+            Esc
+          </span>
         </DialogClose>
         <ActionButton
           ref={confirmRef}

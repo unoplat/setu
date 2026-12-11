@@ -1,25 +1,8 @@
 {
- "doctype": "DocType",
- "module": "Envision",
- "engine": "InnoDB",
- "creation": "2026-10-23 12:00:00.000000",
- "modified": "2026-11-03 12:00:00.000000",
- "owner": "Administrator",
- "modified_by": "Administrator",
  "actions": [],
- "links": [],
- "states": [],
- "index_web_pages_for_search": 0,
- "permissions": [
-  {
-   "role": "System Manager",
-   "read": 1
-  }
- ],
- "sort_field": "modified",
- "sort_order": "DESC",
- "name": "Envision GitHub Settings",
- "issingle": 1,
+ "creation": "2026-10-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
  "field_order": [
   "app_id",
   "app_slug",
@@ -133,5 +116,26 @@
    "label": "Connected On",
    "read_only": 1
   }
- ]
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-04 11:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Envision",
+ "name": "Envision GitHub Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Envision Administrator"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
 }

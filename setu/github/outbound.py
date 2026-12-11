@@ -306,6 +306,10 @@ def push_title(link: frappe._dict, task: Document, found: links.Target) -> None:
 def push_description(link: frappe._dict, task: Document, found: links.Target) -> None:
 	"""The only key that sends the body, and it replaces the whole body."""
 	patch_issue(link, found, {"body": description_body(issue_marker(link), task)})
+	# GitHub now holds Envision's copy, which Envision can edit again.
+	frappe.db.set_value(
+		store.ISSUE_SYNC, link.name, {"inbound_lossy": 0, "inbound_dropped": None}, update_modified=False
+	)
 
 
 def push_status(link: frappe._dict, task: Document, found: links.Target) -> None:

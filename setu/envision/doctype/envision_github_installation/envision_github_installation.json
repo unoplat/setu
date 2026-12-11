@@ -1,25 +1,10 @@
 {
- "doctype": "DocType",
- "module": "Envision",
- "engine": "InnoDB",
- "creation": "2026-10-23 12:00:00.000000",
- "modified": "2026-10-23 12:00:00.000000",
- "owner": "Administrator",
- "modified_by": "Administrator",
  "actions": [],
- "links": [],
- "states": [],
- "index_web_pages_for_search": 0,
- "permissions": [
-  {
-   "role": "System Manager",
-   "read": 1
-  }
- ],
- "sort_field": "modified",
- "sort_order": "DESC",
- "name": "Envision GitHub Installation",
- "issingle": 0,
+ "allow_rename": 0,
+ "autoname": "prompt",
+ "creation": "2026-10-23 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
  "field_order": [
   "account_login",
   "account_id",
@@ -34,8 +19,8 @@
   {
    "fieldname": "account_login",
    "fieldtype": "Data",
-   "label": "Account",
    "in_list_view": 1,
+   "label": "Account",
    "read_only": 1
   },
   {
@@ -57,19 +42,19 @@
    "read_only": 1
   },
   {
+   "default": "0",
    "fieldname": "suspended",
    "fieldtype": "Check",
-   "label": "Suspended",
-   "default": "0",
    "in_list_view": 1,
+   "label": "Suspended",
    "read_only": 1
   },
   {
+   "default": "0",
    "fieldname": "removed",
    "fieldtype": "Check",
-   "label": "Removed",
-   "default": "0",
    "in_list_view": 1,
+   "label": "Removed",
    "read_only": 1
   },
   {
@@ -85,7 +70,26 @@
    "read_only": 1
   }
  ],
- "autoname": "prompt",
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "links": [],
+ "modified": "2026-12-04 11:40:00.000000",
+ "modified_by": "Administrator",
+ "module": "Envision",
+ "name": "Envision GitHub Installation",
  "naming_rule": "Set by user",
- "allow_rename": 0
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "role": "System Manager"
+  },
+  {
+   "read": 1,
+   "role": "Envision Administrator"
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
 }

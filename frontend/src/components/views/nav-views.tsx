@@ -51,11 +51,11 @@ export function NavViews({ project }: { project: string | null }) {
           }
         >
           <SlidersHorizontalIcon />
-          <span className="flex-1 text-start">Views</span>
+          <span className="flex-1">Views</span>
           <ChevronDownIcon className="ms-auto text-muted-foreground! transition-transform group-data-panel-open/views:rotate-180" />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <ul className="flex flex-col gap-0.5 ps-5 pt-1">
+          <ul className="flex flex-col gap-1 ps-6 pt-1">
             {views.map((view) => (
               <NavView key={view.name} project={project} view={view} />
             ))}
@@ -97,7 +97,6 @@ function NavView({ project, view }: { project: string | null; view: View }) {
   return (
     <li className="group/view relative">
       <SidebarMenuSubButton
-        size="sm"
         isActive={active}
         className="pe-8"
         render={
@@ -117,13 +116,13 @@ function NavView({ project, view }: { project: string | null; view: View }) {
         <span
           role="img"
           aria-label="Unsaved changes"
-          className="pointer-events-none absolute end-3 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-sidebar-primary group-focus-within/view:hidden group-hover/view:hidden"
+          className="pointer-events-none absolute end-[11px] top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-sidebar-primary group-focus-within/view:hidden group-hover/view:hidden"
         />
       ) : null}
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Actions for ${view.view_name}`}
-          className="absolute end-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-hidden group-focus-within/view:opacity-100 group-hover/view:opacity-100 hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-expanded:opacity-100"
+          className="absolute end-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground opacity-0 outline-hidden group-focus-within/view:opacity-100 group-hover/view:opacity-100 hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-expanded:opacity-100"
         >
           <EllipsisIcon className="size-3.5" />
         </DropdownMenuTrigger>

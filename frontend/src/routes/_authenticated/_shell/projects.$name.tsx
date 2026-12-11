@@ -1,8 +1,26 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
+import { ProjectNotAvailable } from "@/components/project-not-available"
+import { isNotAvailableError } from "@/lib/frappe-error"
+import { useFrappeDoc } from "@/lib/frappe-query"
+
 // Layout for a single Project: its sections (Tasks, Settings, ...) are child
 // routes, and the sidebar lists them under the project (Paper: "Projects and
-// Project Sections"), so nothing here besides the outlet.
+// Project Sections").
+//
+// Paper L2 · 04b: when the project cannot be opened, missing or not one the
+// user is a member of, every route under it shows "Project not available"
+// instead, with the sidebar intact. The Project read is the one the project's
+// screens already make for its title, so this costs no extra request; it is
+// refetched when the user's memberships change (useMembershipEvents), so a
+// removal shows here too. While it loads the section renders as usual.
 export const Route = createFileRoute("/_authenticated/_shell/projects/$name")({
-  component: Outlet,
+  component: ProjectLayout,
 })
+
+function ProjectLayout() {
+  const { name } = Route.useParams()
+  const { error } = useFrappeDoc<{ name: string }>("Project", name)
+  if (isNotAvailableError(error)) return <ProjectNotAvailable project={name} />
+  return <Outlet />
+}

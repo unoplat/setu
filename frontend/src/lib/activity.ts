@@ -1,7 +1,8 @@
-import { useContext, useEffect } from "react"
-import { FrappeContext, useFrappeGetCall } from "frappe-react-sdk"
+import { useEffect } from "react"
+import type { QueryKey } from "@tanstack/react-query"
 
 import type { Assignee } from "@/lib/assignees"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 
 /**
  * A record page's timeline (Paper: 06d, 07d, 09), as setu/api/timeline.py
@@ -24,6 +25,14 @@ export interface ActivityEntry {
   owner: string
   /** ISO datetime with its offset. */
   creation: string
+  /** ISO datetime of the last edit on a comment. */
+  modified?: string
+  /** Whether a comment was edited after it was posted. */
+  edited?: boolean
+  /** Whether the signed-in user may edit this comment in Envision. */
+  can_edit?: boolean
+  /** Whether the signed-in user may delete this comment in Envision. */
+  can_delete?: boolean
   /**
    * A comment's HTML (sanitised by Frappe when it was saved), an event's
    * plain text, or the labels a change touched. Absent on "created".
@@ -45,6 +54,11 @@ export interface ActivityGitHub {
   author_login: string | null
   /** The comment on GitHub, once it exists there. */
   url: string | null
+  /**
+   * GitHub's copy uses formatting Envision can't keep, so it may only be
+   * edited there while the Task still syncs (setu.github.convert.blocks_edit).
+   */
+  edit_on_github?: boolean
 }
 
 /**
@@ -78,12 +92,12 @@ export function useActivityRealtime(
   name: string,
   revalidate: () => Promise<unknown>
 ) {
-  const socket = useContext(FrappeContext)?.socket
+  const { socket } = useFrappe()
   useEffect(() => {
     if (!socket) return
 
     const refresh = () => {
-      // SWR exposes failures through each query's existing error state.
+      // Query exposes failures through each query's existing error state.
       void revalidate().catch(() => {})
     }
     const subscribe = () => {
@@ -119,11 +133,7 @@ export function useActivityRealtime(
   }, [socket, doctype, name, revalidate])
 }
 
-/** One record's timeline, under the key its page revalidates after a save. */
-export function useActivity(
-  method: string,
-  name: string,
-  key: readonly string[]
-) {
-  return useFrappeGetCall<{ message: Activity }>(method, { name }, [...key])
+/** One record's timeline, under the key its page invalidates after a save. */
+export function useActivity(method: string, name: string, key: QueryKey) {
+  return useFrappeGetQuery<{ message: Activity }>(method, { name }, key)
 }

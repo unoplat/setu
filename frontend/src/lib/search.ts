@@ -1,5 +1,7 @@
 import * as React from "react"
-import { useFrappeGetCall, type SWRConfiguration } from "frappe-react-sdk"
+
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * Search across projects for the ⌘K dialog (setu/api/search.py). Tasks,
@@ -102,24 +104,17 @@ export function nameLeads(title: string, query: string): boolean {
 // While the index is being built, the dialog asks again this often.
 const INDEXING_RETRY_MS = 5000
 
-// Within one opening of the dialog a query is asked for once, so typing back
-// to it reuses the answer; the dialog forgets every answer as it opens
-// (isSearchKey). A query on screen is asked again when the window regains
-// focus (at most every few seconds), so edits made meanwhile can show up.
-// SWR's keepPreviousData is not used: its kept answer outlives openings and
+// Within one opening of the dialog a query is asked for once (it never goes
+// stale), so typing back to it reuses the answer; the dialog forgets every
+// answer as it opens (SEARCH_KEYS). A query on screen is asked again when the
+// window regains focus, so edits made meanwhile can show up.
+// Query's keepPreviousData is not used: its kept answer outlives openings and
 // would stand in for the current query's own (see useRecordSearch).
-// On a phone, focus is not revalidated: iOS reports it each time its keyboard
+// On a phone, focus is not refetched: iOS reports it each time its keyboard
 // closes (useRecordSearch's `revalidateOnFocus`).
-const SEARCH: SWRConfiguration<{ message: SearchResponse }> = {
-  revalidateIfStale: false,
-}
 
-const SEARCH_KEY = "envision:search"
-
-/** Matches every cached search answer, for `mutate`. */
-export function isSearchKey(key: unknown): boolean {
-  return Array.isArray(key) && key[0] === SEARCH_KEY
-}
+/** Every cached search answer, which the dialog resets as it opens. */
+export const SEARCH_KEYS = queryKeys.search.all
 
 /**
  * The answer for `query`, asked once typing has settled.
@@ -128,10 +123,8 @@ export function isSearchKey(key: unknown): boolean {
  *   does not flash empty between keystrokes, but only within the opening it
  *   arrived in: `opening` changes each time the dialog opens.
  * - An "indexing" answer is asked again every INDEXING_RETRY_MS until the
- *   index is ready. The interval is a number taken from this query's own
- *   answer: the SDK's SWR reads a function interval only when it sets its
- *   timer, before an uncached answer has arrived, so it would never start.
- *   SWR skips these retries while the tab is hidden or offline.
+ *   index is ready, read from this query's own latest answer. Query skips
+ *   these retries while the tab is hidden.
  */
 export function useRecordSearch(
   query: string,
@@ -147,26 +140,25 @@ export function useRecordSearch(
   } = {}
 ) {
   const text = query.trim()
-  const [indexing, setIndexing] = React.useState(false)
-  const search = useFrappeGetCall<{ message: SearchResponse }>(
+  const search = useFrappeGetQuery<{ message: SearchResponse }>(
     "setu.api.search.search",
     { text },
-    // A null key fetches nothing, below the second letter.
-    isSearchable(text) ? [SEARCH_KEY, text] : null,
+    queryKeys.search.query(text),
     {
-      ...SEARCH,
-      revalidateOnFocus,
-      refreshInterval: indexing ? INDEXING_RETRY_MS : 0,
+      // Nothing is fetched below the second letter.
+      enabled: isSearchable(text),
+      staleTime: Infinity,
+      refetchOnWindowFocus: revalidateOnFocus ? "always" : false,
+      refetchInterval: (query) =>
+        query.state.data?.message.indexing ? INDEXING_RETRY_MS : false,
     }
   )
   // This key's own answer: without keepPreviousData, never another query's.
   const answer = search.data?.message
 
-  // Both follow the answer during render, so the interval and the kept answer
-  // committed with it always belong to the current key and opening.
+  // Follows the answer during render, so the kept answer committed with it
+  // always belongs to the current key and opening.
   // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
-  const answerIndexing = answer?.indexing ?? false
-  if (answerIndexing !== indexing) setIndexing(answerIndexing)
   const [kept, setKept] = React.useState<{
     opening: number
     answer: SearchResponse
@@ -180,6 +172,6 @@ export function useRecordSearch(
     isLoading: search.isLoading,
     error: search.error,
     /** Asks the server again for the current query (Try again). */
-    retry: () => void search.mutate(),
+    retry: () => void search.refetch(),
   }
 }
