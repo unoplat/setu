@@ -25,10 +25,17 @@ import type { ProjectSummary } from "@/lib/projects"
 // The project's name still goes straight to its Tasks; the chevron beside it
 // shows or hides the sections without leaving the page, so on a phone the
 // user can reach any section from the drawer in one more tap.
+// Paper L2 · 01: with no projects the group stays, with a quiet "No projects
+// yet" line; only Envision Administrators get the New project +.
 export function NavProjects({
   projects,
+  loading = false,
+  canCreate = false,
 }: {
   projects: readonly ProjectSummary[]
+  /** Still fetching: the empty line waits, so it never flashes. */
+  loading?: boolean
+  canCreate?: boolean
 }) {
   const matchRoute = useMatchRoute()
   // What the user chose with a chevron, keyed by project and whether it was
@@ -37,11 +44,18 @@ export function NavProjects({
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Projects</SidebarGroupLabel>
-      <SidebarGroupAction title="New project" onClick={openCreateProject}>
-        <PlusIcon />
-        <span className="sr-only">New project</span>
-      </SidebarGroupAction>
+      {canCreate ? (
+        <SidebarGroupAction title="New project" onClick={openCreateProject}>
+          <PlusIcon />
+          <span className="sr-only">New project</span>
+        </SidebarGroupAction>
+      ) : null}
       <SidebarMenu>
+        {!loading && projects.length === 0 ? (
+          <li className="px-3 py-2 text-compact text-muted-foreground">
+            No projects yet
+          </li>
+        ) : null}
         {projects.map((item) => {
           const params = { name: item.name }
           const open = Boolean(

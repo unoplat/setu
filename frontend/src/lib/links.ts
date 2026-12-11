@@ -15,10 +15,11 @@ import {
   type LucideProps,
 } from "lucide-react"
 import { createElement } from "react"
-import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import type { Assignee } from "@/lib/assignees"
+import { useFrappeGetQuery, useFrappePost } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * A project's links: the "doors" to the tools it lives in outside Envision
@@ -137,16 +138,18 @@ export interface LinkDetail extends LinkSummary {
   added_by: Assignee | null
   /** Whether this user may edit it; read-only viewers get no editor. */
   can_write: boolean
+  /** Whether this user may delete it: Envision Administrators only. */
+  can_delete: boolean
 }
 
-/** Shared SWR key so a create can revalidate the board that is on screen. */
+/** Shared key so a create can invalidate the board that is on screen. */
 export function linksKey(project: string) {
-  return ["envision:links", project]
+  return queryKeys.links.list(project)
 }
 
 /** Oldest first, so a new door joins the end of the board. */
 export function useLinks(project: string) {
-  return useFrappeGetCall<{ message: LinkSummary[] }>(
+  return useFrappeGetQuery<{ message: LinkSummary[] }>(
     "setu.api.link.list_links",
     { project },
     linksKey(project)
@@ -154,11 +157,11 @@ export function useLinks(project: string) {
 }
 
 export function linkKey(name: string) {
-  return ["envision:link", name]
+  return queryKeys.links.detail(name)
 }
 
 export function useLink(name: string) {
-  return useFrappeGetCall<{ message: LinkDetail }>(
+  return useFrappeGetQuery<{ message: LinkDetail }>(
     "setu.api.link.get_link",
     { name },
     linkKey(name)
@@ -167,15 +170,15 @@ export function useLink(name: string) {
 
 /** The link's timeline (setu.api.link.get_link_activity). */
 export function linkActivityKey(name: string) {
-  return ["envision:link-activity", name]
+  return queryKeys.links.activity(name)
 }
 
 /** Workspace-wide: every project offers the same types. */
-export const LINK_TYPES_KEY = ["envision:link-types"]
+export const LINK_TYPES_KEY = queryKeys.links.types
 
 /** Built-ins first, then custom types by name. */
 export function useLinkTypes() {
-  return useFrappeGetCall<{ message: LinkType[] }>(
+  return useFrappeGetQuery<{ message: LinkType[] }>(
     "setu.api.link.list_link_types",
     undefined,
     LINK_TYPES_KEY
@@ -183,25 +186,21 @@ export function useLinkTypes() {
 }
 
 export function useCreateLink() {
-  return useFrappePostCall<{ message: LinkSummary }>(
-    "setu.api.link.create_link"
-  )
+  return useFrappePost<{ message: LinkSummary }>("setu.api.link.create_link")
 }
 
 export function useUpdateLink() {
-  return useFrappePostCall<{ message: LinkDetail }>("setu.api.link.update_link")
+  return useFrappePost<{ message: LinkDetail }>("setu.api.link.update_link")
 }
 
 export function useDeleteLink() {
-  return useFrappePostCall<{ message: { name: string; link_name: string } }>(
+  return useFrappePost<{ message: { name: string; link_name: string } }>(
     "setu.api.link.delete_link"
   )
 }
 
 export function useCreateLinkType() {
-  return useFrappePostCall<{ message: LinkType }>(
-    "setu.api.link.create_link_type"
-  )
+  return useFrappePost<{ message: LinkType }>("setu.api.link.create_link_type")
 }
 
 /**

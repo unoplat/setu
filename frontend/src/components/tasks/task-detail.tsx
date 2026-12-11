@@ -50,6 +50,8 @@ const TASK_ACTIVITY: ActivitySource = {
   doctype: "Task",
   method: "setu.api.task.get_task_activity",
   commentMethod: "setu.api.task.add_task_comment",
+  updateCommentMethod: "setu.api.task.update_task_comment",
+  deleteCommentMethod: "setu.api.task.delete_task_comment",
   key: taskActivityKey,
   dataKeys: (name, project) => [
     taskKey(name),
@@ -75,6 +77,8 @@ export function TaskComments({
       project={task.project}
       source={TASK_ACTIVITY}
       publicImagesOnly={publicImagesOnly}
+      // Task comments sync with the Issue's: only what GitHub draws.
+      flavour="github"
     />
   )
 }
@@ -301,7 +305,7 @@ export function TaskReadOnly({
             {task.subject}
           </h1>
         </DetailHead>
-        <ReadOnlyDescription value={task.description} />
+        <ReadOnlyDescription value={task.description} flavour="github" />
       </div>
       {footer}
     </DetailLayout>

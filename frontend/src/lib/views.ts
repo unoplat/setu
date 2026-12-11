@@ -1,5 +1,6 @@
 import * as React from "react"
-import { useFrappeGetCall } from "frappe-react-sdk"
+import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { queryKeys } from "@/lib/query-keys"
 
 import { toTaskFilters, type TaskFilters } from "@/lib/task-filters"
 
@@ -25,9 +26,9 @@ export interface ViewRow {
   filters: unknown
 }
 
-/** Shared SWR key so a save, rename or delete revalidates every list. */
+/** Shared key so a save, rename or delete invalidates every list. */
 export function viewsKey(project: string | null) {
-  return project === null ? ["envision:my-views"] : ["envision:views", project]
+  return queryKeys.views.list(project)
 }
 
 export function toView(row: ViewRow): View {
@@ -41,7 +42,7 @@ export function toView(row: ViewRow): View {
 
 /** A Project's views, or with no project the user's My tasks views. */
 export function useViews(project: string | null) {
-  const { data, error, isLoading } = useFrappeGetCall<{ message: ViewRow[] }>(
+  const { data, error, isLoading } = useFrappeGetQuery<{ message: ViewRow[] }>(
     "setu.api.view.list_views",
     project === null ? undefined : { project },
     viewsKey(project)

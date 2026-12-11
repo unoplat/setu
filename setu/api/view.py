@@ -2,6 +2,7 @@ import json
 
 import frappe
 
+from setu.access import envision_endpoint
 from setu.envision.doctype.envision_view.envision_view import clean_filters
 
 # Envision's Custom View endpoints (Paper: "Custom view journey", CV 01 to CV
@@ -15,6 +16,7 @@ VIEW_FIELDS = ["name", "view_name", "project", "filters"]
 
 
 @frappe.whitelist()
+@envision_endpoint("user")
 def list_views(project: str | None = None) -> list[dict]:
 	"""This user's views on a project, or with no project their My tasks views,
 	oldest first, as the sidebar lists them."""
@@ -30,6 +32,7 @@ def list_views(project: str | None = None) -> list[dict]:
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def create_view(
 	project: str | None = None, view_name: str | None = None, filters: dict | str | None = None
 ) -> dict:
@@ -50,6 +53,7 @@ def create_view(
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def update_view(name: str, view_name: str | None = None, filters: dict | str | None = None) -> dict:
 	"""Rename a view or save its changed filters (CV 05, CV 06).
 
@@ -68,6 +72,7 @@ def update_view(name: str, view_name: str | None = None, filters: dict | str | N
 
 
 @frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
 def delete_view(name: str) -> dict:
 	"""Delete a view (CV 07). Only the view goes; no Task changes."""
 	doc = view_doc(name, "delete")

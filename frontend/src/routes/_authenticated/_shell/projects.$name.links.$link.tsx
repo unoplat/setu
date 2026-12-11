@@ -1,6 +1,6 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Navigate, createFileRoute } from "@tanstack/react-router"
-import { useFrappeGetDoc, useSWRConfig } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { linkValues, prepareLink } from "@/components/links/form"
@@ -16,10 +16,12 @@ import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
+import { useFrappeDoc, useInvalidate } from "@/lib/frappe-query"
 import { useMarkRecordRead } from "@/lib/inbox"
 import {
   linkActivityKey,
+  linkKey,
   linksKey,
   useLink,
   useUpdateLink,
@@ -40,11 +42,12 @@ function LinkPage() {
   const { name, link: linkName } = Route.useParams()
   // Opening it marks its Inbox items read (lib/inbox.ts).
   useMarkRecordRead("link", linkName)
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
-  const { data, error, isLoading, mutate } = useLink(linkName)
+  const queryClient = useQueryClient()
+  const { data, error, isLoading } = useLink(linkName)
   const link = data?.message
   const projectName = project?.project_name ?? link?.project_name ?? name
 
@@ -68,7 +71,9 @@ function LinkPage() {
         project={name}
         link={link}
         projectName={projectName}
-        replaceLink={(next) => mutate({ message: next }, { revalidate: false })}
+        replaceLink={async (next) =>
+          queryClient.setQueryData(linkKey(next.name), { message: next })
+        }
       />
     )
   }
@@ -83,7 +88,7 @@ function LinkPage() {
       />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <RecordPlaceholder loading={isLoading || (!data && !error)}>
-          {error && frappeExceptionType(error) !== "DoesNotExistError"
+          {error && !isNotAvailableError(error)
             ? frappeErrorMessage(error)
             : "This link doesn't exist."}
         </RecordPlaceholder>
@@ -103,7 +108,7 @@ function LinkScreen({
   projectName: string
   replaceLink: (next: LinkDetail) => Promise<unknown>
 }) {
-  const { mutate: revalidate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [expanded, setExpanded] = React.useState(false)
   const update = useUpdateLink()
 
@@ -163,7 +168,7 @@ function LinkScreen({
           project={project}
           projectName={projectName}
           link={link}
-          canDelete={canWrite}
+          canDelete={link.can_delete}
         />
       </ProjectHeader>
       <main className="flex min-h-0 flex-1 flex-col">

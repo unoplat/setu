@@ -1,6 +1,7 @@
 import { create } from "zustand"
 
 import type { KanbanData } from "@/components/kanban-board"
+import { registerStoreReset } from "@/lib/client-state"
 import { nextSectionOverrides, type BoardView } from "@/lib/tasks"
 
 /**
@@ -63,6 +64,9 @@ const useBoardViewStore = create<BoardViewStore>()((set) => ({
       }),
   },
 }))
+
+// Signing out forgets every Board's view.
+registerStoreReset(useBoardViewStore)
 
 /**
  * A Project's Board view. A fresh Project gets one shared empty view, never a

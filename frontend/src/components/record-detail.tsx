@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import type { AutosaveStatus, ConflictChoice } from "@/lib/autosave"
 import { setDetailHeadHidden } from "@/lib/detail-head"
 import { bindingKey, getBinding, type CommandId } from "@/lib/commands"
@@ -25,6 +26,9 @@ import { cn } from "@/lib/utils"
 // Loaded lazily because the editor is the largest dependency in the app.
 const DescriptionEditor = React.lazy(
   () => import("@/components/create-project/description-editor")
+)
+const DescriptionView = React.lazy(
+  () => import("@/components/create-project/description-view")
 )
 
 // What the three record pages share (Paper: 06d — Milestone Detail, 07d —
@@ -411,6 +415,9 @@ export function DescriptionField({
   saveCommand,
   save,
   publicImagesOnly = false,
+  privateImagesOnly = false,
+  flavour = "full",
+  readOnlyReason = null,
 }: {
   /** The saved HTML; see DescriptionEditor for when it is read. */
   value: string
@@ -437,13 +444,42 @@ export function DescriptionField({
   save: DescriptionSave
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  /** Force private image uploads (personal todos). */
+  privateImagesOnly?: boolean
+  /** `github` for a Task's description (githubExtensions). */
+  flavour?: EditorFlavour
+  /**
+   * Set when the description may not be edited here (it uses formatting a
+   * GitHub Issue has that Envision can't keep): it is shown read-only, with
+   * this reason.
+   */
+  readOnlyReason?: string | null
 }) {
+  if (readOnlyReason) {
+    return (
+      <section aria-label={label} className="flex flex-col gap-2">
+        <div className="flex h-7 items-center justify-between gap-4">
+          <h2 className="text-sm font-semibold">Description</h2>
+        </div>
+        <p className="text-xs text-muted-foreground">{readOnlyReason}</p>
+        {value ? (
+          <React.Suspense fallback={<Skeleton className="h-24 rounded-lg" />}>
+            <DescriptionView value={value} flavour={flavour} label={label} />
+          </React.Suspense>
+        ) : (
+          <p className="text-subtitle/6 text-muted-foreground">
+            No description yet.
+          </p>
+        )}
+      </section>
+    )
+  }
   return (
     <section
       aria-label={label}
       className={
         expanded
-          ? "fixed inset-0 z-50 flex flex-col bg-background"
+          ? "fixed inset-0 z-50 flex flex-col bg-background max-md:pt-safe-top max-md:pb-safe-bottom"
           : "flex flex-col gap-2"
       }
       onKeyDownCapture={(event) => {
@@ -463,12 +499,20 @@ export function DescriptionField({
       }}
     >
       {expanded ? (
-        <header className="flex shrink-0 items-center justify-between gap-4 border-b px-8 py-6">
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight">{label}</h2>
-            <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b px-8 py-6 max-md:gap-3 max-md:px-4 max-md:py-3.5">
+          <div className="flex min-w-0 flex-col gap-1.5 max-md:gap-0.5">
+            <h2 className="text-2xl font-semibold tracking-tight max-md:truncate max-md:text-lg">
+              {label}
+            </h2>
+            <p className="text-sm text-muted-foreground max-md:truncate max-md:text-xs">
+              {subtitle}
+            </p>
           </div>
-          <EditorCollapseButton command={toggleCommand} onClick={onCollapse} />
+          <EditorCollapseButton
+            command={toggleCommand}
+            onClick={onCollapse}
+            className="shrink-0"
+          />
         </header>
       ) : (
         // Named like the Comments below it, with Expand always in reach.
@@ -517,6 +561,8 @@ export function DescriptionField({
             plain
             label={label}
             publicImagesOnly={publicImagesOnly}
+            privateImagesOnly={privateImagesOnly}
+            flavour={flavour}
           />
         </React.Suspense>
       </div>
@@ -526,8 +572,8 @@ export function DescriptionField({
       )}
 
       {expanded ? (
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-8 py-5">
-          <span className="text-xs text-muted-foreground">
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t px-8 py-5 max-md:justify-end max-md:px-4 max-md:py-3">
+          <span className="text-xs text-muted-foreground max-md:hidden">
             <HotkeyText command={collapseCommand} /> to return
           </span>
           <div className="flex min-w-0 items-center gap-3">

@@ -1,6 +1,5 @@
 import * as React from "react"
 import { createFileRoute } from "@tanstack/react-router"
-import { useFrappeGetDoc, useSWRConfig } from "frappe-react-sdk"
 import { PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -11,6 +10,7 @@ import { ProjectHeader } from "@/components/project-header"
 import { ActionButton } from "@/components/app-ui/action-button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappeDoc, useInvalidate } from "@/lib/frappe-query"
 import { modulesKey, useModules, type Module } from "@/lib/modules"
 import { useProjects } from "@/lib/projects"
 
@@ -25,13 +25,13 @@ export const Route = createFileRoute(
 function ModulesPage() {
   const { name } = Route.useParams()
   const navigate = Route.useNavigate()
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
   const projectName = project?.project_name ?? name
-  const { data, error, isLoading, mutate } = useModules(name)
-  const { mutate: revalidate } = useSWRConfig()
+  const { data, error, isLoading, refetch } = useModules(name)
+  const revalidate = useInvalidate()
   const { data: projects } = useProjects()
   const [creating, setCreating] = React.useState(false)
   // 07c: the module this visit created wears "New" until the page is left.
@@ -42,7 +42,7 @@ function ModulesPage() {
     const here = project === name
     // It exists either way; a failed refresh still announces it.
     if (here) {
-      await mutate().catch(() => undefined)
+      await refetch()
       setCreated(module.name)
     } else {
       void revalidate(modulesKey(project))

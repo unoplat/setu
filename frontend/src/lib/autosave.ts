@@ -427,6 +427,8 @@ export function useAutosaveForm<T extends object>({
     discard,
     /** A `manual` field has an edit that is not saved. */
     manualPending,
+    /** Whether any field still differs from the last saved version right now. */
+    pendingNow,
     /** Why the last save failed. */
     failure,
     listeners,
