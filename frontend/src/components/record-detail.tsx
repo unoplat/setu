@@ -229,9 +229,7 @@ export function SaveIndicator({
             Retry
           </Button>
         </>
-      ) : (
-        "Properties save automatically"
-      )}
+      ) : null}
     </div>
   )
 }
