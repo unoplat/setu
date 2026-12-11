@@ -15,10 +15,6 @@ import { DataTableStoreProvider } from "@/lib/store/provider/DataTableStoreProvi
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/lib/table/pagination"
 import type { TaskSummary } from "@/lib/tasks"
 
-import {
-  LinkedTaskEditContext,
-  useLinkedTaskEditing,
-} from "./linked-task-editing"
 import { linkedTaskColumns } from "./linked-task-columns"
 import {
   linkedTaskFilterFields,
@@ -49,8 +45,6 @@ export function LinkedTaskTable({
   tasks,
   noun = "task",
   appendRow,
-  canEdit = false,
-  maxDue,
 }: {
   /** The Project's name (its id). */
   project: string
@@ -59,12 +53,7 @@ export function LinkedTaskTable({
   noun?: LinkedTaskNoun
   /** A last row outside filters and paging: 09k's inline add. */
   appendRow?: React.ReactNode
-  /** Paper 09n–09p: Status, Priority, Assignee and Due change in place. */
-  canEdit?: boolean
-  /** A Subtask may not be due after its parent. */
-  maxDue?: string
 }) {
-  const editing = useLinkedTaskEditing(project, canEdit, maxDue)
   const adapter = useNuqsAdapter<LinkedTaskFilterState>(
     linkedTaskFilterSchema.definition,
     {
@@ -76,19 +65,16 @@ export function LinkedTaskTable({
   )
 
   return (
-    <LinkedTaskEditContext.Provider value={editing}>
-      <DataTableStoreProvider adapter={adapter}>
-        <LinkedTaskTableInner
-          project={project}
-          tasks={tasks}
-          noun={noun}
-          appendRow={appendRow}
-        />
-      </DataTableStoreProvider>
-    </LinkedTaskEditContext.Provider>
+    <DataTableStoreProvider adapter={adapter}>
+      <LinkedTaskTableInner
+        project={project}
+        tasks={tasks}
+        noun={noun}
+        appendRow={appendRow}
+      />
+    </DataTableStoreProvider>
   )
 }
-
 
 // Split from the outer component so `useFilterState` runs inside the store
 // provider and the first render already has the URL's state (the outer/inner
