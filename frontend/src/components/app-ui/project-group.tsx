@@ -30,6 +30,8 @@ import { cn } from "@/lib/utils"
 export function ProjectGroup({
   list,
   project,
+  groupId,
+  marker,
   title,
   count,
   summary,
@@ -39,6 +41,11 @@ export function ProjectGroup({
   list: GroupedListId
   /** The Project's name; null for rows on no Project. */
   project: string | null
+  /** What the list remembers the group's folding by; the Project's name. */
+  groupId?: string
+  /** Drawn instead of the Project's colour square, for groups that are not
+   *  a Project (My tasks by due date). */
+  marker?: React.ReactNode
   title: string
   count: number
   /** The right side of the header. */
@@ -46,7 +53,7 @@ export function ProjectGroup({
   children: React.ReactNode
   className?: string
 }) {
-  const key = project ?? ""
+  const key = groupId ?? project ?? ""
   const collapsed = useCollapsedGroups(list)
   const { groupToggled } = useGroupCollapseActions()
   const open = !collapsed.includes(key)
@@ -61,13 +68,15 @@ export function ProjectGroup({
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open/project-group:rotate-90"
         />
-        <span
-          aria-hidden="true"
-          className={cn(
-            "size-2.5 shrink-0 rounded-[3px]",
-            project ? projectAccent(project).fill : "bg-muted-foreground/50"
-          )}
-        />
+        {marker ?? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2.5 shrink-0 rounded-[3px]",
+              project ? projectAccent(project).fill : "bg-muted-foreground/50"
+            )}
+          />
+        )}
         <span className="min-w-0 truncate text-sm font-semibold text-foreground">
           {title}
         </span>
@@ -97,7 +106,8 @@ export function CollapseAllButton({
   className,
 }: {
   list: GroupedListId
-  /** The groups the list shows now, by Project name ("" for none). */
+  /** The groups the list shows now, by their `groupId` (the Project's name,
+   *  "" for none). */
   projects: readonly string[]
   className?: string
 }) {
