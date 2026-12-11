@@ -47,7 +47,7 @@ export function InboxRow({
   onMarkRead: (record: InboxRecord) => void
 }) {
   const { record, read } = item
-  const link = inboxLink(record)
+  const link = inboxLink(record, item.comment)
   return (
     <Item
       role="listitem"

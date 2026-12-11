@@ -82,6 +82,9 @@ class InboxItem(TypedDict):
 	excerpt: str | None
 	actor: InboxPerson | None
 	record: InboxRecord
+	# The Comment a mention was written in, for the page to scroll to; None
+	# for anything else, or for rows Frappe wrote before it recorded it.
+	comment: str | None
 
 
 class InboxPage(TypedDict):
@@ -107,6 +110,8 @@ class InboxRow(TypedDict):
 	from_user: str | None
 	document_type: str
 	document_name: str
+	source_doctype: str | None
+	source_name: str | None
 	is_milestone: int | None
 	task_title: str | None
 	task_status: str | None
@@ -153,6 +158,8 @@ def list_inbox(
 			LOG.from_user,
 			LOG.document_type,
 			LOG.document_name,
+			LOG.source_doctype,
+			LOG.source_name,
 			TASK.is_milestone,
 			TASK.subject.as_("task_title"),
 			TASK.status.as_("task_status"),
@@ -331,6 +338,7 @@ def inbox_item(row: InboxRow, people: dict[str, InboxPerson]) -> InboxItem:
 		"excerpt": inbox_excerpt(row),
 		"actor": people.get(row["from_user"]) if row["from_user"] else None,
 		"record": inbox_record(row),
+		"comment": row["source_name"] if row["source_doctype"] == "Comment" else None,
 	}
 
 
