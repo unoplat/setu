@@ -86,6 +86,9 @@ export interface MyTask extends TaskSummary {
   project_name: string
   milestone_subject: string | null
   module_name: string | null
+  /** When its Status last changed (ISO datetime with offset), from its
+   *  tracked changes, else its last change of any kind. */
+  status_since: string | null
 }
 
 export const MY_TASKS_KEY = queryKeys.tasks.mine
