@@ -155,41 +155,51 @@ export function MyTasksList({
     )
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pt-4 pb-10 max-md:px-4">
-      {groups.length > 1 ? (
-        <div className="flex justify-end">
+    // Bounded so a row's due date stays near its title on a wide screen; it
+    // keeps to the toolbar's left edge.
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pt-4 pb-10 max-md:px-4">
+      <div className="flex w-full max-w-5xl flex-col gap-3">
+        {/* The list's own header: what it holds, and "Collapse all" beside it
+          rather than alone at the far end. */}
+        <div className="flex min-h-8 items-center justify-between gap-3 max-md:min-h-11">
+          <p className="min-w-0 truncate text-xs text-muted-foreground max-md:text-compact">
+            {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+            {groupBy === "due"
+              ? " by due date"
+              : ` in ${groups.length} ${groups.length === 1 ? "project" : "projects"}`}
+          </p>
           <CollapseAllButton
             list={list}
             projects={groups.map((group) => group.id)}
           />
         </div>
-      ) : null}
-      {groups.map((group) => (
-        <ProjectGroup
-          key={group.id}
-          list={list}
-          project={group.project}
-          groupId={group.id}
-          marker={
-            groupBy === "due" ? (
-              <StatusDot color={group.color} className="size-2.5" />
-            ) : undefined
-          }
-          title={group.title}
-          count={group.tasks.length}
-          summary={
-            groupBy === "project"
-              ? projectSummary(group.tasks, today)
-              : undefined
-          }
-        >
-          <ul>
-            {group.tasks.map((task) => (
-              <MyTaskRow key={task.name} task={task} today={today} />
-            ))}
-          </ul>
-        </ProjectGroup>
-      ))}
+        {groups.map((group) => (
+          <ProjectGroup
+            key={group.id}
+            list={list}
+            project={group.project}
+            groupId={group.id}
+            marker={
+              groupBy === "due" ? (
+                <StatusDot color={group.color} className="size-2.5" />
+              ) : undefined
+            }
+            title={group.title}
+            count={group.tasks.length}
+            summary={
+              groupBy === "project"
+                ? projectSummary(group.tasks, today)
+                : undefined
+            }
+          >
+            <ul>
+              {group.tasks.map((task) => (
+                <MyTaskRow key={task.name} task={task} today={today} />
+              ))}
+            </ul>
+          </ProjectGroup>
+        ))}
+      </div>
     </div>
   )
 }

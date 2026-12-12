@@ -17,7 +17,7 @@ export type NeedsYouReasonFilter = NeedsYouReason | "all"
  * muted, filled with the foreground once pressed.
  */
 const CHIP_CLASS =
-  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background"
+  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background max-md:h-9 max-md:px-2 max-md:text-compact"
 
 function isReasonFilter(value: string): value is NeedsYouReasonFilter {
   return (
@@ -26,8 +26,8 @@ function isReasonFilter(value: string): value is NeedsYouReasonFilter {
 }
 
 /**
- * "Needs you" heading, its count line, the project filter with "Collapse
- * all" beside it, and the reason chips under them (Paper: Envision-Erpnext,
+ * "Needs you" heading with "Collapse all" and the project filter beside it,
+ * its count line, and the reason chips under them (Paper: Envision-Erpnext,
  * Home — Needs you header).
  */
 export function NeedsYouHeader({
@@ -57,29 +57,24 @@ export function NeedsYouHeader({
   /** The Project groups the list shows now, for "Collapse all". */
   shownProjects: readonly string[]
 }) {
+  // Keep the actions with the heading and let the count use the full width.
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-6 max-md:gap-3">
-        <div className="flex min-w-0 grow basis-0 flex-col gap-1">
-          <h2
-            id="needs-you-heading"
-            className="text-dialog/7 font-bold tracking-tight text-foreground max-md:text-xl/6"
-          >
-            Needs you
-          </h2>
-          <p
-            className="text-sm/5 text-muted-foreground max-md:text-compact"
-            aria-live="polite"
-          >
-            {loading ? "\u00a0" : countLine(groups, selected, projects)}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <CollapseAllButton
-            list="needs-you"
-            projects={shownProjects}
-            className="max-md:hidden"
-          />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 max-md:gap-x-2">
+        <h2
+          id="needs-you-heading"
+          className="col-start-1 row-start-1 text-dialog/7 font-bold tracking-tight whitespace-nowrap text-foreground max-md:text-xl/6"
+        >
+          Needs you
+        </h2>
+        <p
+          className="col-span-2 row-start-2 text-sm/5 wrap-anywhere text-muted-foreground max-md:text-compact"
+          aria-live="polite"
+        >
+          {loading ? "\u00a0" : countLine(groups, selected, projects)}
+        </p>
+        <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-end gap-1.5 max-md:gap-1">
+          <CollapseAllButton list="needs-you" projects={shownProjects} />
           {projects.length > 1 ? (
             <ProjectFilter
               projects={projects}
@@ -93,14 +88,16 @@ export function NeedsYouHeader({
         </div>
       </div>
       {loading || groups.total === 0 ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        // On a phone the chips stay on one line and scroll sideways rather
+        // than leave one chip alone on a second line.
+        <div className="no-scrollbar max-md:-mx-4 max-md:scroll-fade-x max-md:overflow-x-auto max-md:px-4">
           <ToggleGroup
             aria-label="Show"
             variant="outline"
             size="sm"
             spacing={1.5}
             value={[reason]}
-            className="flex-wrap"
+            className="flex-wrap max-md:w-max max-md:flex-nowrap"
             onValueChange={(value) => {
               // Pressing the chip that is on asks for none; one stays chosen.
               const next = value[0]
@@ -120,11 +117,6 @@ export function NeedsYouHeader({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-          <CollapseAllButton
-            list="needs-you"
-            projects={shownProjects}
-            className="md:hidden"
-          />
         </div>
       )}
     </div>

@@ -54,6 +54,8 @@ interface DataTableBaseContextType<
    * schema's `page` and `size` keys (see data-table-store-sync).
    */
   syncPagination?: boolean
+  /** With `syncPagination`, the page size stays out of the URL. */
+  fixedPageSize?: boolean
   totalRows?: number
   filterRows?: number
   getFacetedUniqueValues?: (
@@ -109,6 +111,7 @@ export function DataTableProvider<TData extends RowData, TValue>({
       props.enableColumnOrdering,
       props.isLoading,
       props.syncPagination,
+      props.fixedPageSize,
       props.totalRows,
       props.filterRows,
       props.getFacetedUniqueValues,

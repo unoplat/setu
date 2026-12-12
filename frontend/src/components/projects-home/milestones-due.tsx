@@ -80,12 +80,10 @@ export function MilestonesDue({ projects }: { projects: readonly string[] }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {groups.length > 1 ? (
-            <CollapseAllButton
-              list="milestones-due"
-              projects={groups.map((group) => group.project)}
-            />
-          ) : null}
+          <CollapseAllButton
+            list="milestones-due"
+            projects={groups.map((group) => group.project)}
+          />
           {projects.length === 1 && only !== undefined ? (
             <Link
               to="/projects/$name/milestones"
