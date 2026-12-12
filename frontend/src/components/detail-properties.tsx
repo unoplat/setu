@@ -22,6 +22,7 @@ export function Property({
   label,
   htmlFor,
   plain = false,
+  error,
   children,
 }: {
   label: string
@@ -29,8 +30,30 @@ export function Property({
   htmlFor?: string
   /** The value is text, not a picker: inset it as far as a picker's text. */
   plain?: boolean
+  /** Why the server refused this row's last edit, shown under the value. */
+  error?: string
   children: React.ReactNode
 }) {
+  if (error) {
+    return (
+      <div className="flex shrink-0 items-start py-1">
+        <dt className="w-24 shrink-0 text-compact/7 text-muted-foreground">
+          {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        </dt>
+        <dd className="flex min-w-0 flex-col gap-0.5 text-sm">
+          <div
+            className={cn(
+              "flex min-h-7 min-w-0 items-center gap-2",
+              plain && "px-2"
+            )}
+          >
+            {children}
+          </div>
+          <FieldError className="px-2 text-xs">{error}</FieldError>
+        </dd>
+      </div>
+    )
+  }
   return (
     <div className="flex min-h-9 shrink-0 items-center">
       <dt className="w-24 shrink-0 text-compact text-muted-foreground">

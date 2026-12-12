@@ -55,6 +55,8 @@ export const CreateTaskForm = withForm({
     project: "",
     projectName: "",
     error: null as string | null,
+    /** The server refused the dates (a due date after the parent's). */
+    datesError: null as string | null,
     /** Opened from a Task's Subtasks (09m): the Parent task field shows. */
     withParent: false,
     /** A tags change, which adding `github` may first confirm. */
@@ -69,6 +71,7 @@ export const CreateTaskForm = withForm({
     project,
     projectName,
     error,
+    datesError,
     withParent,
     confirmTags,
     githubNotice,
@@ -284,7 +287,9 @@ export const CreateTaskForm = withForm({
                     defaultMonth={startDate || parentDue}
                     minDate={startDate}
                     maxDate={parentDue}
+                    invalid={Boolean(datesError)}
                   />
+                  {datesError ? <FieldError>{datesError}</FieldError> : null}
                 </CompactField>
               )}
             </form.Field>

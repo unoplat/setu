@@ -2,9 +2,10 @@ import * as React from "react"
 import { useStore } from "@tanstack/react-form"
 import { useBlocker } from "@tanstack/react-router"
 import type { FrappeError } from "frappe-react-sdk"
+import { toast } from "sonner"
 
 import { useAppForm } from "@/lib/form"
-import { frappeErrorMessage } from "@/lib/frappe-error"
+import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
 
 /**
  * Autosave for a record page (Paper: 06d, 07d, 09): no Save button, every
@@ -107,6 +108,47 @@ function hasUnsavedImage(value: unknown): boolean {
   return typeof value === "string" && /<img\b[^>]*\bsrc=["']data:/i.test(value)
 }
 
+/**
+ * The fields a refused save is about. Validation errors only: a network or
+ * server failure (no HTTP response, 5xx) returns null, since nothing is wrong
+ * with the values and Retry may work. One field sent: that field. Otherwise
+ * the exception names it where it can (`InvalidDates`: the dates), and
+ * failing that every field sent is marked.
+ */
+export function refusedFields<T extends object>(
+  error: unknown,
+  sent: Partial<T>
+): (keyof T)[] | null {
+  const status = (error as { httpStatus?: number } | null)?.httpStatus
+  if (status === undefined || status === 0 || status >= 500) return null
+  const fields = Object.keys(sent) as (keyof T)[]
+  if (fields.length <= 1) return fields
+  if (frappeExceptionType(error) === "InvalidDates") {
+    const dates = fields.filter((field) => /date/.test(String(field)))
+    if (dates.length > 0) return dates
+  }
+  return fields
+}
+
+/**
+ * An `onRefused` that says it once, naming the field and what happened to
+ * it: "Status not changed: 3 subtasks are still open…". `labels` names the
+ * fields as the page does; `typed` are the ones that keep the user's text.
+ */
+export function toastRefusal<T extends object>(
+  labels: Partial<Record<keyof T, string>>,
+  typed: (keyof T)[] = []
+) {
+  return (fields: (keyof T)[], message: string) => {
+    const names = fields.map((field) => labels[field] ?? String(field))
+    const kept = fields.every((field) => typed.includes(field))
+    const what = names.length === 1 ? names[0] : names.join(", ")
+    toast.error(`${what} ${kept ? "not saved" : "not changed"}`, {
+      description: message,
+    })
+  }
+}
+
 /** How long typing pauses before it is saved. */
 const TYPING_DEBOUNCE_MS = 800
 
@@ -125,6 +167,8 @@ export function useAutosaveForm<T extends object>({
   prepare = unchanged,
   save,
   manual = [],
+  typed = [],
+  onRefused,
 }: {
   /** The record as the server has it, in the form's shape. */
   saved: T
@@ -137,6 +181,15 @@ export function useAutosaveForm<T extends object>({
   save: (changes: Partial<T>) => Promise<T>
   /** Fields saved only by `saveAll`, never on their own. */
   manual?: (keyof T)[]
+  /**
+   * Fields typed into (the title, the description). A refused typed field
+   * keeps the user's text with the error under it; every other field (a
+   * picker) goes back to its saved value, so the page never shows a value
+   * the server did not keep.
+   */
+  typed?: (keyof T)[]
+  /** Called once per refusal, e.g. to toast it. */
+  onRefused?: (fields: (keyof T)[], message: string) => void
 }) {
   // `base` is what the server has. The ref is for the code that runs between
   // renders (a save finishing, the leave guard).
@@ -148,6 +201,19 @@ export function useAutosaveForm<T extends object>({
   // Fields in conflict are left out of every save until they are settled.
   const [conflicts, setConflicts] = React.useState<(keyof T)[]>([])
   const conflictsRef = React.useRef<(keyof T)[]>([])
+  // Why the server refused each field, while the user's value is the one it
+  // refused (`refused`). A refused value is left out of every save until the
+  // user changes it, so it cannot sink the next edit to another field.
+  const [fieldErrors, setFieldErrors] = React.useState<
+    Partial<Record<keyof T, string>>
+  >({})
+  const refused = React.useRef<Partial<T>>({})
+  const fieldErrorsRef = React.useRef<Partial<Record<keyof T, string>>>({})
+
+  function moveFieldErrors(next: Partial<Record<keyof T, string>>) {
+    fieldErrorsRef.current = next
+    setFieldErrors(next)
+  }
   // How many times each field's value was replaced from outside (a change
   // made elsewhere, or "theirs" picked), for a control that keeps its own
   // copy of the value, like the description's editor.
@@ -158,9 +224,9 @@ export function useAutosaveForm<T extends object>({
   // coming back, not a change made elsewhere.
   const sending = React.useRef<Partial<T> | null>(null)
 
-  const latest = React.useRef({ prepare, save, manual })
+  const latest = React.useRef({ prepare, save, manual, typed, onRefused })
   React.useEffect(() => {
-    latest.current = { prepare, save, manual }
+    latest.current = { prepare, save, manual, typed, onRefused }
   })
   // Set while a save run should send the `manual` fields too.
   const includeManual = React.useRef(false)
@@ -173,6 +239,22 @@ export function useAutosaveForm<T extends object>({
   function moveConflicts(next: (keyof T)[]) {
     conflictsRef.current = next
     setConflicts(next)
+  }
+
+  /** Forget why `fields` were refused: they changed, or the server has them. */
+  function clearFieldErrors(fields: (keyof T)[]) {
+    const present = fields.filter(
+      (field) => field in refused.current || field in fieldErrorsRef.current
+    )
+    if (present.length === 0) return
+    const held = { ...refused.current }
+    const errors = { ...fieldErrorsRef.current }
+    for (const field of present) {
+      delete held[field]
+      delete errors[field]
+    }
+    refused.current = held
+    moveFieldErrors(errors)
   }
 
   function markReplaced(fields: (keyof T)[]) {
@@ -190,15 +272,27 @@ export function useAutosaveForm<T extends object>({
       const { prepare, save } = latest.current
       const sentFrom = baseRef.current
       const prepared = prepare(value)
+      // A field changed since it was refused gets its chance again, and so
+      // does every held one when the user presses Save themselves.
+      clearFieldErrors(
+        (Object.keys(refused.current) as (keyof T)[]).filter(
+          (field) =>
+            includeManual.current ||
+            !sameValue(prepared[field], refused.current[field])
+        )
+      )
       const fields = pendingFields(prepared, sentFrom).filter(
         (field) =>
           !conflictsRef.current.includes(field) &&
+          !(field in refused.current) &&
           (includeManual.current || !latest.current.manual.includes(field))
       )
       if (fields.length === 0) {
         setFailure(null)
         return
       }
+      // The user changed these since: their old refusal no longer applies.
+      clearFieldErrors(fields)
       const sent = Object.fromEntries(
         fields.map((field) => [field, prepared[field]])
       ) as Partial<T>
@@ -235,7 +329,37 @@ export function useAutosaveForm<T extends object>({
         setFailure(null)
         setSavedAt(Date.now())
       } catch (error) {
-        setFailure(frappeErrorMessage(error as FrappeError))
+        const message = frappeErrorMessage(error as FrappeError)
+        const fields = refusedFields(error, sent)
+        if (fields === null) {
+          // Nothing wrong with the values: the header offers Retry.
+          setFailure(message)
+        } else {
+          setFailure(null)
+          const pickers = fields.filter(
+            (field) => !latest.current.typed.includes(field)
+          )
+          // A refused picker goes back to what the server has; a typed field
+          // keeps the text and is held back until it is changed.
+          for (const field of pickers) {
+            formApi.setFieldValue(
+              field as never,
+              baseRef.current[field] as never,
+              ADOPT
+            )
+          }
+          markReplaced(pickers)
+          const held = fields.filter((field) => !pickers.includes(field))
+          refused.current = {
+            ...refused.current,
+            ...Object.fromEntries(held.map((field) => [field, sent[field]])),
+          }
+          moveFieldErrors({
+            ...fieldErrorsRef.current,
+            ...Object.fromEntries(fields.map((field) => [field, message])),
+          })
+          latest.current.onRefused?.(fields, message)
+        }
       } finally {
         sending.current = null
       }
@@ -254,6 +378,12 @@ export function useAutosaveForm<T extends object>({
       form.setFieldValue(field as never, fieldValue as never, ADOPT)
     }
     const inFlight = sending.current ?? {}
+    // A refused value the server now has anyway needs no error.
+    clearFieldErrors(
+      (Object.keys(refused.current) as (keyof T)[]).filter((field) =>
+        sameValue(saved[field], refused.current[field])
+      )
+    )
     const collided = conflicting({ values, base: current, saved }).filter(
       (field) => !(field in inFlight) && !conflictsRef.current.includes(field)
     )
@@ -306,6 +436,7 @@ export function useAutosaveForm<T extends object>({
       form.setFieldValue(field as never, baseRef.current[field] as never, ADOPT)
     }
     markReplaced(fields)
+    clearFieldErrors(fields)
     // Nothing of the user's is left to collide with a change made elsewhere.
     moveConflicts(
       conflictsRef.current.filter((field) => !fields.includes(field))
@@ -319,11 +450,19 @@ export function useAutosaveForm<T extends object>({
     [form]
   )
 
+  // A refused value still in the form is pending, but its error is shown
+  // under its field, not as the save's state. (`fieldErrors` is state, so a
+  // refusal re-renders and this re-reads the ref.)
   const pending = useStore(
     form.store,
     (state) =>
       pendingFields(prepare(state.values as T), base).filter(
-        (field) => !manual.includes(field)
+        (field) =>
+          !manual.includes(field) &&
+          !(
+            field in refused.current &&
+            sameValue(prepare(state.values as T)[field], refused.current[field])
+          )
       ).length > 0
   )
   const manualPending = useStore(
@@ -332,6 +471,12 @@ export function useAutosaveForm<T extends object>({
       pendingFields(prepare(state.values as T), base).filter((field) =>
         manual.includes(field)
       ).length > 0
+  )
+  // A refused typed value is still on the page, waiting for the user.
+  const held = useStore(form.store, (state) =>
+    (Object.keys(refused.current) as (keyof T)[]).some((field) =>
+      sameValue(prepare(state.values as T)[field], refused.current[field])
+    )
   )
   const valid = useStore(form.store, (state) => state.isValid)
 
@@ -371,16 +516,19 @@ export function useAutosaveForm<T extends object>({
     ? "saving"
     : conflicts.length > 0
       ? "conflict"
-      : !pending
-        ? savedAt === null
-          ? "idle"
-          : "saved"
-        : !valid
-          ? "invalid"
-          : failure !== null
-            ? "error"
-            : // Typed, and the debounce has not fired yet.
-              "saving"
+      : held && !pending
+        ? // "Not saved yet. Fix the marked field."
+          "invalid"
+        : !pending
+          ? savedAt === null
+            ? "idle"
+            : "saved"
+          : !valid
+            ? "invalid"
+            : failure !== null
+              ? "error"
+              : // Typed, and the debounce has not fired yet.
+                "saving"
 
   // Leaving waits for the last edit to land, and only asks when it could not
   // be saved. https://tanstack.com/router/latest/docs/framework/react/guide/navigation-blocking
@@ -418,6 +566,8 @@ export function useAutosaveForm<T extends object>({
     replaced,
     /** Why the last save failed, while its edits are still unsaved. */
     error: status === "error" ? failure : null,
+    /** Per field, why the server refused its last value; shown under it. */
+    fieldErrors,
     savedAt,
     /** Save now, without waiting for the debounce; resolves when idle. */
     flush,
@@ -448,3 +598,15 @@ export function useAutosaveForm<T extends object>({
 }
 
 export type AutosaveListeners = ReturnType<typeof useAutosaveForm>["listeners"]
+
+/**
+ * Why a typed field's edit is still held back, for the leave dialog's
+ * reason. Refused pickers went back to their saved value, so they hold
+ * nothing back and are left out.
+ */
+export function refusedReason<T extends object>(
+  fieldErrors: Partial<Record<keyof T, string>>,
+  typed: (keyof T)[]
+): string | null {
+  return typed.map((field) => fieldErrors[field]).find(Boolean) ?? null
+}

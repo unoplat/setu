@@ -3,7 +3,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Navigate, createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import { linkValues, prepareLink } from "@/components/links/form"
+import {
+  linkValues,
+  prepareLink,
+  type LinkValues,
+} from "@/components/links/form"
 import { LinkActions } from "@/components/links/link-actions"
 import {
   LinkActivityLog,
@@ -14,7 +18,7 @@ import { LinkForm } from "@/components/links/link-form"
 import { ProjectHeader } from "@/components/project-header"
 import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
-import { useAutosaveForm } from "@/lib/autosave"
+import { refusedReason, toastRefusal, useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useInvalidate } from "@/lib/frappe-query"
@@ -37,6 +41,18 @@ export const Route = createFileRoute(
 )({
   component: LinkPage,
 })
+
+/** The fields typed into: a refused one keeps the text. */
+const LINK_TYPED: (keyof LinkValues)[] = ["link_name", "url", "description"]
+
+/** The fields as the page names them, for the toast a refusal shows. */
+const LINK_LABELS: Record<keyof LinkValues, string> = {
+  url: "Address",
+  link_name: "Name",
+  description: "Description",
+  link_type: "Type",
+  project: "Project",
+}
 
 function LinkPage() {
   const { name, link: linkName } = Route.useParams()
@@ -120,6 +136,8 @@ function LinkScreen({
     // Saving the description stores and prunes its images, so it waits for
     // its Save button.
     manual: ["description"],
+    typed: LINK_TYPED,
+    onRefused: toastRefusal(LINK_LABELS, LINK_TYPED),
     prepare: prepareLink,
     save: async (changes) => {
       const response = await update.call({ name: link.name, ...changes })
@@ -180,7 +198,9 @@ function LinkScreen({
             listeners={autosave.listeners}
             descriptionSave={{
               dirty: autosave.manualPending,
-              error: autosave.manualPending ? autosave.failure : null,
+              error: autosave.manualPending
+                ? (autosave.fieldErrors.description ?? null)
+                : null,
               onSave: autosave.saveAll,
               onDiscard: autosave.discard,
             }}
@@ -190,6 +210,7 @@ function LinkScreen({
                 ? (choice) => autosave.resolveConflicts(choice, ["description"])
                 : null
             }
+            fieldErrors={autosave.fieldErrors}
             indicator={
               <SaveIndicator
                 status={autosave.status}
@@ -218,7 +239,9 @@ function LinkScreen({
       <UnsavedEditsDialog
         leaving={autosave.leaving}
         record={link.link_name}
-        reason={autosave.error}
+        reason={
+          autosave.error ?? refusedReason(autosave.fieldErrors, LINK_TYPED)
+        }
         saving={autosave.status === "saving"}
         conflict={autosave.status === "conflict"}
         description={autosave.manualPending}

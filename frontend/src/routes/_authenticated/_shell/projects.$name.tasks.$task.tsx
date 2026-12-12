@@ -8,7 +8,11 @@ import { useGitHubTagConfirm } from "@/components/github/use-github-tag-confirm"
 import { ProjectHeader } from "@/components/project-header"
 import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
-import { prepareTask, taskValues } from "@/components/tasks/form"
+import {
+  prepareTask,
+  taskValues,
+  type TaskValues,
+} from "@/components/tasks/form"
 import { TaskActions } from "@/components/tasks/task-actions"
 import {
   TaskActivityLog,
@@ -18,7 +22,7 @@ import {
 import { TaskGitHubPanel } from "@/components/tasks/task-github"
 import { SubtasksSection } from "@/components/tasks/subtasks-section"
 import { TaskForm } from "@/components/tasks/task-form"
-import { useAutosaveForm } from "@/lib/autosave"
+import { refusedReason, toastRefusal, useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
@@ -47,6 +51,24 @@ export const Route = createFileRoute(
 )({
   component: TaskPage,
 })
+
+/** The fields typed into: a refused one keeps the text. */
+const TASK_TYPED: (keyof TaskValues)[] = ["subject", "description"]
+
+/** The fields as the page names them, for the toast a refusal shows. */
+const TASK_LABELS: Record<keyof TaskValues, string> = {
+  subject: "Title",
+  description: "Description",
+  start_date: "Start date",
+  due_date: "Due date",
+  status: "Status",
+  priority: "Priority",
+  assignees: "Assignees",
+  milestone: "Milestone",
+  module: "Module",
+  tags: "Tags",
+  parent_task: "Parent",
+}
 
 function TaskPage() {
   const { name, task: taskName } = Route.useParams()
@@ -123,6 +145,8 @@ function TaskScreen({
     // Saving the description stores and prunes its images, so it waits for
     // its Save button.
     manual: ["description"],
+    typed: TASK_TYPED,
+    onRefused: toastRefusal(TASK_LABELS, TASK_TYPED),
     prepare: prepareTask,
     save: async (changes) => {
       const response = await update.call({ name: task.name, ...changes })
@@ -248,7 +272,9 @@ function TaskScreen({
             confirmTags={confirmTags}
             descriptionSave={{
               dirty: autosave.manualPending,
-              error: autosave.manualPending ? autosave.failure : null,
+              error: autosave.manualPending
+                ? (autosave.fieldErrors.description ?? null)
+                : null,
               onSave: autosave.saveAll,
               onDiscard: autosave.discard,
             }}
@@ -258,6 +284,7 @@ function TaskScreen({
                 ? (choice) => autosave.resolveConflicts(choice, ["description"])
                 : null
             }
+            fieldErrors={autosave.fieldErrors}
             indicator={
               <SaveIndicator
                 status={autosave.status}
@@ -287,7 +314,9 @@ function TaskScreen({
       <UnsavedEditsDialog
         leaving={autosave.leaving}
         record={task.subject}
-        reason={autosave.error}
+        reason={
+          autosave.error ?? refusedReason(autosave.fieldErrors, TASK_TYPED)
+        }
         saving={autosave.status === "saving"}
         conflict={autosave.status === "conflict"}
         description={autosave.manualPending}

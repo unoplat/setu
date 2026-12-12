@@ -475,7 +475,10 @@ function InlineSubtaskRow({
       assignees: draft.assignees.length ? draft.assignees : undefined,
       due_date: draft.due_date || undefined,
     }).catch((error: FrappeError) => {
-      toast.error(frappeErrorMessage(error))
+      // Say what didn't happen, then why; the row keeps every pick.
+      toast.error("Subtask not added", {
+        description: frappeErrorMessage(error),
+      })
       return null
     })
     if (!response) return

@@ -56,6 +56,8 @@ export const MilestoneForm = withForm({
     descriptionConflict: null as ((choice: ConflictChoice) => void) | null,
     /** How the edits are doing, shown beside the milestone's chip. */
     indicator: null as React.ReactNode,
+    /** Per field, why the server refused its last edit. */
+    fieldErrors: {} as Partial<Record<string, string>>,
     expanded: false,
     onExpand: () => {},
     onCollapse: () => {},
@@ -75,6 +77,7 @@ export const MilestoneForm = withForm({
     descriptionRevision,
     descriptionConflict,
     indicator,
+    fieldErrors,
     expanded,
     onExpand,
     onCollapse,
@@ -101,7 +104,11 @@ export const MilestoneForm = withForm({
             <RailGroup label="Properties">
               <dl className="flex flex-col">
                 <MilestoneStatus progress={milestone.progress} />
-                <Property label="Assignee" htmlFor="milestone-assignee">
+                <Property
+                  label="Assignee"
+                  htmlFor="milestone-assignee"
+                  error={fieldErrors.assignee}
+                >
                   <form.Field name="assignee" listeners={listeners.picked}>
                     {(field) => (
                       <AssigneeCombobox
@@ -122,7 +129,9 @@ export const MilestoneForm = withForm({
             <RailGroup>
               <dl className="flex flex-col">
                 <DatesProperty
-                  error={datesError}
+                  error={
+                    datesError ?? fieldErrors.due_date ?? fieldErrors.start_date
+                  }
                   hint={
                     dueDate && milestone.progress < 100
                       ? dueHint(dueDate)
@@ -228,7 +237,7 @@ export const MilestoneForm = withForm({
                   value={field.state.value}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
-                  error={visibleError(field.state.meta)}
+                  error={visibleError(field.state.meta) ?? fieldErrors.subject}
                 />
               )}
             </form.Field>
