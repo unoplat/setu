@@ -13,12 +13,26 @@ export function frappeErrorMessage(error: FrappeError): string {
         .map((item) => (JSON.parse(item) as { message?: string }).message)
         .filter((text): text is string => Boolean(text))
         .map(stripHtml)
-      if (messages.length) return messages.join(" ")
+      if (messages.length) return messages.map(shorten).join(" ")
     } catch {
       // Fall through to the generic message.
     }
   }
-  return stripHtml(error.message) || "Something went wrong. Try again."
+  return shorten(stripHtml(error.message)) || "Something went wrong. Try again."
+}
+
+/**
+ * Frappe's own messages that repeat the whole value back, cut to what the
+ * reader needs: "Subject: '…' (144) will get truncated, as max characters
+ * allowed is 140" becomes "Subject can be at most 140 characters."
+ */
+function shorten(text: string): string {
+  const tooLong =
+    /^(.+?):\s.*will get truncated, as max characters allowed is (\d+)/s.exec(
+      text
+    )
+  if (tooLong) return `${tooLong[1]} can be at most ${tooLong[2]} characters.`
+  return text
 }
 
 /**

@@ -1,7 +1,6 @@
 import * as React from "react"
 import type { FrappeError } from "frappe-react-sdk"
 import { Maximize2Icon, PlusIcon } from "lucide-react"
-import { toast } from "sonner"
 
 import {
   SectionAddButton,
@@ -13,6 +12,7 @@ import { HotkeyHint, HotkeyText } from "@/components/hotkey-hint"
 import { DatePicker } from "@/components/milestones/date-picker"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
+import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -73,6 +73,7 @@ const EMPTY_DRAFT: SubtaskDraft = {
 const REOPEN_TO_ADD = "Reopen this task to add subtasks"
 
 const NEW_TITLE_ID = "subtask-new-title"
+const NEW_ERROR_ID = "subtask-new-error"
 
 export function SubtasksSection({
   project,
@@ -458,6 +459,13 @@ function InlineSubtaskRow({
 }) {
   const { table } = useDataTable<LinkedTask, unknown>()
   const [focused, setFocused] = React.useState(false)
+  // Why the last Enter added nothing, shown under the row as Create
+  // subtask's sheet shows it inside its form; any edit to the row clears it.
+  const [failed, setFailed] = React.useState<{
+    draft: SubtaskDraft
+    message: string
+  } | null>(null)
+  const failure = failed?.draft === draft ? failed.message : null
   const { call, loading } = useFrappePost<{
     message: { name: string; subject: string }
   }>("setu.api.task.create_task")
@@ -475,10 +483,8 @@ function InlineSubtaskRow({
       assignees: draft.assignees.length ? draft.assignees : undefined,
       due_date: draft.due_date || undefined,
     }).catch((error: FrappeError) => {
-      // Say what didn't happen, then why; the row keeps every pick.
-      toast.error("Subtask not added", {
-        description: frappeErrorMessage(error),
-      })
+      // The row keeps every pick, with the reason under it.
+      setFailed({ draft, message: frappeErrorMessage(error) })
       return null
     })
     if (!response) return
@@ -498,6 +504,8 @@ function InlineSubtaskRow({
             autoComplete="off"
             autoFocus
             className="h-8"
+            aria-invalid={failure ? true : undefined}
+            aria-describedby={failure ? NEW_ERROR_ID : undefined}
             value={draft.subject}
             onChange={(event) => {
               const subject = event.target.value
@@ -597,27 +605,39 @@ function InlineSubtaskRow({
     }
   }
 
+  const columns = table.getVisibleLeafColumns()
   return (
-    <TableRow
-      aria-label="New subtask"
-      className="h-13 bg-muted/30 hover:bg-muted/30"
-      // A picker's popup is portalled out of the row, but React bubbles its
-      // focus events through the row, so the row stays focused meanwhile.
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setFocused(false)
-        }
-      }}
-    >
-      {table.getVisibleLeafColumns().map((column) => (
-        <TableCell
-          key={column.id}
-          className={column.columnDef.meta?.cellClassName}
-        >
-          {cell(column.id)}
-        </TableCell>
-      ))}
-    </TableRow>
+    <>
+      <TableRow
+        aria-label="New subtask"
+        className="h-13 bg-muted/30 hover:bg-muted/30"
+        // A picker's popup is portalled out of the row, but React bubbles its
+        // focus events through the row, so the row stays focused meanwhile.
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocused(false)
+          }
+        }}
+      >
+        {columns.map((column) => (
+          <TableCell
+            key={column.id}
+            className={column.columnDef.meta?.cellClassName}
+          >
+            {cell(column.id)}
+          </TableCell>
+        ))}
+      </TableRow>
+      {failure ? (
+        <TableRow className="bg-muted/30 hover:bg-muted/30">
+          <TableCell colSpan={columns.length} className="pt-0">
+            <FieldError id={NEW_ERROR_ID} className="text-xs">
+              Subtask not added: {failure}
+            </FieldError>
+          </TableCell>
+        </TableRow>
+      ) : null}
+    </>
   )
 }

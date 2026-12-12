@@ -191,7 +191,12 @@ export function SaveIndicator({
   return (
     <div
       aria-live="polite"
-      className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground",
+        // On a phone the reason gets its own line under the chip: there is
+        // no hover to read a truncated one.
+        status === "error" && "max-md:basis-full max-md:items-start"
+      )}
     >
       {status === "saving" ? (
         <>
@@ -204,8 +209,8 @@ export function SaveIndicator({
           {aged === savedAt ? "Saved" : "Saved just now"}
         </>
       ) : status === "invalid" ? (
-        <span className="text-destructive">
-          Not saved yet. Fix the marked field.
+        <span className="truncate text-destructive">
+          Not saved. See the marked field.
         </span>
       ) : status === "conflict" ? (
         <>
@@ -216,7 +221,10 @@ export function SaveIndicator({
         </>
       ) : status === "error" ? (
         <>
-          <span className="truncate text-destructive" title={error ?? ""}>
+          <span
+            className="min-w-0 grow text-destructive md:truncate"
+            title={error ?? ""}
+          >
             Couldn’t save{error ? `: ${error}` : ""}
           </span>
           <Button
@@ -273,7 +281,7 @@ export function KindRow({
   indicator?: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-5.5 items-center justify-between gap-4">
+    <div className="flex min-h-5.5 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
       {children}
       {indicator}
     </div>

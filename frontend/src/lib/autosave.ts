@@ -140,12 +140,13 @@ export function toastRefusal<T extends object>(
   typed: (keyof T)[] = []
 ) {
   return (fields: (keyof T)[], message: string) => {
-    const names = fields.map((field) => labels[field] ?? String(field))
-    const kept = fields.every((field) => typed.includes(field))
+    // A typed field keeps the text with the error right under it, where the
+    // user is looking: a toast would only say it again.
+    const pickers = fields.filter((field) => !typed.includes(field))
+    if (pickers.length === 0) return
+    const names = pickers.map((field) => labels[field] ?? String(field))
     const what = names.length === 1 ? names[0] : names.join(", ")
-    toast.error(`${what} ${kept ? "not saved" : "not changed"}`, {
-      description: message,
-    })
+    toast.error(`${what} not changed`, { description: message })
   }
 }
 
@@ -358,6 +359,8 @@ export function useAutosaveForm<T extends object>({
             ...fieldErrorsRef.current,
             ...Object.fromEntries(fields.map((field) => [field, message])),
           })
+          // Nothing landed, so the header no longer says "Saved".
+          setSavedAt(null)
           latest.current.onRefused?.(fields, message)
         }
       } finally {
