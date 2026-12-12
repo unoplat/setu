@@ -66,8 +66,16 @@ export const createTaskFormOptions = formOptions({
   defaultValues: EMPTY_TASK,
 })
 
+/** A Task's subject is a 140-character field. */
+export const TASK_TITLE_MAX_LENGTH = 140
+
 export function validateTaskTitle(value: string): string | undefined {
-  return value.trim() ? undefined : "Give the task a title."
+  const title = value.trim()
+  if (!title) return "Give the task a title."
+  if (title.length > TASK_TITLE_MAX_LENGTH) {
+    return `Title can be at most ${TASK_TITLE_MAX_LENGTH} characters.`
+  }
+  return undefined
 }
 
 /**

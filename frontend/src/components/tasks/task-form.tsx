@@ -8,6 +8,7 @@ import {
   type ConfirmTags,
 } from "@/components/github/use-github-tag-confirm"
 import { DatePicker } from "@/components/milestones/date-picker"
+import { FieldError } from "@/components/ui/field"
 import {
   type DescriptionSave,
   DescriptionField,
@@ -23,7 +24,12 @@ import type { AutosaveListeners, ConflictChoice } from "@/lib/autosave"
 import { EDIT_ON_GITHUB_MESSAGE } from "@/lib/github"
 import { dueHint, formatDay, useMilestones } from "@/lib/milestones"
 import { useModules } from "@/lib/modules"
-import { directParent, type TaskDetail } from "@/lib/tasks"
+import {
+  directParent,
+  useProjectTasks,
+  useSubtasks,
+  type TaskDetail,
+} from "@/lib/tasks"
 
 import {
   createTaskFormOptions,
@@ -65,6 +71,8 @@ export const TaskForm = withForm({
     descriptionConflict: null as ((choice: ConflictChoice) => void) | null,
     /** How the edits are doing, shown beside the Task's chip. */
     indicator: null as React.ReactNode,
+    /** Per field, why the server refused its last edit. */
+    fieldErrors: {} as Partial<Record<string, string>>,
     expanded: false,
     onExpand: () => {},
     onCollapse: () => {},
@@ -88,6 +96,7 @@ export const TaskForm = withForm({
     descriptionRevision,
     descriptionConflict,
     indicator,
+    fieldErrors,
     expanded,
     onExpand,
     onCollapse,
@@ -105,9 +114,36 @@ export const TaskForm = withForm({
     const closed = taskStatus === "Completed" || taskStatus === "Cancelled"
     // The date order is checked on the start date; the rail shows it under
     // the pair.
-    const datesError = useStore(form.store, (s) =>
+    const datesFormError = useStore(form.store, (s) =>
       s.fieldMeta.start_date ? visibleError(s.fieldMeta.start_date) : undefined
     )
+    const datesError =
+      datesFormError ?? fieldErrors.due_date ?? fieldErrors.start_date
+
+    // Done waits for the Subtasks (setu.api.task.check_no_open_subtasks), and
+    // a Subtask is due by its parent's due date (check_parent_due_date); both
+    // lists are already loaded for the Board and the Subtasks section.
+    const subtasks = useSubtasks(project, task.name)
+    const openSubtasks = subtasks.tasks.filter(
+      (subtask) =>
+        subtask.status !== "Completed" && subtask.status !== "Cancelled"
+    ).length
+    const statusUnavailable = openSubtasks
+      ? {
+          Completed:
+            openSubtasks === 1
+              ? "1 open subtask"
+              : `${openSubtasks} open subtasks`,
+        }
+      : undefined
+    const liveParent = useStore(form.store, (s) => s.values.parent_task)
+    const { data: projectTasks } = useProjectTasks(project)
+    const parentDue =
+      (liveParent
+        ? projectTasks
+            ?.find((candidate) => candidate.name === liveParent)
+            ?.exp_end_date?.slice(0, 10)
+        : undefined) || undefined
 
     // The same lists the Board and Create Task load, so nothing new is fetched.
     const milestones = useMilestones(project)
@@ -141,7 +177,11 @@ export const TaskForm = withForm({
           <>
             <RailGroup label="Properties">
               <dl className="flex flex-col">
-                <Property label="Type" htmlFor="task-type">
+                <Property
+                  label="Type"
+                  htmlFor="task-type"
+                  error={fieldErrors.type}
+                >
                   <form.Field name="type" listeners={listeners.picked}>
                     {(field) => (
                       <TaskTypeSelect
@@ -154,7 +194,11 @@ export const TaskForm = withForm({
                     )}
                   </form.Field>
                 </Property>
-                <Property label="Status" htmlFor="task-status">
+                <Property
+                  label="Status"
+                  htmlFor="task-status"
+                  error={fieldErrors.status}
+                >
                   <form.Field name="status" listeners={listeners.picked}>
                     {(field) => (
                       <StatusSelect
@@ -163,12 +207,17 @@ export const TaskForm = withForm({
                         value={field.state.value}
                         onChange={field.handleChange}
                         onBlur={field.handleBlur}
+                        unavailable={statusUnavailable}
                       />
                     )}
                   </form.Field>
                   <OverdueNote status={task.status} dueDate={task.due_date} />
                 </Property>
-                <Property label="Priority" htmlFor="task-priority">
+                <Property
+                  label="Priority"
+                  htmlFor="task-priority"
+                  error={fieldErrors.priority}
+                >
                   <form.Field name="priority" listeners={listeners.picked}>
                     {(field) => (
                       <PrioritySelect
@@ -181,7 +230,11 @@ export const TaskForm = withForm({
                     )}
                   </form.Field>
                 </Property>
-                <Property label="Assignees" htmlFor="task-assignees">
+                <Property
+                  label="Assignees"
+                  htmlFor="task-assignees"
+                  error={fieldErrors.assignees}
+                >
                   <form.Field name="assignees" listeners={listeners.picked}>
                     {(field) => (
                       <AssigneesCombobox
@@ -201,7 +254,11 @@ export const TaskForm = withForm({
 
             <RailGroup>
               <dl className="flex flex-col">
-                <Property label="Parent" htmlFor="task-parent">
+                <Property
+                  label="Parent"
+                  htmlFor="task-parent"
+                  error={fieldErrors.parent_task}
+                >
                   <form.Field name="parent_task" listeners={listeners.picked}>
                     {(field) => (
                       <ParentTaskCombobox
@@ -262,14 +319,19 @@ export const TaskForm = withForm({
                           value={field.state.value}
                           onChange={field.handleChange}
                           onBlur={field.handleBlur}
-                          defaultMonth={startDate}
+                          defaultMonth={startDate || parentDue}
                           minDate={startDate}
+                          maxDate={parentDue}
                         />
                       )}
                     </form.Field>
                   }
                 />
-                <Property label="Milestone" htmlFor="task-milestone">
+                <Property
+                  label="Milestone"
+                  htmlFor="task-milestone"
+                  error={fieldErrors.milestone}
+                >
                   <form.Field name="milestone" listeners={listeners.picked}>
                     {(field) => (
                       <LinkCombobox
@@ -289,7 +351,11 @@ export const TaskForm = withForm({
                     )}
                   </form.Field>
                 </Property>
-                <Property label="Module" htmlFor="task-module">
+                <Property
+                  label="Module"
+                  htmlFor="task-module"
+                  error={fieldErrors.module}
+                >
                   <form.Field name="module" listeners={listeners.picked}>
                     {(field) => (
                       <LinkCombobox
@@ -335,6 +401,9 @@ export const TaskForm = withForm({
                   )}
                 </form.Field>
               </div>
+              {fieldErrors.tags ? (
+                <FieldError className="text-xs">{fieldErrors.tags}</FieldError>
+              ) : null}
             </RailGroup>
 
             <RailEnd>{activity}</RailEnd>
@@ -379,7 +448,7 @@ export const TaskForm = withForm({
                   value={field.state.value}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
-                  error={visibleError(field.state.meta)}
+                  error={visibleError(field.state.meta) ?? fieldErrors.subject}
                 />
               )}
             </form.Field>

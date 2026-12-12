@@ -3,7 +3,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { MilestoneActions } from "@/components/milestones/milestone-actions"
-import { milestoneValues, prepareMilestone } from "@/components/milestones/form"
+import {
+  milestoneValues,
+  prepareMilestone,
+  type MilestoneValues,
+} from "@/components/milestones/form"
 import {
   MilestoneActivityLog,
   MilestoneReadOnly,
@@ -13,7 +17,7 @@ import { MilestoneForm } from "@/components/milestones/milestone-form"
 import { ProjectHeader } from "@/components/project-header"
 import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
-import { useAutosaveForm } from "@/lib/autosave"
+import { refusedReason, toastRefusal, useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
@@ -36,6 +40,18 @@ export const Route = createFileRoute(
 )({
   component: MilestonePage,
 })
+
+/** The fields typed into: a refused one keeps the text. */
+const MILESTONE_TYPED: (keyof MilestoneValues)[] = ["subject", "description"]
+
+/** The fields as the page names them, for the toast a refusal shows. */
+const MILESTONE_LABELS: Record<keyof MilestoneValues, string> = {
+  subject: "Title",
+  description: "Description",
+  start_date: "Start date",
+  due_date: "Due date",
+  assignee: "Assignee",
+}
 
 function MilestonePage() {
   const { name, milestone: milestoneName } = Route.useParams()
@@ -112,6 +128,8 @@ function MilestoneScreen({
     // Saving the description stores and prunes its images, so it waits for
     // its Save button.
     manual: ["description"],
+    typed: MILESTONE_TYPED,
+    onRefused: toastRefusal(MILESTONE_LABELS, MILESTONE_TYPED),
     prepare: prepareMilestone,
     save: async (changes) => {
       const response = await update.call({ name: milestone.name, ...changes })
@@ -177,7 +195,9 @@ function MilestoneScreen({
             listeners={autosave.listeners}
             descriptionSave={{
               dirty: autosave.manualPending,
-              error: autosave.manualPending ? autosave.failure : null,
+              error: autosave.manualPending
+                ? (autosave.fieldErrors.description ?? null)
+                : null,
               onSave: autosave.saveAll,
               onDiscard: autosave.discard,
             }}
@@ -187,6 +207,7 @@ function MilestoneScreen({
                 ? (choice) => autosave.resolveConflicts(choice, ["description"])
                 : null
             }
+            fieldErrors={autosave.fieldErrors}
             indicator={
               <SaveIndicator
                 status={autosave.status}
@@ -215,7 +236,9 @@ function MilestoneScreen({
       <UnsavedEditsDialog
         leaving={autosave.leaving}
         record={milestone.subject}
-        reason={autosave.error}
+        reason={
+          autosave.error ?? refusedReason(autosave.fieldErrors, MILESTONE_TYPED)
+        }
         saving={autosave.status === "saving"}
         conflict={autosave.status === "conflict"}
         description={autosave.manualPending}
