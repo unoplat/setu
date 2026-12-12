@@ -2,6 +2,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.tag.tag import remove_tag as frappe_remove_tag
 from frappe.desk.form.assign_to import add as assign_to
 from frappe.desk.form.assign_to import set_status as set_assignment_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs, raise_link_exists_exception
@@ -36,6 +37,7 @@ from setu.api.view import rename_filter_value
 from setu.github import convert, link_state
 from setu.github import links as github_links
 from setu.github.store import GITHUB_LINK_DOCTYPES, ISSUE_SYNC
+from setu.setup.task_types import BUILT_IN_TASK_TYPES, create_envision_task_types
 
 # Envision's Task endpoints (Paper: 03 — Create Task, 04 — Task Created, 09 —
 # Task Detail). A
@@ -51,6 +53,10 @@ CREATE_STATUSES = ("Open", "Working", "Pending Review", "Blocked", "Completed")
 # Status). A linked GitHub Issue closes as not_planned (setu.github.issues).
 BOARD_STATUSES = (*CREATE_STATUSES, "Cancelled")
 PRIORITIES = ("Low", "Medium", "High", "Urgent")
+# The Task Types Envision shows, on ERPNext's own Task.type (setu/setup/task_types.py).
+# A Task with no type, or one of someone's own, reads as a Task.
+TASK_TYPES = BUILT_IN_TASK_TYPES
+DEFAULT_TASK_TYPE = "Task"
 # Work in progress that ERPNext's overdue job must not reset to Overdue (Todo).
 KEEP_STATUS_PAST_DUE = ("Working", "Pending Review", "Blocked")
 
@@ -119,6 +125,7 @@ def create_task(
 	tags: list[str] | str | None = None,
 	assignees: list[str] | str | None = None,
 	parent_task: str | None = None,
+	task_type: str = DEFAULT_TASK_TYPE,
 ) -> dict:
 	"""Create a Task on a project (Paper: 03 — Create Task).
 
@@ -134,6 +141,7 @@ def create_task(
 	- ``parent_task`` creates it as a Subtask of that Task (09k's inline "+"
 	  row, 09m's "Create subtask" sheet), after check_parent_task, and notes
 	  it on the parent's Activity.
+	- ``task_type`` is Story, Task (the default) or Bug, on ERPNext's Task.type.
 	- POST only: the method writes, and Frappe commits after a successful POST.
 	"""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -150,6 +158,7 @@ def create_task(
 		frappe.throw(_("A task cannot be created as {0}.").format(status))
 	if priority not in PRIORITIES:
 		frappe.throw(_("Unknown priority {0}.").format(priority))
+	task_type = clean_task_type(task_type)
 	# ERPNext refuses this too, but with a message about expected dates.
 	if start_date and due_date and getdate(start_date) > getdate(due_date):
 		frappe.throw(_("Start date cannot be after the due date."), frappe.exceptions.InvalidDates)
@@ -162,6 +171,7 @@ def create_task(
 	task.exp_end_date = due_date or None
 	task.status = status
 	task.priority = priority
+	task.type = task_type
 	task.envision_milestone = milestone or None
 	task.envision_module = module or None
 	# ERPNext refuses a Subtask under a Task that is not a group. Only Tasks
@@ -178,7 +188,10 @@ def create_task(
 		task.parent_task = parent_task
 		check_parent_due_date(task)
 	tags = clean_tags(tags)
-	if any(tag.casefold() == github_links.GITHUB_TAG for tag in tags):
+	# Before the insert, so a refused label (origin-github by hand) fails cleanly.
+	for tag in tags:
+		github_links.check_sync_tag_addable(None, tag)
+	if any(github_links.is_sync_tag(tag) for tag in tags):
 		task.flags.envision_require_public_images = True
 	task.insert()
 	if parent_task:
@@ -235,6 +248,7 @@ def update_task(
 	tags: list[str] | str | None = None,
 	assignees: list[str] | str | None = None,
 	parent_task: str | None = None,
+	task_type: str | None = None,
 ) -> dict:
 	"""Save what changed on the Task (09: one "Save changes" for all).
 
@@ -299,6 +313,8 @@ def update_task(
 		if priority not in PRIORITIES:
 			frappe.throw(_("Unknown priority {0}.").format(priority))
 		task.priority = priority
+	if task_type is not None:
+		task.type = clean_task_type(task_type)
 	if milestone is not None:
 		task.envision_milestone = milestone or None
 	if module is not None:
@@ -315,10 +331,31 @@ def update_task(
 		check_parent_due_date(task)
 
 	cleaned_tags = clean_tags(tags) if tags is not None else None
-	if cleaned_tags and any(tag.casefold() == github_links.GITHUB_TAG for tag in cleaned_tags):
+	removed_sync_tag = False
+	if cleaned_tags is not None:
+		# Before anything is saved, so a label that can't link the Task again fails
+		# cleanly here rather than in the Tag Link hook.
+		have = {tag.casefold() for tag in task_tags(task)}
+		for tag in cleaned_tags:
+			if tag.casefold() not in have:
+				github_links.check_sync_tag_addable(task.name, tag)
+		wanted = {tag.casefold() for tag in cleaned_tags}
+		removed_sync_tag = any(github_links.is_sync_tag(tag) and tag not in wanted for tag in have)
+	if cleaned_tags and any(github_links.is_sync_tag(tag) for tag in cleaned_tags):
 		task.flags.envision_require_public_images = True
 
-	fields = (subject, description, start_date, due_date, status, priority, milestone, module, parent_task)
+	fields = (
+		subject,
+		description,
+		start_date,
+		due_date,
+		status,
+		priority,
+		task_type,
+		milestone,
+		module,
+		parent_task,
+	)
 	# ``moved`` too: clearing the parent leaves ``parent_task`` as None above.
 	if moved or any(value is not None for value in fields):
 		task.save()
@@ -328,9 +365,16 @@ def update_task(
 		if task.parent_task:
 			note_subtask(task.parent_task, _("Moved in subtask {0}").format(task.subject))
 	if cleaned_tags is not None:
+		# A move under a published Task in this save publishes it with the github
+		# tag (setu.github.links.prepare_publication): this request didn't remove it.
+		for tag in task_tags(task):
+			if github_links.is_sync_tag(tag) and tag.casefold() not in have:
+				cleaned_tags.append(tag)
 		replace_tags(task, cleaned_tags)
-		# A github tag added later publishes too (docs/adr/0008); removing it
-		# never stops a published Task's sync (only turning Project sync off does).
+		# A github tag added later publishes too (docs/adr/0008); removing the last
+		# sync label unlinks the Task and its Subtask tree for good, in this request.
+		if removed_sync_tag:
+			github_links.unlink_untagged(task.name)
 		github_links.guarded(github_links.tags_changed, task.name)
 	if assignees is not None:
 		set_assignees(task, assignees)
@@ -342,6 +386,21 @@ def update_task(
 	if cleaned_tags is not None or assignee is not None or assignees is not None or moved:
 		task.reload()
 	return task_detail(task)
+
+
+def clean_task_type(value: str | None) -> str:
+	"""One of TASK_TYPES, its Task Type record made first if someone deleted it."""
+	value = (value or "").strip()
+	if value not in TASK_TYPES:
+		frappe.throw(_("Unknown task type {0}.").format(value))
+	if not frappe.db.exists("Task Type", value):
+		create_envision_task_types()
+	return value
+
+
+def task_type_of(value: str | None) -> str:
+	"""The type Envision shows: blank, or a type of someone's own, is a Task."""
+	return value if value in TASK_TYPES else DEFAULT_TASK_TYPE
 
 
 def description_edit_on_github(task_name: str) -> bool:
@@ -658,6 +717,7 @@ TASK_LIST_FIELDS = [
 	"subject",
 	"status",
 	"priority",
+	"type",
 	"exp_start_date",
 	"exp_end_date",
 	"_user_tags",
@@ -762,6 +822,7 @@ def board_tasks(filters: dict, fields: list[str] = TASK_LIST_FIELDS) -> list[dic
 	assigned = assignees_of([row.name for row in rows])
 	for row in rows:
 		row["assignees"] = assigned[row.name]
+		row["type"] = task_type_of(row.get("type"))
 	return rows
 
 
@@ -886,6 +947,7 @@ def task_detail(task) -> dict:
 		"description": task.description or "",
 		"status": task.status,
 		"priority": task.priority,
+		"type": task_type_of(task.get("type")),
 		"start_date": as_date(task.exp_start_date),
 		"due_date": as_date(task.exp_end_date),
 		# The first assignee, for screens that show one, and everyone.
@@ -974,6 +1036,7 @@ def delete_tag(tag: str) -> dict:
 	is the Tag's, not each document's: a tag belongs to the whole site.
 	"""
 	frappe.has_permission("Tag", "delete", throw=True)
+	github_links.guard_sync_tag_change(tag)
 	documents = tagged_documents(tag)
 	key = tag.casefold()
 	for doctype, name in documents:
@@ -1007,6 +1070,32 @@ def tagged_documents(tag: str) -> list[tuple[str, str]]:
 		if key in {t.casefold() for t in (task._user_tags or "").split(",")}:
 			documents.add(("Task", task.name))
 	return sorted(documents)
+
+
+@frappe.whitelist()
+@envision_endpoint("authenticated")
+def remove_tag(tag: str, dt: str, dn: str) -> None:
+	"""Frappe's ``remove_tag``, which Desk's tag editor and REST call (hooks.py
+	override_whitelisted_methods), then the unlink a removed sync label means.
+
+	Frappe's tag removal runs no document hook, so this is the only place Desk's
+	removal is seen. Same transaction: the label and the link go together.
+	"""
+	frappe_remove_tag(tag, dt, dn)
+	if dt == "Task" and github_links.is_sync_tag(tag):
+		github_links.unlink_untagged(dn)
+
+
+def guard_tag_rename(doc, method=None, old: str | None = None, new: str | None = None, merge=False) -> None:
+	"""Tag ``before_rename``: a sync label is never renamed, and no tag becomes one,
+	because ``retag_documents`` would link or unlink every Task carrying it unseen."""
+	for tag in (old or doc.name, new):
+		github_links.guard_sync_tag_change(tag)
+
+
+def guard_tag_delete(doc, method=None) -> None:
+	"""Tag ``on_trash``, for Desk and REST: as ``delete_tag`` refuses it."""
+	github_links.guard_sync_tag_change(doc.name)
 
 
 def rename_tag(doc, method, old: str, new: str, merge: bool) -> None:

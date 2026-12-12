@@ -1,11 +1,14 @@
 import { formOptions } from "@tanstack/react-form"
 
 import {
+  DEFAULT_TASK_TYPE,
   TASK_PRIORITIES,
   boardStatus,
+  taskTypeOf,
   type BoardStatus,
   type TaskDetail,
   type TaskPriority,
+  type TaskType,
 } from "@/lib/tasks"
 
 export { submitOnce, useAppForm, withForm } from "@/lib/form"
@@ -27,6 +30,8 @@ export interface TaskValues {
   /** Create Task offers only the CreateStatus ones (StatusSelect `creating`). */
   status: BoardStatus
   priority: TaskPriority
+  /** Story, Task or Bug: ERPNext's Task.type. */
+  type: TaskType
   /**
    * Frappe user ids, [] for nobody. Kept sorted where it is saved and
    * compared (sortedAssignees), so the order never reads as an edit.
@@ -49,6 +54,7 @@ export const EMPTY_TASK: TaskValues = {
   status: "Open",
   // ERPNext's own default for a new Task.
   priority: "Medium",
+  type: DEFAULT_TASK_TYPE,
   assignees: [],
   milestone: "",
   module: "",
@@ -96,7 +102,47 @@ export const MISSING_TITLE = "A task title is required."
  * first; the pickers alone are a few clicks to redo.
  */
 export function hasDraft(values: TaskValues): boolean {
-  return values.subject.trim() !== "" || values.description.trim() !== ""
+  return (
+    values.subject.trim() !== "" ||
+    (values.description.trim() !== "" && !isStoryTemplate(values.description))
+  )
+}
+
+/**
+ * What picking Story on Create Task writes into an empty description: the
+ * four headings a Story is planned under, each with a short prompt. Only
+ * ever written over nothing, and taken out again if the type changes while
+ * it is still exactly this, so it never costs anyone a word they typed.
+ */
+export const STORY_TEMPLATE = [
+  "<h3>UX</h3>",
+  "<p>Who this is for, and what they see and do.</p>",
+  "<h3>System Design</h3>",
+  "<p>The parts that change, and how they fit together.</p>",
+  "<h3>PRD</h3>",
+  "<p>The problem, the goal, and what is out of scope.</p>",
+  "<h3>Acceptance Criteria</h3>",
+  "<ul><li><p>Given …, when …, then …</p></li></ul>",
+].join("")
+
+export function isStoryTemplate(description: string): boolean {
+  return description === STORY_TEMPLATE
+}
+
+/**
+ * The description after the type changes from `from` to `to`: the Story
+ * template over an empty description, nothing for an untouched template
+ * leaving Story, otherwise unchanged (null).
+ */
+export function descriptionForType(
+  description: string,
+  from: TaskType,
+  to: TaskType
+): string | null {
+  if (to === "Story" && description.trim() === "") return STORY_TEMPLATE
+  if (from === "Story" && to !== "Story" && isStoryTemplate(description))
+    return ""
+  return null
 }
 
 /**
@@ -111,6 +157,7 @@ export function taskValues(task: TaskDetail): TaskValues {
     due_date: task.due_date ?? "",
     status: boardStatus(task.status) ?? "Open",
     priority: TASK_PRIORITIES.find((p) => p === task.priority) ?? "Medium",
+    type: taskTypeOf(task.type),
     assignees: sortedAssignees(task.assignees.map((person) => person.name)),
     milestone: task.milestone ?? "",
     module: task.module ?? "",

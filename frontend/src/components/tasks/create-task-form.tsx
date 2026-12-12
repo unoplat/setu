@@ -22,6 +22,7 @@ import { useProjectTasks } from "@/lib/tasks"
 import {
   MISSING_TITLE,
   createState,
+  descriptionForType,
   createTaskFormOptions,
   submitOnce,
   validateDateOrder,
@@ -34,6 +35,7 @@ import { LinkCombobox } from "./link-combobox"
 import { ParentTaskCombobox } from "./parent-task-combobox"
 import { PrioritySelect, StatusSelect } from "./task-selects"
 import { TagsCombobox } from "./tags-combobox"
+import { TaskTypeSelect } from "./task-type"
 
 // Loaded lazily because the editor is the largest dependency in the app.
 const DescriptionEditor = React.lazy(
@@ -61,6 +63,10 @@ export const CreateTaskForm = withForm({
     withParent: false,
     /** A tags change, which adding `github` may first confirm. */
     confirmTags: applyTags as ConfirmTags,
+    /** Why a tag can't be added to the new task (lib/github, syncTagUnavailable). */
+    tagUnavailableReason: undefined as
+      | ((tag: string) => string | null)
+      | undefined,
     /** Where the new task publishes on GitHub, when it will. */
     githubNotice: null as React.ReactNode,
     /** Disallow private image uploads (GitHub-tagged tasks and subtasks). */
@@ -74,6 +80,7 @@ export const CreateTaskForm = withForm({
     datesError,
     withParent,
     confirmTags,
+    tagUnavailableReason,
     githubNotice,
     publicImagesOnly,
   }) {
@@ -99,6 +106,9 @@ export const CreateTaskForm = withForm({
     const canSubmit = useSelector(form.store, (state) => state.canSubmit)
     const submitting = useSelector(form.store, (state) => state.isSubmitting)
     const state = createState({ subject, canSubmit, submitting })
+    // Moves when the type writes or clears the Story template, so the editor
+    // shows a description it did not write itself.
+    const [descriptionRevision, setDescriptionRevision] = React.useState(0)
 
     const milestones = useMilestones(project)
     const modules = useModules(project)
@@ -211,6 +221,31 @@ export const CreateTaskForm = withForm({
             }}
           </form.Field>
 
+          <form.Field name="type">
+            {(field) => (
+              <CompactField>
+                <FieldLabel htmlFor="task-type">Type</FieldLabel>
+                <TaskTypeSelect
+                  id="task-type"
+                  value={field.state.value}
+                  onChange={(next) => {
+                    const description = descriptionForType(
+                      form.getFieldValue("description"),
+                      field.state.value,
+                      next
+                    )
+                    field.handleChange(next)
+                    if (description !== null) {
+                      form.setFieldValue("description", description)
+                      setDescriptionRevision((value) => value + 1)
+                    }
+                  }}
+                  onBlur={field.handleBlur}
+                />
+              </CompactField>
+            )}
+          </form.Field>
+
           <form.Field name="description">
             {(field) => (
               <CompactField>
@@ -227,6 +262,7 @@ export const CreateTaskForm = withForm({
                 >
                   <DescriptionEditor
                     value={field.state.value}
+                    revision={descriptionRevision}
                     onChange={(html) => field.handleChange(html)}
                     onBlur={field.handleBlur}
                     expanded={false}
@@ -366,6 +402,7 @@ export const CreateTaskForm = withForm({
                   <TagsCombobox
                     id="task-tags"
                     value={field.state.value}
+                    unavailableReason={tagUnavailableReason}
                     onChange={(next) =>
                       confirmTags(field.state.value, next, field.handleChange)
                     }

@@ -70,13 +70,13 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 - Cancelling a Task moves it to the Cancelled column. Cancelled Tasks do not count as completed work or Milestone progress, and cancelling a linked Task closes its GitHub Issue as not planned.
 - Tasks can be added from every Board column except Cancelled.
 - The Board must remain workable at phone width, not only readable.
-- Board view selection plus general, Milestone, and Priority filters.
+- Board view selection plus general, Milestone, Priority, and Task Type filters.
 - Private Custom Views appear within their Project, or under My tasks, and preserve reusable Board configurations. My tasks views can also filter by Project and are always limited to the signed-in user's own Tasks.
 
 ### Task Cards
 
 - The Task Card specification requires the ERPNext Task ID, title, Expected Start Date presented as Start Date, and Expected End Date presented as Due Date.
-- Optional planning and ownership context can include Priority, assignee, associated Milestone Task, and Frappe document tags.
+- Optional planning and ownership context can include Task Type (Story, Task, or Bug), Priority, assignee, associated Milestone Task, and Frappe document tags.
 - Cards show no separate Status field because the Board column supplies Status.
 - Tag overflow shows two tags and a `+N` trigger that reveals the full list.
 - Compact and comfortable density change spacing without changing Card content.

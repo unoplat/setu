@@ -9,8 +9,10 @@ the redelivery cron gets it back. Rows hold identifiers only, never payloads.
 
 Which Issues become Tasks (docs/adr/0008): open Issues in the routed repository,
 labelled or not, except those under a closed ancestor. Never a pull request, or
-Envision's own Issue (this site's app bot opened it and its body carries a Task-name marker). The
-``github`` tag gates only Envision → GitHub publication (setu.github.links).
+Envision's own Issue (this site's app bot opened it and its body carries a Task-name marker).
+An imported Task gets the ``origin-github`` label, the sync label that keeps it
+linked: removing it unlinks the Task for good, as removing ``github`` does from a
+published one (setu.github.links).
 
 An import inserts the Task and its link in one transaction. The link's unique
 Issue id stops a concurrent import, whose Task goes back with its savepoint.
@@ -70,6 +72,7 @@ from setu.github import (
 from setu.github.client import GitHubError
 from setu.github.issues import IssueData
 from setu.retry_jobs import HandlerResult
+from setu.setup.task_types import create_envision_task_types
 
 KEY_SAVEPOINT = "envision_github_key"
 IMPORT_SAVEPOINT = "envision_github_import"
@@ -79,7 +82,10 @@ CANCELLED_REASONS = frozenset({"not_planned", "duplicate"})
 MAX_INLINE_DELETE_TASKS = 25
 # What ``issue: sync`` brings up to date on a linked Issue. A parent has its own key
 # and can wait for another Issue, which must not hold these back.
-ISSUE_FIELDS = ("title", "description", "status")
+ISSUE_FIELDS = ("title", "description", "status", "type")
+# Task.type values (setu.setup.task_types). Only Bug maps to GitHub: Story never does.
+BUG_TYPE = "Bug"
+TASK_TYPE = "Task"
 PARENT_RESOURCE = "parent"
 # What a read of an Issue that isn't there gets. Losing access can look the same.
 MISSING_STATUSES = frozenset({404, 410})
@@ -633,6 +639,7 @@ def insert_task(route: dict, issue: IssueData) -> Document:
 	task.subject = subject
 	task.description = titles.compose(None, description_html(issue)["html"], titles.note(rest), False)
 	task.priority = "Medium"
+	task.type = imported_type(issue)
 	# As create_task does, so imported Tasks can hold Subtasks.
 	task.is_group = 1
 	task.status = task_status(issue)
@@ -640,8 +647,19 @@ def insert_task(route: dict, issue: IssueData) -> Document:
 		task.completed_on = today()
 		task.completed_by = bot.BOT_USER
 	task.insert(ignore_permissions=True)
+	# Hook-free: the integration user can't pass Frappe's tag API write check.
+	links.add_sync_tag(task.name, links.ORIGIN_GITHUB_TAG)
 	task.add_comment("Info", imported_text(route, issue))
 	return task
+
+
+def imported_type(issue: IssueData) -> str:
+	"""Bug for a ``bug`` label or Bug Issue type, else Task. The Task Type record is
+	made first if someone deleted it, so the Link validates."""
+	value = BUG_TYPE if issue["is_bug"] else TASK_TYPE
+	if not frappe.db.exists("Task Type", value):
+		create_envision_task_types()
+	return value
 
 
 def imported_text(route: dict, issue: IssueData) -> str:
@@ -763,10 +781,29 @@ def set_task_status(task: Document, status: str) -> None:
 	task.status = status
 
 
+def write_type(task: Document, issue: IssueData) -> bool:
+	"""Bug follows the Issue: a bug Issue makes the Task a Bug, and one that is no
+	longer a bug makes a Bug Task a Task. Story and Task are Envision's own, so an
+	Issue that is not a bug leaves them, and a blank type, as they are."""
+	if issue["is_bug"]:
+		wanted = BUG_TYPE
+	elif task.get("type") == BUG_TYPE:
+		wanted = TASK_TYPE
+	else:
+		return False
+	if task.get("type") == wanted:
+		return False
+	if not frappe.db.exists("Task Type", wanted):
+		create_envision_task_types()
+	task.type = wanted
+	return True
+
+
 FIELD_WRITERS: dict[str, Callable[[Document, IssueData], bool]] = {
 	"title": write_title,
 	"description": write_description,
 	"status": write_status,
+	"type": write_type,
 }
 
 
@@ -862,6 +899,7 @@ def field_label(resource: str) -> str:
 		"title": _("title"),
 		"description": _("description"),
 		"status": _("status"),
+		"type": _("type"),
 		"parent": _("parent task"),
 	}[resource]
 
@@ -923,7 +961,7 @@ def delete_issue_tree(task_name: str) -> None:
 
 
 def apply_transferred(run: KeyRun) -> None:
-	"""The link and every Retry Job row go and the github tag comes off; the Task and
+	"""The link and every Retry Job row go and the sync labels come off; the Task and
 	the Issue both stay. Never a deletion. The cron owns its row, so that one stays
 	for the cron to delete when this key is reported done."""
 	found = links.link_for_issue(str(run.target["issue_id"]))
@@ -939,5 +977,5 @@ def apply_transferred(run: KeyRun) -> None:
 		retry.merge_into_row(job_key, {delta.ISSUE_RESOURCE: delta.TRANSFERRED}, None)
 	elif outcome == link_state.Outcome.DELETE_ROW:
 		if link.task:
-			links.strip_github_tag(link.task)
+			links.strip_sync_tags(link.task)
 		links.delete_link(link, keep_job=job_key if run.cron else None)
