@@ -2,6 +2,12 @@ import * as React from "react"
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
 import { format } from "date-fns"
 import type { FrappeError } from "frappe-react-sdk"
+import {
+  BookmarkIcon,
+  BugIcon,
+  SquareCheckIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import type {
@@ -28,6 +34,8 @@ export interface TaskSummary {
   subject: string
   status: string
   priority: string | null
+  /** ERPNext's Task.type as Envision shows it: blank or unknown reads "Task". */
+  type: TaskType
   /** Dates, or datetimes on ERPNext versions that store one. */
   exp_start_date: string | null
   exp_end_date: string | null
@@ -324,6 +332,8 @@ export interface TaskDetail {
   /** ERPNext's Status, Overdue and Cancelled included. */
   status: string
   priority: string | null
+  /** Story, Task or Bug (setu.api.task.TASK_TYPES); never blank. */
+  type: TaskType
   /** ISO days, not the Task's datetimes. */
   start_date: string | null
   due_date: string | null
@@ -419,6 +429,43 @@ export function isTaskPriority(value: unknown): value is TaskPriority {
   return TASK_PRIORITIES.some((priority) => priority === value)
 }
 
+/**
+ * The Task Types Envision offers, on ERPNext's own Task.type
+ * (setu.api.task.TASK_TYPES), in the picker's order. Every Task is one of
+ * them: the server reads a blank or unknown type as Task.
+ */
+export const TASK_TYPES = ["Story", "Task", "Bug"] as const
+
+export type TaskType = (typeof TASK_TYPES)[number]
+
+export const DEFAULT_TASK_TYPE: TaskType = "Task"
+
+export function isTaskType(value: unknown): value is TaskType {
+  return TASK_TYPES.some((type) => type === value)
+}
+
+/** A type from anything sent: blank or unknown is a Task. */
+export function taskTypeOf(value: unknown): TaskType {
+  return isTaskType(value) ? value : DEFAULT_TASK_TYPE
+}
+
+/**
+ * Each type's one quiet icon, the way Status has its dot and Priority its
+ * flag: a Task keeps the Task chip's check, a Story a bookmark, a Bug a bug.
+ */
+export const TASK_TYPE_ICON: Record<TaskType, LucideIcon> = {
+  Story: BookmarkIcon,
+  Task: SquareCheckIcon,
+  Bug: BugIcon,
+}
+
+/** Restrained colours: only a Bug takes the warning red. */
+export const TASK_TYPE_CLASS: Record<TaskType, string> = {
+  Story: "text-success",
+  Task: "text-sidebar-primary",
+  Bug: "text-destructive",
+}
+
 /** Paper colours only the priorities that ask for attention. */
 export const PRIORITY_CLASS: Record<TaskPriority, string> = {
   Urgent: "text-destructive",
@@ -487,6 +534,7 @@ export const BOARD_PALETTE: KanbanPaletteSwatch[] = [
 export interface TaskCardData {
   id: string
   title: string
+  type: TaskType
   priority: TaskPriority | null
   overdue: boolean
   /** ISO days. */
@@ -533,6 +581,7 @@ function taskCard(task: TaskSummary, lookups: TaskCardLookups): KanbanItem {
   const data: TaskCardData = {
     id: task.name,
     title: task.subject,
+    type: taskTypeOf(task.type),
     priority: TASK_PRIORITIES.find((p) => p === task.priority) ?? null,
     // Late is not a column of its own: the Card carries it, whatever column
     // the Task is in.

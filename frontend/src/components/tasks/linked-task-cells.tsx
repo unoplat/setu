@@ -36,6 +36,7 @@ import {
   StatusPicker,
 } from "./task-field-pickers"
 import { TaskStatusBadge, TaskStatusIcon } from "./task-status-badge"
+import { TaskTypeIcon } from "./task-type"
 
 /**
  * What the linked tasks table (Paper 07f, 06f) draws in its cells and in its
@@ -155,6 +156,16 @@ export function StatusOption({ value, label }: CheckboxOptionProps) {
   )
 }
 
+/** A Type filter option: its icon, then its name. */
+export function TypeOption({ value, label }: CheckboxOptionProps) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <TaskTypeIcon type={String(value)} decorative className="size-3" />
+      <span className="truncate">{label}</span>
+    </span>
+  )
+}
+
 /** A Priority filter option: its flag, coloured as the table's, then its name. */
 export function PriorityOption({ value, label }: CheckboxOptionProps) {
   return (
@@ -166,7 +177,6 @@ export function PriorityOption({ value, label }: CheckboxOptionProps) {
     </span>
   )
 }
-
 
 /**
  * The value as a quiet button over the row's stretched link: a box shows on
@@ -223,7 +233,9 @@ export function PriorityCell({ task }: { task: LinkedTask }) {
       subject={task.subject}
       onChange={(priority) => editing.save(task, { priority })}
       trigger={
-        <CellTrigger aria-label={`Priority: ${task.priority ?? "none"}. Change`}>
+        <CellTrigger
+          aria-label={`Priority: ${task.priority ?? "none"}. Change`}
+        >
           {label}
         </CellTrigger>
       }

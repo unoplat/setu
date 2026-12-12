@@ -36,6 +36,7 @@ from setu.api.view import rename_filter_value
 from setu.github import convert, link_state
 from setu.github import links as github_links
 from setu.github.store import GITHUB_LINK_DOCTYPES, ISSUE_SYNC
+from setu.setup.task_types import BUILT_IN_TASK_TYPES, create_envision_task_types
 
 # Envision's Task endpoints (Paper: 03 — Create Task, 04 — Task Created, 09 —
 # Task Detail). A
@@ -51,6 +52,10 @@ CREATE_STATUSES = ("Open", "Working", "Pending Review", "Blocked", "Completed")
 # Status). A linked GitHub Issue closes as not_planned (setu.github.issues).
 BOARD_STATUSES = (*CREATE_STATUSES, "Cancelled")
 PRIORITIES = ("Low", "Medium", "High", "Urgent")
+# The Task Types Envision shows, on ERPNext's own Task.type (setu/setup/task_types.py).
+# A Task with no type, or one of someone's own, reads as a Task.
+TASK_TYPES = BUILT_IN_TASK_TYPES
+DEFAULT_TASK_TYPE = "Task"
 # Work in progress that ERPNext's overdue job must not reset to Overdue (Todo).
 KEEP_STATUS_PAST_DUE = ("Working", "Pending Review", "Blocked")
 
@@ -119,6 +124,7 @@ def create_task(
 	tags: list[str] | str | None = None,
 	assignees: list[str] | str | None = None,
 	parent_task: str | None = None,
+	task_type: str = DEFAULT_TASK_TYPE,
 ) -> dict:
 	"""Create a Task on a project (Paper: 03 — Create Task).
 
@@ -134,6 +140,7 @@ def create_task(
 	- ``parent_task`` creates it as a Subtask of that Task (09k's inline "+"
 	  row, 09m's "Create subtask" sheet), after check_parent_task, and notes
 	  it on the parent's Activity.
+	- ``task_type`` is Story, Task (the default) or Bug, on ERPNext's Task.type.
 	- POST only: the method writes, and Frappe commits after a successful POST.
 	"""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -150,6 +157,7 @@ def create_task(
 		frappe.throw(_("A task cannot be created as {0}.").format(status))
 	if priority not in PRIORITIES:
 		frappe.throw(_("Unknown priority {0}.").format(priority))
+	task_type = clean_task_type(task_type)
 	# ERPNext refuses this too, but with a message about expected dates.
 	if start_date and due_date and getdate(start_date) > getdate(due_date):
 		frappe.throw(_("Start date cannot be after the due date."), frappe.exceptions.InvalidDates)
@@ -162,6 +170,7 @@ def create_task(
 	task.exp_end_date = due_date or None
 	task.status = status
 	task.priority = priority
+	task.type = task_type
 	task.envision_milestone = milestone or None
 	task.envision_module = module or None
 	# ERPNext refuses a Subtask under a Task that is not a group. Only Tasks
@@ -235,6 +244,7 @@ def update_task(
 	tags: list[str] | str | None = None,
 	assignees: list[str] | str | None = None,
 	parent_task: str | None = None,
+	task_type: str | None = None,
 ) -> dict:
 	"""Save what changed on the Task (09: one "Save changes" for all).
 
@@ -299,6 +309,8 @@ def update_task(
 		if priority not in PRIORITIES:
 			frappe.throw(_("Unknown priority {0}.").format(priority))
 		task.priority = priority
+	if task_type is not None:
+		task.type = clean_task_type(task_type)
 	if milestone is not None:
 		task.envision_milestone = milestone or None
 	if module is not None:
@@ -318,7 +330,18 @@ def update_task(
 	if cleaned_tags and any(tag.casefold() == github_links.GITHUB_TAG for tag in cleaned_tags):
 		task.flags.envision_require_public_images = True
 
-	fields = (subject, description, start_date, due_date, status, priority, milestone, module, parent_task)
+	fields = (
+		subject,
+		description,
+		start_date,
+		due_date,
+		status,
+		priority,
+		task_type,
+		milestone,
+		module,
+		parent_task,
+	)
 	# ``moved`` too: clearing the parent leaves ``parent_task`` as None above.
 	if moved or any(value is not None for value in fields):
 		task.save()
@@ -342,6 +365,21 @@ def update_task(
 	if cleaned_tags is not None or assignee is not None or assignees is not None or moved:
 		task.reload()
 	return task_detail(task)
+
+
+def clean_task_type(value: str | None) -> str:
+	"""One of TASK_TYPES, its Task Type record made first if someone deleted it."""
+	value = (value or "").strip()
+	if value not in TASK_TYPES:
+		frappe.throw(_("Unknown task type {0}.").format(value))
+	if not frappe.db.exists("Task Type", value):
+		create_envision_task_types()
+	return value
+
+
+def task_type_of(value: str | None) -> str:
+	"""The type Envision shows: blank, or a type of someone's own, is a Task."""
+	return value if value in TASK_TYPES else DEFAULT_TASK_TYPE
 
 
 def description_edit_on_github(task_name: str) -> bool:
@@ -658,6 +696,7 @@ TASK_LIST_FIELDS = [
 	"subject",
 	"status",
 	"priority",
+	"type",
 	"exp_start_date",
 	"exp_end_date",
 	"_user_tags",
@@ -762,6 +801,7 @@ def board_tasks(filters: dict, fields: list[str] = TASK_LIST_FIELDS) -> list[dic
 	assigned = assignees_of([row.name for row in rows])
 	for row in rows:
 		row["assignees"] = assigned[row.name]
+		row["type"] = task_type_of(row.get("type"))
 	return rows
 
 
@@ -886,6 +926,7 @@ def task_detail(task) -> dict:
 		"description": task.description or "",
 		"status": task.status,
 		"priority": task.priority,
+		"type": task_type_of(task.get("type")),
 		"start_date": as_date(task.exp_start_date),
 		"due_date": as_date(task.exp_end_date),
 		# The first assignee, for screens that show one, and everyone.

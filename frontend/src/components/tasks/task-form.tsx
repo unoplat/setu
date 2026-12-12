@@ -37,6 +37,7 @@ import { LinkCombobox } from "./link-combobox"
 import { ParentTaskCombobox } from "./parent-task-combobox"
 import { OverdueNote, TaskKind } from "./task-detail"
 import { PrioritySelect, StatusSelect } from "./task-selects"
+import { TaskTypeSelect } from "./task-type"
 import { TagsCombobox } from "./tags-combobox"
 
 // Paper: 09 — Task Detail (card clicked), editable. The title and the
@@ -93,6 +94,8 @@ export const TaskForm = withForm({
     const startDate = useStore(form.store, (s) => s.values.start_date)
     const dueDate = useStore(form.store, (s) => s.values.due_date)
     const taskStatus = useStore(form.store, (s) => s.values.status)
+    // The chip above the title follows the picker at once.
+    const liveType = useStore(form.store, (s) => s.values.type)
     // A Done or Cancelled Task is no longer due, so it gets no due hint.
     const closed = taskStatus === "Completed" || taskStatus === "Cancelled"
     // The date order is checked on the start date; the rail shows it under
@@ -133,6 +136,19 @@ export const TaskForm = withForm({
           <>
             <RailGroup label="Properties">
               <dl className="flex flex-col">
+                <Property label="Type" htmlFor="task-type">
+                  <form.Field name="type" listeners={listeners.picked}>
+                    {(field) => (
+                      <TaskTypeSelect
+                        id="task-type"
+                        variant="inline"
+                        value={field.state.value}
+                        onChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                      />
+                    )}
+                  </form.Field>
+                </Property>
                 <Property label="Status" htmlFor="task-status">
                   <form.Field name="status" listeners={listeners.picked}>
                     {(field) => (
@@ -337,6 +353,7 @@ export const TaskForm = withForm({
             <KindRow indicator={indicator}>
               <TaskKind
                 name={task.name}
+                type={liveType}
                 project={project}
                 parent={directParent(task)}
               />
@@ -374,7 +391,7 @@ export const TaskForm = withForm({
                 onExpand={onExpand}
                 onCollapse={onCollapse}
                 label="Task description"
-                subtitle={`${task.subject} · Task`}
+                subtitle={`${task.subject} · ${liveType}`}
                 toggleCommand="task.toggleDescription"
                 collapseCommand="task.collapseDescription"
                 saveCommand="task.save"
