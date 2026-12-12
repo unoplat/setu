@@ -16,6 +16,8 @@ import {
 import { PRIORITY_CLASS, type TaskCardData } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 
+import { TaskTypeIcon } from "./task-type"
+
 // Paper: "Task Card — Default Clean" on the Kanban Board. The ID and priority,
 // the title, a muted box of what the Task belongs to (milestone, module,
 // tags), then its dates and assignee. Rows with nothing to say are left out.
@@ -147,8 +149,14 @@ export function TaskCard({
       )}
     >
       <div className="flex items-center gap-3 max-md:h-6 max-md:gap-2">
-        <span className="grow text-meta leading-4 font-medium text-muted-foreground tabular-nums max-md:font-mono max-md:text-xs max-md:font-normal">
-          {data.id}
+        <span className="flex min-w-0 grow items-center gap-1.5">
+          {/* A Task is the usual case, so only a Story or a Bug is marked. */}
+          {data.type !== "Task" ? (
+            <TaskTypeIcon type={data.type} className="max-md:size-4" />
+          ) : null}
+          <span className="truncate text-meta leading-4 font-medium text-muted-foreground tabular-nums max-md:font-mono max-md:text-xs max-md:font-normal">
+            {data.id}
+          </span>
         </span>
         {data.priority ? (
           <Badge
@@ -257,8 +265,11 @@ export function TaskDragPreview({ data }: { data: TaskCardData }) {
   return (
     <div className="flex w-57 flex-col gap-1.5 rounded-lg border border-input bg-card px-3 py-2.5 text-card-foreground shadow-2xl">
       <div className="flex items-center gap-2">
-        <span className="grow text-meta leading-4 font-medium text-muted-foreground tabular-nums">
-          {data.id}
+        <span className="flex min-w-0 grow items-center gap-1.5">
+          {data.type !== "Task" ? <TaskTypeIcon type={data.type} /> : null}
+          <span className="truncate text-meta leading-4 font-medium text-muted-foreground tabular-nums">
+            {data.id}
+          </span>
         </span>
         {data.priority ? (
           <Badge

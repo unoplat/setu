@@ -124,7 +124,13 @@ function TaskScreen({
     manual: ["description"],
     prepare: prepareTask,
     save: async (changes) => {
-      const response = await update.call({ name: task.name, ...changes })
+      // The form's `type` is update_task's `task_type`, which shadows no builtin.
+      const { type, ...rest } = changes
+      const response = await update.call({
+        name: task.name,
+        ...rest,
+        ...(type !== undefined && { task_type: type }),
+      })
       await replaceTask(response.message)
       // The Board shows every property; a milestone's progress follows its
       // Tasks' Statuses; the timeline logs the change; a new tag joins the

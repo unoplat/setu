@@ -5,7 +5,12 @@ import { DataTableColumnHeader } from "@/components/data-table/data-table-column
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { formatShortDay } from "@/lib/milestones"
 import type { DataTableFeatures } from "@/lib/table/features"
-import { BOARD_COLUMNS, boardColumnOf, TASK_PRIORITIES } from "@/lib/tasks"
+import {
+  BOARD_COLUMNS,
+  boardColumnOf,
+  TASK_PRIORITIES,
+  taskTypeOf,
+} from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 
 import {
@@ -15,6 +20,7 @@ import {
 } from "./linked-task-cells"
 import { UNASSIGNED, type LinkedTask } from "./linked-task-filters"
 import { TaskStatusBadge } from "./task-status-badge"
+import { TaskTypeIcon } from "./task-type"
 
 /**
  * Paper 07f "Module Detail: tasks table" and 06f "Milestone Detail: linked
@@ -45,6 +51,25 @@ function priorityRank(value: unknown): number {
 }
 
 export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
+  {
+    // Only the icon, before the title: Story, Task or Bug at a glance, and
+    // the Type filter's column.
+    id: "type",
+    accessorFn: (task) => taskTypeOf(task.type),
+    header: () => <span className="sr-only">Type</span>,
+    cell: ({ row }) => (
+      <span title={taskTypeOf(row.original.type)} className="flex">
+        <TaskTypeIcon type={row.original.type} />
+      </span>
+    ),
+    enableSorting: false,
+    filterFn: "arrSome",
+    meta: {
+      label: "Type",
+      headerClassName: "w-9 pr-0 pl-3",
+      cellClassName: "pr-0 pl-3",
+    },
+  },
   {
     id: "subject",
     accessorKey: "subject",

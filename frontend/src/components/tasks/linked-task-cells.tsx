@@ -19,6 +19,7 @@ import { isBoardColumnId, isTaskPriority, PRIORITY_CLASS } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 
 import { TaskStatusIcon } from "./task-status-badge"
+import { TaskTypeIcon } from "./task-type"
 
 /**
  * What the linked tasks table (Paper 07f, 06f) draws in its cells and in its
@@ -133,6 +134,16 @@ export function StatusOption({ value, label }: CheckboxOptionProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {isBoardColumnId(value) ? <TaskStatusIcon column={value} /> : null}
+      <span className="truncate">{label}</span>
+    </span>
+  )
+}
+
+/** A Type filter option: its icon, then its name. */
+export function TypeOption({ value, label }: CheckboxOptionProps) {
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <TaskTypeIcon type={String(value)} decorative className="size-3" />
       <span className="truncate">{label}</span>
     </span>
   )

@@ -52,6 +52,10 @@ _Avoid_: State, Envision Status, priority
 A Task’s urgency level: Low, Medium, High, or Urgent.
 _Avoid_: Severity, rank
 
+**Task Type**:
+What kind of work a Task is: Story, Task, or Bug, held in ERPNext’s standard Task Type field (a link to the Task Type DocType), whose three records Envision creates. A Task with no type, or another Task Type, is shown as Task. All three share the same fields; picking Story on an empty description fills it with headings for UX, System Design, PRD, and Acceptance Criteria, which are taken out again if the type changes before anyone edits them. Subtasks may be of any type. Milestones have no type. On a Task linked to a GitHub Issue, Bug follows the Issue’s `bug` label (or GitHub’s Bug issue type) both ways; Story and Task are not synced.
+_Avoid_: Issue type, ticket kind, category
+
 **Assignee**:
 A Frappe User assigned to an ERPNext Task through Frappe's Assign To mechanism. Frappe represents an assignment with a ToDo linked to the Task and updates the Task's assignment metadata. Envision does not add an Assignee DocType. In the first version any Frappe User that ERPNext allows can be assigned; restricting eligible assignees to Project Members belongs to the next version.
 _Avoid_: Owner, custom Assignee record

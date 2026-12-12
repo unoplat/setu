@@ -5,6 +5,7 @@ from frappe.search.sqlite_search import build_index_in_background
 
 from setu.api.link import link_types
 from setu.search import EnvisionSearch
+from setu.setup.task_types import BUILT_IN_TASK_TYPES as TASK_TYPES
 
 # Envision's search across projects (Paper: search-experience, A — the ⌘K
 # dialog). Tasks, modules and milestones match on their title or description,
@@ -83,7 +84,7 @@ def live_rows(hits: list[dict], projects: dict[str, str]) -> dict[tuple[str, str
 				"project": ["in", list(projects)],
 				"is_template": 0,
 			},
-			fields=["name", "subject", "status", "project", "is_milestone"],
+			fields=["name", "subject", "status", "project", "is_milestone", "type"],
 			limit_page_length=0,
 		):
 			rows[("Task", row.name)] = row
@@ -135,6 +136,9 @@ def search_result(hit: dict, row: dict, projects: dict[str, str]) -> dict:
 		],
 		"excerpt": excerpt(hit.get("content") or ""),
 	}
+	if kind == "task":
+		# The row shows the Task's type icon; blank or someone's own type is a Task.
+		result["task_type"] = row.type if row.get("type") in TASK_TYPES else "Task"
 	if kind == "link":
 		# The row shows the type's icon and the host, never the full address.
 		result.update(host=row.host, link_type_name=row.link_type_name, icon=row.icon)

@@ -14,7 +14,7 @@ from collections.abc import Collection, Mapping
 from typing import Literal, NamedTuple
 
 Direction = Literal["inbound", "outbound"]
-FieldResource = Literal["title", "description", "status", "parent"]
+FieldResource = Literal["title", "description", "status", "parent", "type"]
 InboundAction = Literal["sync", "delete", "transferred"]
 OutboundAction = Literal["create", "delete", "push"]
 Action = InboundAction | OutboundAction
@@ -39,7 +39,8 @@ CREATE: OutboundAction = "create"
 PUSH: OutboundAction = "push"
 DELETE: Action = "delete"
 TRANSFERRED: InboundAction = "transferred"
-FIELD_RESOURCES: frozenset[FieldResource] = frozenset({"title", "description", "status", "parent"})
+# ``type`` is only Bug ↔ the GitHub ``bug`` label or Issue type; Story never syncs.
+FIELD_RESOURCES: frozenset[FieldResource] = frozenset({"title", "description", "status", "parent", "type"})
 
 VOCABULARIES: dict[Direction, Vocabulary] = {
 	# <id> is the GitHub comment id.
@@ -135,6 +136,15 @@ LINKED_UPDATES: dict[str, tuple[FieldResource, ...]] = {
 	"closed": ("status",),
 	"reopened": ("status",),
 }
+# What a label or Issue type action changes on an Issue that has a link: whether it
+# is a bug. With no link these stay quiet; an Issue is not imported for a label, and
+# removing one never deletes anything.
+LINKED_ONLY_UPDATES: dict[str, tuple[FieldResource, ...]] = {
+	"labeled": ("type",),
+	"unlabeled": ("type",),
+	"typed": ("type",),
+	"untyped": ("type",),
+}
 # An edit names only the fields GitHub includes in its webhook's changes object.
 EDITED_FIELDS: dict[str, FieldResource] = {"title": "title", "body": "description"}
 
@@ -154,8 +164,8 @@ def webhook_delta(
 	"""Which resources an Issue event made stale, never their content (ADR "Webhook
 	catalogue"). ``linked``: the Issue has a link.
 
-	Empty means nothing to store: a quiet action (assigned, labeled, pinned and the
-	like, or anything else not listed), and ``issues.deleted`` with no link, because
+	Empty means nothing to store: a quiet action (assigned, pinned and the like,
+	a label or Issue type change on an Issue with no link, or anything else not listed), and ``issues.deleted`` with no link, because
 	an Issue is never imported in order to delete it. A sub_issues delta belongs on
 	the child's row. An ``issue_comment`` names its comment (``comment_id``); one
 	created or edited on an Issue with no link imports the Issue first, and a
@@ -183,6 +193,8 @@ def webhook_delta(
 		if not linked:
 			return {ISSUE_RESOURCE: SYNC}
 		return {resource: SYNC for field, resource in EDITED_FIELDS.items() if field in changed_fields}
+	if action in LINKED_ONLY_UPDATES:
+		return dict.fromkeys(LINKED_ONLY_UPDATES[action], SYNC) if linked else {}
 	if action not in LINKED_UPDATES:
 		return {}
 	return dict.fromkeys(LINKED_UPDATES[action], SYNC) if linked else {ISSUE_RESOURCE: SYNC}
