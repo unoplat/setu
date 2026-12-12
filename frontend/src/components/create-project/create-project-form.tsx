@@ -199,8 +199,11 @@ export const CreateProjectForm = withForm({
                 Changes stay in your project draft
               </span>
               <span className="text-xs text-muted-foreground">
-                <HotkeyText command="createProject.collapseDescription" /> to
-                return to the form · Your project isn’t created yet
+                <span className="max-md:hidden">
+                  <HotkeyText command="createProject.collapseDescription" /> to
+                  return to the form ·{" "}
+                </span>
+                Your project isn’t created yet
               </span>
             </div>
             <EditorDoneButton onClick={onCollapse} />

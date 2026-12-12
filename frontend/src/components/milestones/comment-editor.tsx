@@ -1,8 +1,8 @@
-import { EditorContent, useEditor } from "@tiptap/react"
-import { FrappeContext } from "frappe-react-sdk"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
+import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
 import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
 import { RichTextBubbleText } from "reactjs-tiptap-editor/bubble/text"
 import { RichTextCode } from "reactjs-tiptap-editor/code"
@@ -10,16 +10,27 @@ import { RichTextItalic } from "reactjs-tiptap-editor/italic"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
 import { SlashCommandList } from "reactjs-tiptap-editor/slashcommand"
 import { RichTextStrike } from "reactjs-tiptap-editor/strike"
+import { RichTextUnderline } from "reactjs-tiptap-editor/textunderline"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
-import { replaceDocument } from "@/components/create-project/description-html"
-import { descriptionSlashCommands } from "@/components/create-project/slash-commands"
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
+import {
+  editorDescription,
+  replaceDocument,
+  storedDescription,
+} from "@/components/create-project/description-html"
+import { GitHubMarkButtons } from "@/components/create-project/github-toolbar"
+import {
+  descriptionSlashCommands,
+  githubSlashCommands,
+} from "@/components/create-project/slash-commands"
 import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
 import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
 import { EditorImageDialog } from "@/components/editor-image/editor-image-dialog"
 import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
 import { useTheme } from "@/components/theme-provider"
+import { useFrappe } from "@/lib/frappe-query"
 
 import { commentExtensions, searchMentions } from "./comment-extensions"
 
@@ -37,8 +48,18 @@ const selectionControls = (
   </>
 )
 
-const editorProps = {
-  attributes: { "aria-label": "Comment" },
+function GitHubSelectionControls({ editor }: { editor: Editor }) {
+  return (
+    <>
+      <RichTextBold />
+      <RichTextItalic />
+      <RichTextUnderline />
+      <RichTextStrike />
+      <RichTextCode />
+      <GitHubMarkButtons editor={editor} />
+      <RichTextLink />
+    </>
+  )
 }
 
 /** Lets the comment box be focused from outside, as Reply does. */
@@ -48,40 +69,94 @@ export interface CommentEditorHandle {
 
 export default function CommentEditor({
   ref,
+  initialContent = "",
+  autoFocus = false,
+  label = "Comment",
+  placeholder,
   header,
   onChange,
   onFocusChange,
   publicImagesOnly = false,
+  project = null,
+  flavour = "full",
 }: {
   ref?: React.Ref<CommentEditorHandle>
+  /** Saved comment HTML, read once on mount when editing an existing comment. */
+  initialContent?: string
+  /** Focus the editor at the end once mounted, as inline edit does. */
+  autoFocus?: boolean
+  /** Accessible name for the editor surface. */
+  label?: string
+  /** Placeholder shown while empty. */
+  placeholder?: string
+  /** The record's project, whose people "@" offers. */
+  project?: string | null
   /** Shown inside the box above the text, as a reply's quote is. */
   header?: React.ReactNode
-  /** The comment's HTML, or "" while it is empty. */
-  onChange: (html: string) => void
+  /** The comment's HTML (or "" while empty), and whether it differs from `initialContent`. */
+  onChange: (html: string, dirty: boolean) => void
   onFocusChange: (focused: boolean) => void
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  /**
+   * `github` on Tasks: only what a GitHub comment draws.
+   * Read once on mount.
+   */
+  flavour?: EditorFlavour
 }) {
+  const github = flavour === "github"
   const { resolvedTheme } = useTheme()
-  const frappe = React.useContext(FrappeContext)
+  const { call } = useFrappe()
 
-  // Built once: the provider's `call` client outlives this editor.
+  const [parsedInitial] = React.useState(() =>
+    editorDescription(initialContent)
+  )
+  const [editorProps] = React.useState(() => ({
+    attributes: { "aria-label": label },
+  }))
+
+  // Built once: the provider's `call` client outlives this editor, and a
+  // record never changes project under an open comment box.
   const [extensions] = React.useState(() =>
-    commentExtensions((query) =>
-      frappe
-        ? searchMentions(frappe.call, query)
-        : Promise.reject(new Error("No Frappe client to search with"))
+    commentExtensions(
+      (query) => searchMentions(call, query, project),
+      placeholder,
+      flavour
     )
   )
 
+  const initialStored = React.useRef<string | null>(null)
   const editor = useEditor({
     extensions,
+    content: parsedInitial,
     textDirection: "auto",
     editorProps,
-    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
+    onCreate: ({ editor }) => {
+      initialStored.current = storedDescription(editor)
+    },
+    onUpdate: ({ editor }) => {
+      const next = storedDescription(editor)
+      onChange(
+        next,
+        initialStored.current === null || next !== initialStored.current
+      )
+    },
     onFocus: () => onFocusChange(true),
     onBlur: () => onFocusChange(false),
   })
+
+  // Focus at the end once mounted when opened for inline editing.
+  const didAutoFocus = React.useRef(false)
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed || !autoFocus || didAutoFocus.current) {
+      return
+    }
+    didAutoFocus.current = true
+    const frame = requestAnimationFrame(() => {
+      if (!editor.isDestroyed) editor.commands.focus("end")
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editor, autoFocus])
 
   // If the task becomes public-images-only while an unsaved private draft
   // image is in the comment box, flip it to public so posting succeeds.
@@ -93,11 +168,14 @@ export default function CommentEditor({
     if (!editor || editor.isDestroyed || !publicImagesOnly || editor.isEmpty) {
       return
     }
-    const current = editor.getHTML()
+    const current = storedDescription(editor)
     const next = makeDraftImagesPublic(current)
     if (next !== current) {
-      replaceDocument(editor, next)
-      latestOnChange.current(next)
+      replaceDocument(editor, editorDescription(next))
+      latestOnChange.current(
+        next,
+        initialStored.current === null || next !== initialStored.current
+      )
     }
   }, [editor, publicImagesOnly])
 
@@ -124,10 +202,21 @@ export default function CommentEditor({
       {header}
       <RichTextProvider editor={editor}>
         <EditorContent editor={editor} className="envision-rte-content" />
-        <RichTextBubbleText buttonBubble={selectionControls} />
+        <RichTextBubbleText
+          buttonBubble={
+            github ? (
+              <GitHubSelectionControls editor={editor} />
+            ) : (
+              selectionControls
+            )
+          }
+        />
         <RichTextBubbleLink />
+        {github ? <RichTextBubbleKatex /> : null}
         <ExcalidrawImageBubble editor={editor} />
-        <SlashCommandList commandList={descriptionSlashCommands} />
+        <SlashCommandList
+          commandList={github ? githubSlashCommands : descriptionSlashCommands}
+        />
       </RichTextProvider>
       {/* "/image" and "/excalidraw": stored when the comment is posted. */}
       <EditorImageDialog editor={editor} publicOnly={publicImagesOnly} />

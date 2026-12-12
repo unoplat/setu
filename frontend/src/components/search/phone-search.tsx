@@ -3,6 +3,7 @@ import { Command as CommandPrimitive } from "cmdk"
 import {
   ArrowRightIcon,
   BellIcon,
+  CircleCheckIcon,
   CircleXIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -59,6 +60,7 @@ import { cn } from "@/lib/utils"
 const COMMAND_ICONS: Partial<Record<CommandId, React.ReactNode>> = {
   "nav.projects": <FolderIcon />,
   "nav.myTasks": <SquareCheckIcon />,
+  "nav.todos": <CircleCheckIcon />,
   "nav.inbox": <BellIcon />,
   "nav.settings": <SettingsIcon />,
   "theme.toggle": <SunMoonIcon />,

@@ -2,8 +2,6 @@ import type { ColumnDef, SortFn } from "@tanstack/react-table"
 import { parseISO } from "date-fns"
 
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header"
-import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
-import { formatShortDay } from "@/lib/milestones"
 import type { DataTableFeatures } from "@/lib/table/features"
 import {
   BOARD_COLUMNS,
@@ -14,12 +12,14 @@ import {
 import { cn } from "@/lib/utils"
 
 import {
+  AssigneeCell,
+  DueCell,
   LinkedTaskActions,
   LinkedTaskLink,
-  PriorityLabel,
+  PriorityCell,
+  StatusCell,
 } from "./linked-task-cells"
 import { UNASSIGNED, type LinkedTask } from "./linked-task-filters"
-import { TaskStatusBadge } from "./task-status-badge"
 import { TaskTypeIcon } from "./task-type"
 
 /**
@@ -100,14 +100,7 @@ export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Status" />
     ),
-    cell: ({ row }) => {
-      const column = boardColumnOf(row.original.status)
-      return column ? (
-        <TaskStatusBadge column={column} />
-      ) : (
-        <span className="text-muted-foreground">{row.original.status}</span>
-      )
-    },
+    cell: ({ row }) => <StatusCell task={row.original} />,
     sortFn: byBoardColumn,
     sortUndefined: "last",
     filterFn: "arrSome",
@@ -123,7 +116,7 @@ export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Priority" />
     ),
-    cell: ({ row }) => <PriorityLabel priority={row.original.priority} />,
+    cell: ({ row }) => <PriorityCell task={row.original} />,
     sortFn: byPriority,
     sortUndefined: "last",
     filterFn: "arrSome",
@@ -140,20 +133,7 @@ export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
     accessorFn: (task) =>
       task.assignees.length > 0 ? task.assignees : [UNASSIGNED],
     header: "Assignee",
-    cell: ({ row }) => {
-      const { assignee } = row.original
-      if (!assignee) {
-        return <span className="text-muted-foreground">Unassigned</span>
-      }
-      return (
-        <span className="flex min-w-0 items-center gap-2">
-          <AssigneeAvatar person={assignee} />
-          <span className="truncate text-sm/5">
-            {assignee.full_name || assignee.name}
-          </span>
-        </span>
-      )
-    },
+    cell: ({ row }) => <AssigneeCell task={row.original} />,
     filterFn: "arrIncludesSome",
     enableSorting: false,
     meta: {
@@ -169,27 +149,14 @@ export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Due" />
     ),
-    cell: ({ row }) => {
-      const { exp_end_date, status } = row.original
-      if (!exp_end_date) return <span className="text-muted-foreground">—</span>
-      return (
-        <span
-          className={cn(
-            "text-sm/5 whitespace-nowrap",
-            status === "Overdue" && "text-destructive"
-          )}
-        >
-          {formatShortDay(exp_end_date.slice(0, 10))}
-        </span>
-      )
-    },
+    cell: ({ row }) => <DueCell task={row.original} />,
     sortFn: "datetime",
     // Last in both directions: a Task with no due date is never "soonest".
     sortUndefined: "last",
     enableColumnFilter: false,
     meta: {
       label: "Due",
-      headerClassName: cn(HEADER, "w-16"),
+      headerClassName: cn(HEADER, "w-20"),
       cellClassName: CELL,
     },
   },

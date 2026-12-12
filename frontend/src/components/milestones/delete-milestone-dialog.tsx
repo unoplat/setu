@@ -1,5 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { useFrappePostCall, useSWRConfig } from "frappe-react-sdk"
 import { SquareCheckIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -9,6 +9,7 @@ import {
   ConfirmHeader,
   ConfirmImpact,
 } from "@/components/confirm-dialog"
+import { useFrappePost } from "@/lib/frappe-query"
 import { plural } from "@/lib/confirm-count"
 import {
   milestoneActivityKey,
@@ -35,8 +36,8 @@ export function DeleteMilestoneDialog({
   finalFocus?: React.RefObject<HTMLElement | null>
 }) {
   const navigate = useNavigate()
-  const { mutate } = useSWRConfig()
-  const remove = useFrappePostCall<{ message: { tasks: number } }>(
+  const queryClient = useQueryClient()
+  const remove = useFrappePost<{ message: { tasks: number } }>(
     "setu.api.milestone.delete_milestone"
   )
 
@@ -51,12 +52,16 @@ export function DeleteMilestoneDialog({
       ignoreBlocker: true,
     })
     // Dropped, not refetched: refetching a deleted milestone only fails.
-    void mutate(milestoneKey(milestone.name), undefined, { revalidate: false })
-    void mutate(milestoneActivityKey(milestone.name), undefined, {
-      revalidate: false,
+    queryClient.removeQueries({
+      queryKey: milestoneKey(milestone.name),
+      exact: true,
     })
-    void mutate(milestonesKey(project))
-    void mutate(projectTasksKey(project))
+    queryClient.removeQueries({
+      queryKey: milestoneActivityKey(milestone.name),
+      exact: true,
+    })
+    void queryClient.invalidateQueries({ queryKey: milestonesKey(project) })
+    void queryClient.invalidateQueries({ queryKey: projectTasksKey(project) })
     toast.success(`“${milestone.subject}” deleted`, {
       description: message.tasks
         ? `Its ${plural(message.tasks, "task")} stay on the board, with no milestone.`

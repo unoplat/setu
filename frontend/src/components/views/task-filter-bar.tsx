@@ -1,5 +1,4 @@
 import * as React from "react"
-import { useFrappeAuth } from "frappe-react-sdk"
 import {
   ArrowUpIcon,
   FlagIcon,
@@ -36,6 +35,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { Assignee } from "@/lib/assignees"
+import { useCurrentUser } from "@/lib/auth"
 import {
   sameFilters,
   TASK_FILTER_FIELDS,
@@ -255,7 +255,7 @@ const LOCKED_REASON = "My tasks always shows tasks assigned to you"
  * chip in a remove button where Paper has the lock.
  */
 export function LockedAssigneeFilter() {
-  const { currentUser } = useFrappeAuth()
+  const { currentUser } = useCurrentUser()
   const user = currentUser ?? ""
   const field = React.useMemo<FilterField<Values>>(
     () => ({

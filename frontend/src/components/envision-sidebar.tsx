@@ -1,11 +1,19 @@
 import * as React from "react"
 import { Link, useRouter } from "@tanstack/react-router"
-import { BellIcon, SettingsIcon, SquareCheckIcon } from "lucide-react"
+import {
+  BellIcon,
+  CircleCheckIcon,
+  MessageSquareTextIcon,
+  SettingsIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
+import { openFeedback } from "@/components/feedback/store"
 import { NavMain, type NavItem } from "@/components/nav-main"
 import { NavProjects } from "@/components/nav-projects"
 import { NavSearch } from "@/components/nav-search"
 import { NavUser } from "@/components/nav-user"
+import { NavTodoLists } from "@/components/todos/nav-todo-lists"
 import { UnreadBadge } from "@/components/unread-badge"
 import { NavMyTasksViews } from "@/components/views/nav-views"
 import {
@@ -19,13 +27,18 @@ import {
   SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useFeedbackStatus } from "@/lib/feedback"
 import {
   useInboxCounts,
   useInboxEvents,
   useRevalidateInboxCounts,
 } from "@/lib/inbox"
 import { EnvisionLogo } from "@/components/envision-logo"
+import { useAccess } from "@/lib/access"
+import { useCurrentUser } from "@/lib/auth"
+import { useMembershipEvents } from "@/lib/members"
 import { useProjects } from "@/lib/projects"
+import { useOpenTodoCount } from "@/lib/todos"
 
 // Paper: "Projects Sidebar — Empty" (00 — Empty Projects), built on the
 // shadcn sidebar-07 block (collapses to icons).
@@ -40,6 +53,13 @@ const NAV: readonly NavItem[] = [
     icon: <SquareCheckIcon />,
     command: "nav.myTasks",
     sub: <NavMyTasksViews />,
+  },
+  {
+    title: "My todos",
+    to: "/todos",
+    icon: <CircleCheckIcon />,
+    command: "nav.todos",
+    sub: <NavTodoLists />,
   },
   { title: "Inbox", to: "/inbox", icon: <BellIcon />, command: "nav.inbox" },
   {
@@ -65,18 +85,30 @@ const UNREAD_INBOX_ICON = (
   </span>
 )
 
-/** NAV with the Inbox's unread count; the other items as they are. */
-function withUnread(unread: number): readonly NavItem[] {
-  if (unread <= 0) return NAV
-  return NAV.map((item) =>
-    item.command === "nav.inbox"
-      ? {
-          ...item,
-          icon: UNREAD_INBOX_ICON,
-          badge: <UnreadBadge count={unread} />,
-        }
-      : item
-  )
+/** NAV with the Inbox's unread count and My todos' open count. */
+function withBadges(unread: number, openTodos: number): readonly NavItem[] {
+  if (unread <= 0 && openTodos <= 0) return NAV
+  return NAV.map((item) => {
+    if (item.command === "nav.inbox" && unread > 0) {
+      return {
+        ...item,
+        icon: UNREAD_INBOX_ICON,
+        badge: <UnreadBadge count={unread} />,
+      }
+    }
+    if (item.command === "nav.todos" && openTodos > 0) {
+      return {
+        ...item,
+        badge: (
+          <span className="text-xs font-normal text-muted-foreground tabular-nums">
+            <span aria-hidden="true">{openTodos}</span>
+            <span className="sr-only">{openTodos} open</span>
+          </span>
+        ),
+      }
+    }
+    return item
+  })
 }
 
 /**
@@ -113,11 +145,24 @@ function useCloseMobileSidebarOnNavigate() {
 export function EnvisionSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar>) {
-  const { data: projects } = useProjects()
+  const { currentUser } = useCurrentUser()
+  const { access } = useAccess(currentUser)
+  const canReadProjects = access?.canReadProjects ?? true
+  const canCreateProjects = access?.canCreateProjects ?? false
+  const { data: projects, isLoading: projectsLoading } =
+    useProjects(canReadProjects)
   const { data: counts } = useInboxCounts()
+  const openTodos = useOpenTodoCount()
+  const { data: feedbackStatus } = useFeedbackStatus()
+  const feedbackAvailable = Boolean(
+    feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
+  )
   const revalidateCounts = useRevalidateInboxCounts()
   // Mounted on every page, so the badge stays live wherever the user is.
   useInboxEvents(revalidateCounts)
+  // Added to or removed from a project: the list and the open project follow.
+  useMembershipEvents()
+  const { isMobile, setOpenMobile } = useSidebar()
   const closeOnLinkTap = useCloseMobileSidebarOnNavigate()
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -138,10 +183,38 @@ export function EnvisionSidebar({
         <NavSearch />
       </SidebarHeader>
       <SidebarContent onClick={closeOnLinkTap}>
-        <NavMain items={withUnread(counts?.message.unread ?? 0)} />
-        <NavProjects projects={projects ?? []} />
+        <NavMain items={withBadges(counts?.message.unread ?? 0, openTodos)} />
+        <NavProjects
+          projects={projects ?? []}
+          loading={projectsLoading}
+          canCreate={canCreateProjects}
+        />
       </SidebarContent>
-      <SidebarFooter onClick={closeOnLinkTap}>
+      {/* Paper: "Sidebar footer · Feedback + identity". One hairline above
+          the pair, inset to the menu's edges, so feedback and identity read
+          as one group apart from Projects. */}
+      <SidebarFooter
+        onClick={closeOnLinkTap}
+        className="mx-2 gap-0.5 border-t border-sidebar-border px-0"
+      >
+        {feedbackAvailable ? (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Submit feedback"
+                onClick={(event) => {
+                  const trigger = event.currentTarget
+                  if (isMobile) setOpenMobile(false)
+                  openFeedback(trigger)
+                }}
+                className="text-muted-foreground hover:text-sidebar-accent-foreground"
+              >
+                <MessageSquareTextIcon />
+                <span className="truncate">Submit feedback</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        ) : null}
         <NavUser />
       </SidebarFooter>
       <SidebarRail />

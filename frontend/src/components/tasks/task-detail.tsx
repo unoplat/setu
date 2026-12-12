@@ -28,6 +28,7 @@ import {
   BOARD_COLUMNS,
   BOARD_PALETTE,
   directParent,
+  isTaskOverdue,
   projectTasksKey,
   PRIORITY_CLASS,
   TASK_PRIORITIES,
@@ -47,6 +48,8 @@ const TASK_ACTIVITY: ActivitySource = {
   doctype: "Task",
   method: "setu.api.task.get_task_activity",
   commentMethod: "setu.api.task.add_task_comment",
+  updateCommentMethod: "setu.api.task.update_task_comment",
+  deleteCommentMethod: "setu.api.task.delete_task_comment",
   key: taskActivityKey,
   dataKeys: (name, project) => [
     taskKey(name),
@@ -72,6 +75,8 @@ export function TaskComments({
       project={task.project}
       source={TASK_ACTIVITY}
       publicImagesOnly={publicImagesOnly}
+      // Task comments sync with the Issue's: only what GitHub draws.
+      flavour="github"
     />
   )
 }
@@ -123,11 +128,18 @@ export function TaskKind({
 }
 
 /**
- * ERPNext marks an open Task past its due date Overdue. The Board shows it in
- * Todo, so the Status reads Todo and this says why the date is late.
+ * "Overdue" beside the Status of a Task past its due date and not done. A
+ * Todo Task's status becomes Overdue (shown as Todo); one In Progress, in
+ * Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
  */
-export function OverdueNote({ status }: { status: string }) {
-  return status === "Overdue" ? (
+export function OverdueNote({
+  status,
+  dueDate,
+}: {
+  status: string
+  dueDate: string | null
+}) {
+  return isTaskOverdue(status, dueDate) ? (
     <span className="text-xs font-medium text-destructive">Overdue</span>
   ) : null
 }
@@ -199,7 +211,7 @@ export function TaskReadOnly({
               <Property label="Status" plain>
                 <StatusRing color={color} />
                 {column?.title ?? task.status}
-                <OverdueNote status={task.status} />
+                <OverdueNote status={task.status} dueDate={task.due_date} />
               </Property>
               <Property label="Priority" plain>
                 {priority ? (
@@ -306,7 +318,7 @@ export function TaskReadOnly({
             {task.subject}
           </h1>
         </DetailHead>
-        <ReadOnlyDescription value={task.description} />
+        <ReadOnlyDescription value={task.description} flavour="github" />
       </div>
       {footer}
     </DetailLayout>

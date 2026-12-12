@@ -1,16 +1,14 @@
 import * as React from "react"
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
+import { format } from "date-fns"
+import type { FrappeError } from "frappe-react-sdk"
 import {
   BookmarkIcon,
   BugIcon,
   SquareCheckIcon,
   type LucideIcon,
 } from "lucide-react"
-import {
-  FrappeContext,
-  useFrappeGetCall,
-  useSWR,
-  type FrappeConfig,
-} from "frappe-react-sdk"
+import { toast } from "sonner"
 
 import type {
   KanbanData,
@@ -19,7 +17,11 @@ import type {
 } from "@/components/kanban-board"
 import type { Assignee } from "@/lib/assignees"
 import { useConfirmCount } from "@/lib/confirm-count"
+import { frappeErrorMessage } from "@/lib/frappe-error"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import type { Module } from "@/lib/modules"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * A project's Tasks as the Board shows them: standard ERPNext Task records,
@@ -50,23 +52,25 @@ export interface TaskSummary {
   is_group: 0 | 1
 }
 
-/** Shared SWR key so a create or move can revalidate the Board on screen. */
+/** Shared key so a create or move can invalidate the Board on screen. */
 export function projectTasksKey(project: string) {
-  return `envision:tasks:${project}`
+  return queryKeys.tasks.project(project)
 }
 
 /** A Board's Tasks from `method`, cached under `key` as the bare list. */
 function useTaskList<T>(
-  key: string,
+  key: QueryKey,
   method: string,
   params?: Record<string, string>
 ) {
-  const { call } = React.useContext(FrappeContext) as FrappeConfig
-  return useSWR(key, () =>
-    call
-      .get<{ message: T[] }>(method, params)
-      .then((response) => response.message)
-  )
+  const { call } = useFrappe()
+  return useQuery({
+    queryKey: key,
+    queryFn: () =>
+      call
+        .get<{ message: T[] }>(method, params)
+        .then((response) => response.message),
+  })
 }
 
 /**
@@ -91,9 +95,12 @@ export interface MyTask extends TaskSummary {
   project_name: string
   milestone_subject: string | null
   module_name: string | null
+  /** When its Status last changed (ISO datetime with offset), from its
+   *  tracked changes, else its last change of any kind. */
+  status_since: string | null
 }
 
-export const MY_TASKS_KEY = "envision:my-tasks"
+export const MY_TASKS_KEY = queryKeys.tasks.mine
 
 /**
  * From setu.api.task.list_my_tasks, Done Tasks included, cached as the bare
@@ -341,6 +348,11 @@ export interface TaskDetail {
   tags: string[]
   /** True when this Task or any ancestor is tagged github or actively linked. */
   requires_public_images?: boolean
+  /**
+   * The linked Issue's body uses formatting Envision can't keep, so the
+   * description may only be edited on GitHub (setu.api.task.description_edit_on_github).
+   */
+  description_edit_on_github?: boolean
   project: string | null
   project_name: string | null
   /** The Task it is a Subtask of, or null. */
@@ -371,11 +383,11 @@ export function directParent(task: TaskDetail): TaskAncestor | undefined {
 }
 
 export function taskKey(name: string) {
-  return ["envision:task", name]
+  return queryKeys.tasks.detail(name)
 }
 
 export function useTask(name: string) {
-  return useFrappeGetCall<{ message: TaskDetail }>(
+  return useFrappeGetQuery<{ message: TaskDetail }>(
     "setu.api.task.get_task",
     { name },
     taskKey(name)
@@ -384,7 +396,7 @@ export function useTask(name: string) {
 
 /** The Task's timeline (setu.api.task.get_task_activity). */
 export function taskActivityKey(name: string) {
-  return ["envision:task-activity", name]
+  return queryKeys.tasks.activity(name)
 }
 
 /**
@@ -395,7 +407,7 @@ export function useSubtaskCount(name: string) {
   return useConfirmCount<{ subtasks: number }>(
     "setu.api.task.count_subtasks",
     { name },
-    ["envision:task-subtasks", name]
+    queryKeys.tasks.subtaskCount(name)
   )
 }
 
@@ -463,7 +475,7 @@ export const PRIORITY_CLASS: Record<TaskPriority, string> = {
 }
 
 /** Every Frappe tag on the site; tags are site-wide, not per Project. */
-export const TAGS_KEY = "envision:tags"
+export const TAGS_KEY = queryKeys.tags.list
 
 export interface TagList {
   tags: string[]
@@ -472,7 +484,7 @@ export interface TagList {
 }
 
 export function useTags() {
-  return useFrappeGetCall<{ message: TagList }>(
+  return useFrappeGetQuery<{ message: TagList }>(
     "setu.api.task.list_tags",
     undefined,
     TAGS_KEY
@@ -489,25 +501,20 @@ export interface TagUsage {
 }
 
 export function useTagUsage(tag: string | null) {
-  return useFrappeGetCall<{ message: TagUsage }>(
+  return useFrappeGetQuery<{ message: TagUsage }>(
     "setu.api.task.get_tag_usage",
     tag === null ? undefined : { tag },
+    queryKeys.tags.usage(tag ?? ""),
     // Always fresh: the confirm states how many Tasks lose the tag.
-    tag === null ? null : ["envision:tag-usage", tag],
-    { revalidateOnMount: true, dedupingInterval: 0 }
+    { enabled: tag !== null, staleTime: 0, refetchOnMount: "always" }
   )
 }
 
 /**
- * Whether an SWR key holds Tasks (a Board or a Task page), which a tag
+ * Every query holding Tasks (a Board, My tasks or a Task page), which a tag
  * deleted everywhere has just come off.
  */
-export function isTasksKey(key: unknown): boolean {
-  return Array.isArray(key)
-    ? key[0] === taskKey("")[0]
-    : typeof key === "string" &&
-        (key.startsWith(projectTasksKey("")) || key === MY_TASKS_KEY)
-}
+export const TASKS_KEYS = queryKeys.tasks.all
 
 /** Column accents from the Paper board's left borders and status markers. */
 export const BOARD_PALETTE: KanbanPaletteSwatch[] = [
@@ -548,6 +555,23 @@ export interface TaskCardLookups {
 
 export const TASK_CARD_RENDERER_ID = "task-card"
 
+/**
+ * Whether a Task is late: past its due date and not Completed or Cancelled.
+ * Read from the due date, not only ERPNext's Overdue status, because Envision
+ * keeps a Task that is In Progress, in Review or Blocked in its column past
+ * its due date (setu.api.task.EnvisionTask.update_status); only a Todo Task
+ * becomes Overdue.
+ */
+export function isTaskOverdue(
+  status: string,
+  dueDate: string | null | undefined,
+  today = format(new Date(), "yyyy-MM-dd")
+): boolean {
+  if (status === "Overdue") return true
+  if (status === "Completed" || status === "Cancelled") return false
+  return Boolean(dueDate) && dueDate!.slice(0, 10) < today
+}
+
 function isoDay(value: string | null): string | null {
   return value ? value.slice(0, 10) : null
 }
@@ -559,9 +583,9 @@ function taskCard(task: TaskSummary, lookups: TaskCardLookups): KanbanItem {
     title: task.subject,
     type: taskTypeOf(task.type),
     priority: TASK_PRIORITIES.find((p) => p === task.priority) ?? null,
-    // Overdue is ERPNext's flag for an open Task past its due date, not a
-    // column of its own, so the Card carries it instead.
-    overdue: task.status === "Overdue",
+    // Late is not a column of its own: the Card carries it, whatever column
+    // the Task is in.
+    overdue: isTaskOverdue(task.status, task.exp_end_date),
     startDate: isoDay(task.exp_start_date),
     dueDate: isoDay(task.exp_end_date),
     milestone: task.envision_milestone
@@ -654,6 +678,221 @@ export function applyTaskMove<T extends TaskSummary>(
   }
   return [moved, ...tasks.filter((t) => t !== task)]
 }
+
+/**
+ * One move of one Task on a Board cached under `listKey` (a Project's or My
+ * tasks): shown at once, saved, and taken back if the save fails. Resolves to
+ * whether it was saved.
+ *
+ * - The move patches only its own Task in the list, on the list as it is now,
+ *   so another move still being saved stays put.
+ * - A failure puts back only this Task's old Status and Module, unless a
+ *   later move has changed them since.
+ * - The list is refetched when the last move on it settles (TkDodo,
+ *   "Concurrent Optimistic Updates"), and the Task's page, its timeline and
+ *   every milestone's progress follow, as a save on the Task's page does.
+ * The save answers with the one Task, not the list, so it is kept out of the
+ * list's cache.
+ */
+export function useMoveTask<T extends TaskSummary>(listKey: QueryKey) {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  return React.useCallback(
+    async (
+      task: T,
+      move: TaskMove,
+      alsoInvalidate: readonly QueryKey[] = []
+    ): Promise<boolean> => {
+      const mutationKey = ["tasks", "move", ...listKey]
+      const observerKey = { mutationKey, exact: true }
+      await queryClient.cancelQueries({ queryKey: listKey })
+      const before = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      queryClient.setQueryData<T[]>(
+        listKey,
+        (current) => current && applyTaskMove(current, task.name, move)
+      )
+      const moved = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      try {
+        await queryClient
+          .getMutationCache()
+          .build(queryClient, {
+            mutationKey,
+            mutationFn: () =>
+              call.post<{ message: TaskDetail }>("setu.api.task.update_task", {
+                name: task.name,
+                ...move,
+              }),
+          })
+          .execute(undefined)
+        void queryClient.invalidateQueries(milestoneProgressFilter)
+        void queryClient.invalidateQueries({ queryKey: taskKey(task.name) })
+        void queryClient.invalidateQueries({
+          queryKey: taskActivityKey(task.name),
+        })
+        for (const key of alsoInvalidate) {
+          void queryClient.invalidateQueries({ queryKey: key })
+        }
+        return true
+      } catch (error) {
+        if (before && moved) {
+          queryClient.setQueryData<T[]>(listKey, (current) =>
+            current?.map((t) =>
+              t.name === task.name &&
+              t.status === moved.status &&
+              t.envision_module === moved.envision_module
+                ? {
+                    ...t,
+                    status: before.status,
+                    envision_module: before.envision_module,
+                  }
+                : t
+            )
+          )
+        }
+        toast.error(`“${task.subject}” could not be moved`, {
+          description: frappeErrorMessage(error as FrappeError),
+        })
+        return false
+      } finally {
+        // This move is no longer pending once its own execute settled.
+        if (queryClient.isMutating(observerKey) === 0) {
+          void queryClient.invalidateQueries({ queryKey: listKey })
+        }
+      }
+    },
+    [call, queryClient, listKey]
+  )
+}
+
+/**
+ * One field edited in place on a Task's row (Paper 09n–09p and the mobile
+ * Subtasks list), as setu.api.task.update_task takes it. Only what is sent
+ * changes; `due_date: ""` clears it and `assignees: []` unassigns everyone.
+ */
+export interface TaskFieldPatch {
+  status?: BoardStatus
+  priority?: TaskPriority
+  /** "YYYY-MM-DD", or "" to clear. */
+  due_date?: string
+  /** Everyone assigned, as user ids. */
+  assignees?: string[]
+}
+
+function applyFieldPatch<T extends TaskSummary>(
+  task: T,
+  patch: TaskFieldPatch
+): T {
+  return {
+    ...task,
+    ...(patch.status !== undefined && { status: patch.status }),
+    ...(patch.priority !== undefined && { priority: patch.priority }),
+    ...(patch.due_date !== undefined && {
+      exp_end_date: patch.due_date || null,
+    }),
+    ...(patch.assignees !== undefined && { assignees: patch.assignees }),
+  }
+}
+
+/**
+ * Saves fields of one Task listed under `listKey`: shown at once, saved, and
+ * taken back if the save fails, as useMoveTask does for a drag.
+ *
+ * - Saves to one Task run one after another (a mutation `scope`), so two
+ *   quick edits, each sending the whole assignee list, land in order.
+ * - The cache is patched before anything is awaited, so a second click
+ *   builds on the first.
+ * - A failure puts back only the fields it changed, and only where they
+ *   still hold what it set; a later save that worked stays.
+ * - The list is refetched when the last save on it settles (TkDodo,
+ *   "Concurrent Optimistic Updates").
+ * Resolves to whether it was saved.
+ */
+/** `listKey` must keep its identity across renders (memoize it). */
+export function useUpdateTaskField<T extends TaskSummary>(listKey: QueryKey) {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  return React.useCallback(
+    async (task: T, patch: TaskFieldPatch): Promise<boolean> => {
+      const mutationKey = ["tasks", "update", ...listKey]
+      const before = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      queryClient.setQueryData<T[]>(listKey, (current) =>
+        current?.map((t) =>
+          t.name === task.name ? applyFieldPatch(t, patch) : t
+        )
+      )
+      const patched = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      void queryClient.cancelQueries({ queryKey: listKey })
+      try {
+        await queryClient
+          .getMutationCache()
+          .build(queryClient, {
+            mutationKey,
+            scope: { id: `task:${task.name}` },
+            mutationFn: () =>
+              call.post<{ message: TaskDetail }>("setu.api.task.update_task", {
+                name: task.name,
+                ...patch,
+              }),
+          })
+          .execute(undefined)
+        if (patch.status !== undefined || patch.due_date !== undefined) {
+          void queryClient.invalidateQueries(milestoneProgressFilter)
+        }
+        void queryClient.invalidateQueries({ queryKey: taskKey(task.name) })
+        void queryClient.invalidateQueries({
+          queryKey: taskActivityKey(task.name),
+        })
+        return true
+      } catch (error) {
+        if (before && patched) {
+          const fields = PATCH_FIELDS.filter(
+            (field) => field.patch in patch
+          ).map((field) => field.task)
+          queryClient.setQueryData<T[]>(listKey, (current) =>
+            current?.map((t) => {
+              if (t.name !== task.name) return t
+              const restored = { ...t }
+              for (const field of fields) {
+                if (t[field] === patched[field]) {
+                  Object.assign(restored, { [field]: before[field] })
+                }
+              }
+              return restored
+            })
+          )
+        }
+        toast.error(`“${task.subject}” could not be saved`, {
+          description: frappeErrorMessage(error as FrappeError),
+        })
+        return false
+      } finally {
+        if (queryClient.isMutating({ mutationKey, exact: true }) === 0) {
+          void queryClient.invalidateQueries({ queryKey: listKey })
+        }
+      }
+    },
+    [call, queryClient, listKey]
+  )
+}
+
+/** Each patch field and the TaskSummary field it changes. */
+const PATCH_FIELDS = [
+  { patch: "status", task: "status" },
+  { patch: "priority", task: "priority" },
+  { patch: "due_date", task: "exp_end_date" },
+  { patch: "assignees", task: "assignees" },
+] as const satisfies readonly {
+  patch: keyof TaskFieldPatch
+  task: keyof TaskSummary
+}[]
 
 /** What the user last did to a section, and whether it was empty then. */
 export interface SectionOverride {

@@ -23,10 +23,12 @@ import { DataTablePagination } from "@/components/data-table/data-table-paginati
 import { DataTableProvider } from "@/components/data-table/data-table-provider"
 import { DataTableToolbar } from "@/components/data-table/data-table-toolbar"
 import type { DataTableFilterField } from "@/components/data-table/types"
-import { useLocalStorage } from "@/hooks/use-local-storage"
-import { getColumnVisibilityKey } from "@/lib/constants/local-storage"
 import { dataTableFeatures, type DataTableFeatures } from "@/lib/table/features"
 import { DEFAULT_PAGE_SIZE } from "@/lib/table/pagination"
+import {
+  useColumnVisibility,
+  useTablePrefsActions,
+} from "@/lib/table-prefs-store"
 import { cn } from "@/lib/utils"
 
 export interface DataTableProps<TData extends RowData> {
@@ -114,8 +116,13 @@ export function DataTable<TData extends RowData>({
   const [sorting, setSorting] = React.useState<SortingState>(defaultSorting)
   const [pagination, setPagination] =
     React.useState<PaginationState>(defaultPagination)
-  const [columnVisibility, setColumnVisibility] =
-    useLocalStorage<ColumnVisibilityState>(getColumnVisibilityKey(tableId), {})
+  const columnVisibility = useColumnVisibility(tableId)
+  const { columnVisibilityChanged } = useTablePrefsActions()
+  const setColumnVisibility = React.useCallback(
+    (updater: Updater<ColumnVisibilityState>) =>
+      columnVisibilityChanged(tableId, updater),
+    [columnVisibilityChanged, tableId]
+  )
 
   // Memoized because v9's `useTable` hands back a new table whenever the
   // options object changes identity, and DataTableProvider memoizes on it.

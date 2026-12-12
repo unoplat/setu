@@ -1,10 +1,6 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Navigate, createFileRoute } from "@tanstack/react-router"
-import {
-  useFrappeGetDoc,
-  useFrappePostCall,
-  useSWRConfig,
-} from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { moduleValues, prepareModule } from "@/components/modules/form"
@@ -20,10 +16,12 @@ import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
 import { useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
+import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import { useMarkRecordRead } from "@/lib/inbox"
 import {
   moduleActivityKey,
+  moduleKey,
   modulesKey,
   useModule,
   type ModuleDetail,
@@ -44,11 +42,12 @@ function ModulePage() {
   const { name, module: moduleName } = Route.useParams()
   // Opening it marks its Inbox items read (lib/inbox.ts).
   useMarkRecordRead("module", moduleName)
-  const { data: project } = useFrappeGetDoc<{ project_name?: string }>(
+  const { data: project } = useFrappeDoc<{ project_name?: string }>(
     "Project",
     name
   )
-  const { data, error, isLoading, mutate } = useModule(moduleName)
+  const queryClient = useQueryClient()
+  const { data, error, isLoading } = useModule(moduleName)
   const module = data?.message
   const projectName = project?.project_name ?? module?.project_name ?? name
 
@@ -72,8 +71,8 @@ function ModulePage() {
         project={name}
         module={module}
         projectName={projectName}
-        replaceModule={(next) =>
-          mutate({ message: next }, { revalidate: false })
+        replaceModule={async (next) =>
+          queryClient.setQueryData(moduleKey(next.name), { message: next })
         }
       />
     )
@@ -89,7 +88,7 @@ function ModulePage() {
       />
       <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <RecordPlaceholder loading={isLoading || (!data && !error)}>
-          {error && frappeExceptionType(error) !== "DoesNotExistError"
+          {error && !isNotAvailableError(error)
             ? frappeErrorMessage(error)
             : "This module doesn't exist."}
         </RecordPlaceholder>
@@ -109,9 +108,9 @@ function ModuleScreen({
   projectName: string
   replaceModule: (next: ModuleDetail) => Promise<unknown>
 }) {
-  const { mutate: revalidate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const [expanded, setExpanded] = React.useState(false)
-  const update = useFrappePostCall<{ message: ModuleDetail }>(
+  const update = useFrappePost<{ message: ModuleDetail }>(
     "setu.api.module.update_module"
   )
 
@@ -176,7 +175,7 @@ function ModuleScreen({
         <ModuleActions
           project={project}
           module={module}
-          canDelete={module.can_write}
+          canDelete={module.can_delete}
         />
       </ProjectHeader>
       <main className="flex min-h-0 flex-1 flex-col">

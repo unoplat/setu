@@ -1,14 +1,14 @@
-import { useCallback, useContext, useEffect } from "react"
-import { linkOptions } from "@tanstack/react-router"
+import { useCallback, useEffect } from "react"
 import {
-  FrappeContext,
-  useFrappeGetCall,
-  useSWRConfig,
-  useSWRInfinite,
-  type FrappeConfig,
-} from "frappe-react-sdk"
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query"
+import { linkOptions } from "@tanstack/react-router"
 
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import type { InboxView } from "@/lib/inbox-store"
+import { queryKeys } from "@/lib/query-keys"
 
 /**
  * The Inbox (Paper: 10c): the Notification Log rows Frappe writes for the
@@ -67,6 +67,11 @@ export interface InboxItem {
   excerpt: string | null
   actor: InboxPerson | null
   record: InboxRecord
+  /**
+   * The Comment a mention was written in, which the record's page scrolls
+   * to; null for anything else.
+   */
+  comment: string | null
 }
 
 export interface InboxPage {
@@ -85,19 +90,11 @@ export interface InboxCounts {
 
 const PAGE_LENGTH = 30
 
-const INBOX_KEY = "envision:inbox"
-const INBOX_COUNTS_KEY = "envision:inbox-counts"
-
 /** setu's realtime event for a read (setu/api/inbox.py INBOX_EVENT). */
 const INBOX_EVENT = "envision_inbox"
 
-type InboxPageKey = readonly [
-  typeof INBOX_KEY,
-  InboxFilter,
-  boolean,
-  string,
-  number,
-]
+/** The cached pages of one Inbox view, as useInfiniteQuery keeps them. */
+export type InboxPages = InfiniteData<InboxPage, number>
 
 /** The doctype `mark_record_read` takes for a record. */
 const RECORD_DOCTYPES: Record<InboxRecordKind, string> = {
@@ -108,36 +105,38 @@ const RECORD_DOCTYPES: Record<InboxRecordKind, string> = {
   project: "Project",
 }
 
+/** The key of one Inbox view's pages. */
+export function inboxKey({ filter, unreadOnly, project }: InboxView) {
+  return queryKeys.inbox.list({ filter, unreadOnly, project })
+}
+
 /**
- * The Inbox's rows under the page's filters, a page at a time; `setSize`
- * is "Load more". SWR's infinite cache keeps how many pages were revealed
- * while the filters stay the same, and `revalidateAll` refreshes every one,
- * so a record read elsewhere shows as read on whichever page holds it.
- * https://swr.vercel.app/docs/pagination#useswrinfinite
+ * The Inbox's rows under the page's filters, a page at a time;
+ * `fetchNextPage` is "Load more". The cache keeps how many pages were
+ * revealed while the filters stay the same, and a refetch refreshes every
+ * one in order, so a record read elsewhere shows as read on whichever page
+ * holds it.
+ * https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries
  */
-export function useInbox({ filter, unreadOnly, project }: InboxView) {
-  const { call } = useContext(FrappeContext) as FrappeConfig
-  const getKey = useCallback(
-    (index: number, previous: InboxPage | null): InboxPageKey | null =>
-      previous && !previous.has_more
-        ? null
-        : [INBOX_KEY, filter, unreadOnly, project ?? "", index * PAGE_LENGTH],
-    [filter, unreadOnly, project]
-  )
-  const fetchPage = useCallback(
-    ([, pageFilter, pageUnreadOnly, pageProject, start]: InboxPageKey) =>
+export function useInbox(view: InboxView) {
+  const { call } = useFrappe()
+  const { filter, unreadOnly, project } = view
+  return useInfiniteQuery({
+    queryKey: inboxKey(view),
+    queryFn: ({ pageParam }) =>
       call
         .get<{ message: InboxPage }>("setu.api.inbox.list_inbox", {
-          start,
+          start: pageParam,
           limit: PAGE_LENGTH,
-          filter: pageFilter,
-          unread_only: pageUnreadOnly ? 1 : 0,
-          ...(pageProject ? { project: pageProject } : {}),
+          filter,
+          unread_only: unreadOnly ? 1 : 0,
+          ...(project ? { project } : {}),
         })
         .then((response) => response.message),
-    [call]
-  )
-  return useSWRInfinite(getKey, fetchPage, { revalidateAll: true })
+    initialPageParam: 0,
+    getNextPageParam: (last, _all, lastStart) =>
+      last.has_more ? lastStart + PAGE_LENGTH : undefined,
+  })
 }
 
 /** Every row a set of pages holds, in order. */
@@ -155,17 +154,22 @@ export function inboxHasMore(pages: readonly InboxPage[] | undefined) {
  * and `mark_all_read` will have done, shown before the server answers.
  */
 export function withRead(
-  pages: readonly InboxPage[] | undefined,
+  data: InboxPages | undefined,
   record?: Pick<InboxRecord, "kind" | "name">
-): InboxPage[] | undefined {
-  return pages?.map((page) => ({
-    ...page,
-    items: page.items.map((item) =>
-      !record || sameRecord(item.record, record)
-        ? { ...item, read: true }
-        : item
-    ),
-  }))
+): InboxPages | undefined {
+  return (
+    data && {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.map((item) =>
+          !record || sameRecord(item.record, record)
+            ? { ...item, read: true }
+            : item
+        ),
+      })),
+    }
+  )
 }
 
 /** A task and a milestone are both Tasks, so either kind names the same one. */
@@ -183,28 +187,22 @@ function sameRecord(
  * Project's (the page's chips, under its project filter).
  */
 export function useInboxCounts(project: string | null = null) {
-  return useFrappeGetCall<{ message: InboxCounts }>(
+  return useFrappeGetQuery<{ message: InboxCounts }>(
     "setu.api.inbox.inbox_counts",
     project ? { project } : undefined,
-    [INBOX_COUNTS_KEY, project ?? ""]
+    queryKeys.inbox.count(project)
   )
 }
 
 /**
- * Revalidates every Inbox count on screen, whichever project each is for.
- * The rows' infinite pages are not reached this way (SWR's key filter skips
- * them), so a page showing rows also refreshes its own (useInboxEvents).
+ * Refetches every Inbox count on screen, whichever project each is for. The
+ * rows are left alone: the Inbox page refreshes its own (useInboxEvents).
  */
 export function useRevalidateInboxCounts() {
-  const { mutate } = useSWRConfig()
+  const queryClient = useQueryClient()
   return useCallback(
-    () =>
-      mutate(
-        (key) => Array.isArray(key) && key[0] === INBOX_COUNTS_KEY,
-        undefined,
-        { revalidate: true }
-      ),
-    [mutate]
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.inbox.counts() }),
+    [queryClient]
   )
 }
 
@@ -216,7 +214,7 @@ export function useRevalidateInboxCounts() {
  * Raw socket listeners, as useActivityRealtime (lib/activity.ts) explains.
  */
 export function useInboxEvents(refresh: () => void) {
-  const socket = useContext(FrappeContext)?.socket
+  const { socket } = useFrappe()
   useEffect(() => {
     if (!socket) return
     socket.on("notification", refresh)
@@ -236,7 +234,7 @@ export function useInboxEvents(refresh: () => void) {
  * caller to report.
  */
 export function useMarkInboxRead() {
-  const { call } = useContext(FrappeContext) as FrappeConfig
+  const { call } = useFrappe()
   const revalidateCounts = useRevalidateInboxCounts()
   const markRecordRead = useCallback(
     async (kind: InboxRecordKind, name: string) => {
@@ -276,30 +274,57 @@ export function useMarkRecordRead(kind: InboxRecordKind, name: string) {
   }, [markRecordRead, kind, name])
 }
 
-/** Where a row opens: its record's page, or null once the record is gone. */
-export function inboxLink(record: InboxRecord) {
+/** The URL hash that points a record's page at one of its comments. */
+const COMMENT_HASH_PREFIX = "comment-"
+
+export function commentHash(comment: string) {
+  return `${COMMENT_HASH_PREFIX}${comment}`
+}
+
+/** The comment a URL hash points at, if it points at one. */
+export function commentFromHash(hash: string) {
+  return hash.startsWith(COMMENT_HASH_PREFIX)
+    ? hash.slice(COMMENT_HASH_PREFIX.length) || null
+    : null
+}
+
+/**
+ * Where a row opens: its record's page, or null once the record is gone. A
+ * mention opens on the comment it was written in, which the page's comments
+ * scroll to (RecordComments).
+ */
+export function inboxLink(record: InboxRecord, comment: string | null = null) {
   const name = record.project
   if (record.title === null || name === null) return null
+  // Scrolling waits for the comments to load, so the router's own hash
+  // scroll, which runs before they are there, is turned off.
+  const hash = comment
+    ? { hash: commentHash(comment), hashScrollIntoView: false }
+    : {}
   switch (record.kind) {
     case "task":
       return linkOptions({
         to: "/projects/$name/tasks/$task",
         params: { name, task: record.name },
+        ...hash,
       })
     case "milestone":
       return linkOptions({
         to: "/projects/$name/milestones/$milestone",
         params: { name, milestone: record.name },
+        ...hash,
       })
     case "module":
       return linkOptions({
         to: "/projects/$name/modules/$module",
         params: { name, module: record.name },
+        ...hash,
       })
     case "link":
       return linkOptions({
         to: "/projects/$name/links/$link",
         params: { name, link: record.name },
+        ...hash,
       })
     case "project":
       return linkOptions({ to: "/projects/$name", params: { name } })

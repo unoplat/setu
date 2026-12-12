@@ -1,10 +1,6 @@
 import * as React from "react"
-import {
-  useFrappePostCall,
-  useSWRConfig,
-  type FrappeError,
-} from "frappe-react-sdk"
-import { Maximize2Icon } from "lucide-react"
+import type { FrappeError } from "frappe-react-sdk"
+import { Maximize2Icon, PlusIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -15,6 +11,7 @@ import { TableCell, TableRow } from "@/components/custom/table"
 import { useDataTable } from "@/components/data-table/data-table-provider"
 import { HotkeyHint, HotkeyText } from "@/components/hotkey-hint"
 import { DatePicker } from "@/components/milestones/date-picker"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -25,11 +22,13 @@ import {
 } from "@/components/ui/tooltip"
 import { useCommand, useScope } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
-import { isMilestoneProgressKey } from "@/lib/milestones"
+import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
+import { milestoneProgressFilter } from "@/lib/milestones"
 import {
   projectTasksKey,
   taskActivityKey,
   useSubtasks,
+  type BoardColumnId,
   type TaskDetail,
   type TaskSummary,
 } from "@/lib/tasks"
@@ -39,6 +38,11 @@ import { CreateTaskSheet } from "./create-task-sheet"
 import { EMPTY_TASK, type TaskValues } from "./form"
 import type { LinkedTask } from "./linked-task-filters"
 import { LinkedTaskTable } from "./linked-task-table"
+import {
+  SubtaskProgress,
+  SubtasksList,
+  SubtaskStatusFilter,
+} from "./subtasks-list"
 import { PrioritySelect, StatusSelect } from "./task-selects"
 import { TaskTypeSelect } from "./task-type"
 
@@ -85,7 +89,7 @@ export function SubtasksSection({
   /** Whether this user may edit the Task, and so add Subtasks under it. */
   canAdd: boolean
 }) {
-  const { mutate } = useSWRConfig()
+  const revalidate = useInvalidate()
   const { tasks, total, done, loading } = useSubtasks(project, task.name)
   const [adding, setAdding] = React.useState(false)
   const [draft, setDraft] = React.useState<SubtaskDraft>(EMPTY_DRAFT)
@@ -95,18 +99,25 @@ export function SubtasksSection({
     null
   )
   const blocked = task.status === "Completed" || task.status === "Cancelled"
+  const isMobile = useIsMobile()
+  const [statusFilter, setStatusFilter] = React.useState<BoardColumnId[]>([])
 
   // A Subtask joins the list here, the parent's activity and, through its
   // milestone, that milestone's progress.
   function refresh() {
     return Promise.all([
-      mutate(projectTasksKey(project)),
-      mutate(taskActivityKey(task.name)),
-      mutate(isMilestoneProgressKey),
+      revalidate(projectTasksKey(project)),
+      revalidate(taskActivityKey(task.name)),
+      revalidate(milestoneProgressFilter),
     ])
   }
 
   function startAdding() {
+    // A phone has no room for the table's inline row: the sheet opens.
+    if (isMobile) {
+      expand()
+      return
+    }
     if (adding) document.getElementById(NEW_TITLE_ID)?.focus()
     else setAdding(true)
   }
@@ -126,7 +137,7 @@ export function SubtasksSection({
 
   // A Task marked Done or Cancelled while the row was open takes no Subtask.
   const row =
-    adding && !blocked ? (
+    adding && !blocked && !isMobile ? (
       <InlineSubtaskRow
         project={project}
         parent={task.name}
@@ -141,15 +152,29 @@ export function SubtasksSection({
 
   return (
     <section aria-labelledby="subtasks-heading" className="flex flex-col gap-3">
-      <SubtasksHeader
-        loading={loading}
-        total={total}
-        done={done}
-        canAdd={canAdd}
-        blocked={blocked}
-        onExpand={expand}
-        onAdd={startAdding}
-      />
+      {isMobile ? (
+        <MobileSubtasksHeader
+          loading={loading}
+          total={total}
+          done={done}
+          canAdd={canAdd}
+          blocked={blocked}
+          hasSubtasks={tasks.length > 0}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          onAdd={startAdding}
+        />
+      ) : (
+        <SubtasksHeader
+          loading={loading}
+          total={total}
+          done={done}
+          canAdd={canAdd}
+          blocked={blocked}
+          onExpand={expand}
+          onAdd={startAdding}
+        />
+      )}
 
       <SubtasksBody
         project={project}
@@ -158,6 +183,9 @@ export function SubtasksSection({
         canAdd={canAdd}
         blocked={blocked}
         row={row}
+        mobile={isMobile}
+        statusFilter={statusFilter}
+        maxDue={task.due_date ?? undefined}
       />
 
       {canAdd ? (
@@ -239,6 +267,65 @@ function SubtasksHeader({
 }
 
 /**
+ * Paper "Proposed · Subtasks · 1": the heading and count, a Status filter and
+ * "+", then a progress bar, in place of the table's toolbar and paging.
+ */
+function MobileSubtasksHeader({
+  loading,
+  total,
+  done,
+  canAdd,
+  blocked,
+  hasSubtasks,
+  statusFilter,
+  onStatusFilterChange,
+  onAdd,
+}: {
+  loading: boolean
+  total: number
+  done: number
+  canAdd: boolean
+  blocked: boolean
+  hasSubtasks: boolean
+  statusFilter: BoardColumnId[]
+  onStatusFilterChange: (value: BoardColumnId[]) => void
+  onAdd: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex min-h-9 items-center gap-2">
+        <h2 id="subtasks-heading" className="text-subtitle font-semibold">
+          Subtasks
+        </h2>
+        {loading ? null : (
+          <span className="grow text-compact text-muted-foreground tabular-nums">
+            {total ? `${done} of ${total} done` : ""}
+          </span>
+        )}
+        {hasSubtasks ? (
+          <SubtaskStatusFilter
+            value={statusFilter}
+            onChange={onStatusFilterChange}
+          />
+        ) : null}
+        {canAdd ? (
+          <Button
+            type="button"
+            size="icon-sm"
+            aria-label={blocked ? REOPEN_TO_ADD : "Add subtask"}
+            disabled={blocked}
+            onClick={onAdd}
+          >
+            <PlusIcon />
+          </Button>
+        ) : null}
+      </div>
+      {loading ? null : <SubtaskProgress total={total} done={done} />}
+    </div>
+  )
+}
+
+/**
  * A header action in a Tooltip when there is something to say: why it is off
  * (it stays focusable and hoverable for this), or what an icon-only one does.
  * https://base-ui.com/react/components/tooltip
@@ -267,6 +354,9 @@ function SubtasksBody({
   canAdd,
   blocked,
   row,
+  mobile,
+  statusFilter,
+  maxDue,
 }: {
   project: string
   tasks: TaskSummary[]
@@ -275,6 +365,11 @@ function SubtasksBody({
   blocked: boolean
   /** The inline add row, or null while it is closed. */
   row: React.ReactElement | null
+  /** A phone gets the list (Paper "Proposed · Subtasks"), not the table. */
+  mobile: boolean
+  statusFilter: BoardColumnId[]
+  /** A Subtask may not be due after its parent. */
+  maxDue: string | undefined
 }) {
   if (loading) {
     return (
@@ -287,12 +382,25 @@ function SubtasksBody({
   if (tasks.length === 0 && row === null) {
     return <EmptySubtasks canAdd={canAdd} blocked={blocked} />
   }
+  if (mobile) {
+    return (
+      <SubtasksList
+        project={project}
+        tasks={tasks}
+        canEdit={canAdd}
+        maxDue={maxDue}
+        statusFilter={statusFilter}
+      />
+    )
+  }
   return (
     <LinkedTaskTable
       project={project}
       tasks={tasks}
       noun="subtask"
       appendRow={row}
+      canEdit={canAdd}
+      maxDue={maxDue}
     />
   )
 }
@@ -352,7 +460,7 @@ function InlineSubtaskRow({
 }) {
   const { table } = useDataTable<LinkedTask, unknown>()
   const [focused, setFocused] = React.useState(false)
-  const { call, loading } = useFrappePostCall<{
+  const { call, loading } = useFrappePost<{
     message: { name: string; subject: string }
   }>("setu.api.task.create_task")
   useScope("subtask-row", focused)
@@ -450,6 +558,7 @@ function InlineSubtaskRow({
         return (
           <AssigneesCombobox
             id="subtask-new-assignees"
+            project={project}
             variant="inline"
             value={draft.assignees}
             onChange={(assignees) =>

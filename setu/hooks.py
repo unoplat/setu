@@ -100,18 +100,23 @@ add_to_apps_screen = [
 # The GitHub integration user that changes from GitHub are saved as
 # (setu.github.bot); created once, disabled and without roles.
 after_install = [
+	"setu.setup.roles.setup_envision_roles",
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.setup.task_types.create_envision_task_types",
 	"setu.github.bot.ensure_bot_user",
+	"setu.setup.access_bootstrap.after_install",
+	"setu.setup.permissions.grant_envision_docperms_on_install",
 ]
 after_migrate = [
+	"setu.setup.roles.sync_envision_roles",
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.setup.task_types.create_envision_task_types",
 	"setu.github.bot.ensure_bot_user",
+	"setu.setup.permissions.grant_envision_docperms_on_migrate",
 ]
 
 # Uninstallation
@@ -160,15 +165,37 @@ before_uninstall = "setu.setup.uninstall.before_uninstall"
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
 # }
 
+# Layer 2 (setu.project_access): Envision projects and their Tasks are open to
+# Envision Administrators and the project's members; everything else keeps
+# ERPNext's role rules. Frappe combines these with ERPNext's own hooks.
 permission_query_conditions = {
+	"Project": "setu.project_access.get_project_permission_query_conditions",
+	"Task": "setu.project_access.get_task_permission_query_conditions",
+	# Tags and attachments of records in projects the user cannot open.
+	"Tag Link": "setu.project_access.get_tag_link_permission_query_conditions",
+	"File": "setu.project_access.get_file_permission_query_conditions",
+	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.get_permission_query_conditions",
 	"Board Message": "setu.envision.doctype.board_message.board_message.get_permission_query_conditions",
+	"Envision Module": "setu.envision.doctype.envision_module.envision_module.get_permission_query_conditions",
+	"Envision Link": "setu.envision.doctype.envision_link.envision_link.get_permission_query_conditions",
+	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.get_permission_query_conditions",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.get_permission_query_conditions",
+	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.get_permission_query_conditions",
+	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.get_permission_query_conditions",
 	"Envision GitHub Project Settings": "setu.envision.doctype.envision_github_project_settings.envision_github_project_settings.get_permission_query_conditions",
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.get_permission_query_conditions",
 }
 has_permission = {
+	"Project": "setu.project_access.has_project_permission",
+	"Task": "setu.project_access.has_task_permission",
+	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.has_permission",
 	"Board Message": "setu.envision.doctype.board_message.board_message.has_permission",
+	"Envision Module": "setu.envision.doctype.envision_module.envision_module.has_permission",
+	"Envision Link": "setu.envision.doctype.envision_link.envision_link.has_permission",
+	"Envision Link Type": "setu.envision.doctype.envision_link_type.envision_link_type.has_permission",
 	"Envision View": "setu.envision.doctype.envision_view.envision_view.has_permission",
+	"Envision Todo": "setu.envision.doctype.envision_todo.envision_todo.has_permission",
+	"Envision Todo List": "setu.envision.doctype.envision_todo_list.envision_todo_list.has_permission",
 	"Envision GitHub Project Settings": "setu.envision.doctype.envision_github_project_settings.envision_github_project_settings.has_permission",
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.has_permission",
 }
@@ -207,12 +234,14 @@ _inline_image_events = {
 doc_events = {
 	"Project": {
 		"before_rename": "setu.github.projects.guard_project_rename",
+		"validate": "setu.api.project.guard_envision_enabled_change",
 		"on_trash": "setu.api.project.guard_project_delete",
 		"on_change": "setu.search_maintenance.on_project_change",
 		**_inline_image_events,
 		"after_rename": [
 			"setu.api.view.rename_project_filters",
 			"setu.search_maintenance.on_project_rename",
+			"setu.api.member.clear_member_cache_on_rename",
 		],
 	},
 	# GitHub Issue sync (setu.github.links, docs/adr/0008): Subtasks of
@@ -221,7 +250,11 @@ doc_events = {
 	# A linked Task can't be renamed: its name is the marker in its Issue's body.
 	"Task": {
 		"before_rename": "setu.github.links.guard_task_rename",
-		"validate": "setu.api.task.validate_task_links",
+		"validate": [
+			"setu.project_access.guard_project_move",
+			"setu.project_access.guard_task_dependencies",
+			"setu.api.task.validate_task_links",
+		],
 		"after_insert": "setu.github.links.on_task_insert",
 		"before_validate": "setu.api.media.store_record_images",
 		"on_update": [
@@ -232,8 +265,24 @@ doc_events = {
 		"on_trash": "setu.github.links.on_task_trash",
 		**_search_index_events,
 	},
-	"Envision Module": {**_search_index_events, **_inline_image_events},
-	"Envision Link": {**_search_index_events, **_inline_image_events},
+	# A record moves between projects only for someone who can open the one it
+	# leaves (setu.project_access.guard_project_move).
+	"Envision Module": {
+		"validate": "setu.project_access.guard_project_move",
+		**_search_index_events,
+		**_inline_image_events,
+	},
+	"Envision Link": {
+		"validate": "setu.project_access.guard_project_move",
+		**_search_index_events,
+		**_inline_image_events,
+	},
+	"Board Message": {
+		"validate": "setu.project_access.guard_project_move",
+	},
+	# Personal todos stay out of the ⌘K search index, but still store and
+	# prune inline images added in the rich text description editor.
+	"Envision Todo": {**_inline_image_events},
 	# Frappe's rename leaves the old name in each document's _user_tags.
 	"Tag": {
 		"after_rename": "setu.api.task.rename_tag",
@@ -247,8 +296,28 @@ doc_events = {
 			"setu.github.links.on_tag_link_insert",
 		],
 	},
+	# A deleted user's memberships go with them, so they never block the delete;
+	# a rename moves the Link fields, and the member cache is rebuilt.
 	"User": {
-		"after_rename": "setu.api.view.rename_user_filters",
+		"on_trash": "setu.api.member.delete_user_memberships",
+		"after_rename": [
+			"setu.api.view.rename_user_filters",
+			"setu.api.member.clear_member_cache_on_rename",
+		],
+	},
+	# A share would open an Envision project to someone who is not a member
+	# (Frappe grants shared documents after a permission hook denies them).
+	"DocShare": {
+		"validate": "setu.project_access.validate_project_share",
+	},
+	# Frappe shows a linked record's title without a permission check, so a
+	# ToDo or a Timesheet row may point only at what the user can open
+	# (setu.project_access, "References from other records").
+	"ToDo": {
+		"validate": "setu.project_access.guard_todo_reference",
+	},
+	"Timesheet": {
+		"validate": "setu.project_access.guard_timesheet_references",
 	},
 	# Frappe keeps a deleted File's blob while any File shares its content hash,
 	# even across the public and private folders. An editor image made public for
@@ -262,13 +331,18 @@ doc_events = {
 	# sent to its GitHub Issue (setu.github.comments).
 	"Comment": {
 		"before_validate": "setu.api.media.store_comment_images",
-		"validate": "setu.api.timeline.validate_quote",
+		"validate": [
+			"setu.github.comments.guard_github_comment_edit",
+			"setu.api.timeline.validate_quote",
+			"setu.api.timeline.validate_mentions",
+		],
 		"after_insert": "setu.github.comments.on_comment_insert",
 		"on_update": [
 			"setu.github.comments.on_comment_update",
 			"setu.api.media.prune_comment_images_on_update",
 		],
 		"on_trash": [
+			"setu.github.comments.guard_github_comment_delete",
 			"setu.api.timeline.release_quotes",
 			"setu.github.comments.on_comment_trash",
 		],

@@ -1,20 +1,22 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useStore } from "@tanstack/react-form"
 import {
   createFileRoute,
   useBlocker,
   useNavigate,
 } from "@tanstack/react-router"
-import { useFrappePostCall } from "frappe-react-sdk"
 import { toast } from "sonner"
 
 import { ProjectHeader } from "@/components/project-header"
+import { ProjectNotAvailable } from "@/components/project-not-available"
 import { DangerZone } from "@/components/project-settings/danger-zone"
 import {
   DeleteProjectDialog,
   type DeleteDialogKind,
 } from "@/components/project-settings/delete-project-dialog"
 import { GitHubSection } from "@/components/project-settings/github-section"
+import { MembersSection } from "@/components/project-settings/members-section"
 import {
   deleteDialogFor,
   saveState,
@@ -26,15 +28,23 @@ import { ProjectSettingsForm } from "@/components/project-settings/project-setti
 import { UnsavedChangesDialog } from "@/components/project-settings/unsaved-changes-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCommand, useScope } from "@/lib/commands"
-import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
+import {
+  frappeErrorMessage,
+  frappeExceptionType,
+  isNotAvailableError,
+} from "@/lib/frappe-error"
+import { useFrappePost } from "@/lib/frappe-query"
 import {
   useProjectSettings,
   type ProjectSettings,
 } from "@/lib/project-settings"
 import { useProjects } from "@/lib/projects"
+import { queryKeys } from "@/lib/query-keys"
 
 // Paper: 05 — Project Settings, with 05a/05b (delete) and the "Project
-// settings journey" guardrails. Application settings live at /settings.
+// settings journey" guardrails; Members from L2 · 02/03a. A member edits
+// General and reads Members; only Envision Administrators manage members and
+// get the Danger zone. Application settings live at /settings.
 export const Route = createFileRoute(
   "/_authenticated/_shell/projects/$name/settings"
 )({
@@ -43,7 +53,8 @@ export const Route = createFileRoute(
 
 function ProjectSettingsPage() {
   const { name } = Route.useParams()
-  const { data, error, isLoading, mutate } = useProjectSettings(name)
+  const queryClient = useQueryClient()
+  const { data, error, isLoading, refetch } = useProjectSettings(name)
 
   if (isLoading || (!data && !error)) {
     return (
@@ -59,6 +70,10 @@ function ProjectSettingsPage() {
       </>
     )
   }
+
+  // The project layout shows the same for its own read; this covers the
+  // moment this page's request answers first.
+  if (isNotAvailableError(error)) return <ProjectNotAvailable project={name} />
 
   if (error || !data) {
     return (
@@ -78,10 +93,12 @@ function ProjectSettingsPage() {
     <ProjectSettingsScreen
       key={data.message.name}
       settings={data.message}
-      replaceSettings={(next) =>
-        mutate({ message: next }, { revalidate: false })
+      replaceSettings={async (next) =>
+        queryClient.setQueryData(queryKeys.projects.settings(next.name), {
+          message: next,
+        })
       }
-      revalidateSettings={() => mutate()}
+      revalidateSettings={() => refetch()}
     />
   )
 }
@@ -96,15 +113,15 @@ function ProjectSettingsScreen({
   revalidateSettings: () => Promise<unknown>
 }) {
   const navigate = useNavigate()
-  const { mutate: revalidateProjects } = useProjects()
+  const { refetch: revalidateProjects } = useProjects()
   const [expanded, setExpanded] = React.useState(false)
   const [descriptionRevision, setDescriptionRevision] = React.useState(0)
   const [deleteDialog, setDeleteDialog] = React.useState<DeleteDialogKind>(null)
 
-  const update = useFrappePostCall<{ message: ProjectSettings }>(
+  const update = useFrappePost<{ message: ProjectSettings }>(
     "setu.api.project.update_project"
   )
-  const remove = useFrappePostCall<{
+  const remove = useFrappePost<{
     message: { name: string; project_name: string }
   }>("setu.api.project.delete_project")
 
@@ -218,8 +235,7 @@ function ProjectSettingsScreen({
               Project settings
             </h1>
             <p className="text-sm text-muted-foreground">
-              Manage how {settings.project_name} appears to everyone in
-              Envision.
+              Manage how {settings.project_name} appears and who can open it.
             </p>
           </div>
           <ProjectSettingsForm
@@ -231,6 +247,10 @@ function ProjectSettingsScreen({
             error={update.error ? frappeErrorMessage(update.error) : null}
             onExpand={() => setExpanded(true)}
             onCollapse={() => setExpanded(false)}
+          />
+          <MembersSection
+            project={settings.name}
+            projectName={settings.project_name}
           />
           <GitHubSection
             project={settings.name}
