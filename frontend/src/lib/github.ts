@@ -402,9 +402,46 @@ export function repositoryView(
 
 /** The tag that publishes a Task; matched as the server does (links.py). */
 export const GITHUB_TAG = "github"
+/** The sync label of a Task imported from GitHub, added by the import only. */
+export const ORIGIN_GITHUB_TAG = "origin-github"
 
 export function hasGitHubTag(tags: readonly string[]): boolean {
   return tags.some((tag) => tag.trim().toLowerCase() === GITHUB_TAG)
+}
+
+/** A label that keeps a Task synced: removing the last one unlinks it for good. */
+export function isSyncTag(tag: string): boolean {
+  const key = tag.trim().toLowerCase()
+  return key === GITHUB_TAG || key === ORIGIN_GITHUB_TAG
+}
+
+export function hasSyncTag(tags: readonly string[]): boolean {
+  return tags.some(isSyncTag)
+}
+
+/**
+ * Why a sync label can't be added, or null when it can, as the server refuses
+ * it (links.check_sync_tag_addable). `view` is the Task's GitHub state; null
+ * for a Task not created yet.
+ */
+export function syncTagUnavailable(
+  tag: string,
+  view: TaskGitHub | null | undefined
+): string | null {
+  if (!isSyncTag(tag)) return null
+  const link = view?.link
+  if (link?.state === "unlinked") {
+    return link.issue_number
+      ? `Unlinked from issue #${link.issue_number} for good; it can't be linked again.`
+      : "Unlinked from GitHub for good; it can't be linked again."
+  }
+  if (
+    tag.trim().toLowerCase() === ORIGIN_GITHUB_TAG &&
+    !(link && isActiveLink(link.state) && link.origin === "GitHub")
+  ) {
+    return "Added automatically to tasks imported from GitHub."
+  }
+  return null
 }
 
 export function visibilityLabel(isPrivate: boolean | null | undefined) {

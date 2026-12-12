@@ -283,15 +283,21 @@ doc_events = {
 	# Personal todos stay out of the ⌘K search index, but still store and
 	# prune inline images added in the rich text description editor.
 	"Envision Todo": {**_inline_image_events},
-	# Frappe's rename leaves the old name in each document's _user_tags.
+	# Frappe's rename leaves the old name in each document's _user_tags. The
+	# GitHub sync labels are never renamed or deleted: that would link or unlink
+	# every Task carrying them, with no Task hook (setu.github.links).
 	"Tag": {
+		"before_rename": "setu.api.task.guard_tag_rename",
 		"after_rename": "setu.api.task.rename_tag",
+		"on_trash": "setu.api.task.guard_tag_delete",
 	},
 	# Frappe's tag API (Envision, Desk and REST alike) inserts a Tag Link as a
-	# tag is added, after the Task's own save: private images on the Task tree
-	# become public first, then the github tag publishes it.
+	# tag is added, after the Task's own save: a sync label that can't link the
+	# Task (it was unlinked for good) rolls the add back, then private images on
+	# the Task tree become public, then the github tag publishes it.
 	"Tag Link": {
 		"after_insert": [
+			"setu.github.links.guard_tag_link_insert",
 			"setu.api.media.publish_images_on_github_tag",
 			"setu.github.links.on_tag_link_insert",
 		],
@@ -433,9 +439,11 @@ extend_doctype_class = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "setu.event.get_events"
-# }
+# Frappe's tag removal runs no document hook, so Desk's and REST's removal of a
+# GitHub sync label unlinks the Task here (setu.api.task.remove_tag).
+override_whitelisted_methods = {
+	"frappe.desk.doctype.tag.tag.remove_tag": "setu.api.task.remove_tag",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

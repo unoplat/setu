@@ -16,8 +16,10 @@ import { frappeErrorMessage } from "@/lib/frappe-error"
 import { useFrappePost } from "@/lib/frappe-query"
 import {
   hasGitHubTag,
+  hasSyncTag,
   isActiveLink,
   repositoryView,
+  syncTagUnavailable,
   useProjectGitHub,
   useTaskGitHub,
 } from "@/lib/github"
@@ -33,6 +35,12 @@ import {
   useAppForm,
   type TaskValues,
 } from "./form"
+
+/** A new Task has no link: only origin-github, the import's label, is refused.
+ *  Nothing is linked yet, so removing a tag never needs the stop-syncing confirm. */
+function newTaskTagUnavailable(tag: string): string | null {
+  return syncTagUnavailable(tag, null)
+}
 
 /** The editor package marks every popup it portals out of the panel. */
 function isEditorPopup(target: EventTarget | null): boolean {
@@ -153,7 +161,7 @@ export function CreateTaskSheet({
     parentView.route.sync_enabled
   )
   const publicImagesOnly =
-    hasGitHubTag(tags) || Boolean(parentView?.requires_public_images)
+    hasSyncTag(tags) || Boolean(parentView?.requires_public_images)
 
   const repository = route ? repositoryView(route.repository) : null
   const publishTarget = React.useMemo<PublishTarget | null>(() => {
@@ -269,6 +277,7 @@ export function CreateTaskSheet({
           error={error ? frappeErrorMessage(error) : null}
           withParent={parent !== undefined}
           confirmTags={confirmTags}
+          tagUnavailableReason={newTaskTagUnavailable}
           githubNotice={githubNotice}
           publicImagesOnly={publicImagesOnly}
         />
