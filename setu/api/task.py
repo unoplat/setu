@@ -2,6 +2,7 @@ import json
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.tag.tag import remove_tag as frappe_remove_tag
 from frappe.desk.form.assign_to import add as assign_to
 from frappe.desk.form.assign_to import set_status as set_assignment_status
 from frappe.model.delete_doc import get_dynamic_linked_docs, get_linked_docs, raise_link_exists_exception
@@ -178,7 +179,10 @@ def create_task(
 		task.parent_task = parent_task
 		check_parent_due_date(task)
 	tags = clean_tags(tags)
-	if any(tag.casefold() == github_links.GITHUB_TAG for tag in tags):
+	# Before the insert, so a refused label (origin-github by hand) fails cleanly.
+	for tag in tags:
+		github_links.check_sync_tag_addable(None, tag)
+	if any(github_links.is_sync_tag(tag) for tag in tags):
 		task.flags.envision_require_public_images = True
 	task.insert()
 	if parent_task:
@@ -315,7 +319,17 @@ def update_task(
 		check_parent_due_date(task)
 
 	cleaned_tags = clean_tags(tags) if tags is not None else None
-	if cleaned_tags and any(tag.casefold() == github_links.GITHUB_TAG for tag in cleaned_tags):
+	removed_sync_tag = False
+	if cleaned_tags is not None:
+		# Before anything is saved, so a label that can't link the Task again fails
+		# cleanly here rather than in the Tag Link hook.
+		have = {tag.casefold() for tag in task_tags(task)}
+		for tag in cleaned_tags:
+			if tag.casefold() not in have:
+				github_links.check_sync_tag_addable(task.name, tag)
+		wanted = {tag.casefold() for tag in cleaned_tags}
+		removed_sync_tag = any(github_links.is_sync_tag(tag) and tag not in wanted for tag in have)
+	if cleaned_tags and any(github_links.is_sync_tag(tag) for tag in cleaned_tags):
 		task.flags.envision_require_public_images = True
 
 	fields = (subject, description, start_date, due_date, status, priority, milestone, module, parent_task)
@@ -328,9 +342,16 @@ def update_task(
 		if task.parent_task:
 			note_subtask(task.parent_task, _("Moved in subtask {0}").format(task.subject))
 	if cleaned_tags is not None:
+		# A move under a published Task in this save publishes it with the github
+		# tag (setu.github.links.prepare_publication): this request didn't remove it.
+		for tag in task_tags(task):
+			if github_links.is_sync_tag(tag) and tag.casefold() not in have:
+				cleaned_tags.append(tag)
 		replace_tags(task, cleaned_tags)
-		# A github tag added later publishes too (docs/adr/0008); removing it
-		# never stops a published Task's sync (only turning Project sync off does).
+		# A github tag added later publishes too (docs/adr/0008); removing the last
+		# sync label unlinks the Task and its Subtask tree for good, in this request.
+		if removed_sync_tag:
+			github_links.unlink_untagged(task.name)
 		github_links.guarded(github_links.tags_changed, task.name)
 	if assignees is not None:
 		set_assignees(task, assignees)
@@ -974,6 +995,7 @@ def delete_tag(tag: str) -> dict:
 	is the Tag's, not each document's: a tag belongs to the whole site.
 	"""
 	frappe.has_permission("Tag", "delete", throw=True)
+	github_links.guard_sync_tag_change(tag)
 	documents = tagged_documents(tag)
 	key = tag.casefold()
 	for doctype, name in documents:
@@ -1007,6 +1029,32 @@ def tagged_documents(tag: str) -> list[tuple[str, str]]:
 		if key in {t.casefold() for t in (task._user_tags or "").split(",")}:
 			documents.add(("Task", task.name))
 	return sorted(documents)
+
+
+@frappe.whitelist()
+@envision_endpoint("authenticated")
+def remove_tag(tag: str, dt: str, dn: str) -> None:
+	"""Frappe's ``remove_tag``, which Desk's tag editor and REST call (hooks.py
+	override_whitelisted_methods), then the unlink a removed sync label means.
+
+	Frappe's tag removal runs no document hook, so this is the only place Desk's
+	removal is seen. Same transaction: the label and the link go together.
+	"""
+	frappe_remove_tag(tag, dt, dn)
+	if dt == "Task" and github_links.is_sync_tag(tag):
+		github_links.unlink_untagged(dn)
+
+
+def guard_tag_rename(doc, method=None, old: str | None = None, new: str | None = None, merge=False) -> None:
+	"""Tag ``before_rename``: a sync label is never renamed, and no tag becomes one,
+	because ``retag_documents`` would link or unlink every Task carrying it unseen."""
+	for tag in (old or doc.name, new):
+		github_links.guard_sync_tag_change(tag)
+
+
+def guard_tag_delete(doc, method=None) -> None:
+	"""Tag ``on_trash``, for Desk and REST: as ``delete_tag`` refuses it."""
+	github_links.guard_sync_tag_change(doc.name)
 
 
 def rename_tag(doc, method, old: str, new: str, merge: bool) -> None:

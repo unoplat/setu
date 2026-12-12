@@ -59,6 +59,10 @@ export const CreateTaskForm = withForm({
     withParent: false,
     /** A tags change, which adding `github` may first confirm. */
     confirmTags: applyTags as ConfirmTags,
+    /** Why a tag can't be added to the new task (lib/github, syncTagUnavailable). */
+    tagUnavailableReason: undefined as
+      | ((tag: string) => string | null)
+      | undefined,
     /** Where the new task publishes on GitHub, when it will. */
     githubNotice: null as React.ReactNode,
     /** Disallow private image uploads (GitHub-tagged tasks and subtasks). */
@@ -71,6 +75,7 @@ export const CreateTaskForm = withForm({
     error,
     withParent,
     confirmTags,
+    tagUnavailableReason,
     githubNotice,
     publicImagesOnly,
   }) {
@@ -361,6 +366,7 @@ export const CreateTaskForm = withForm({
                   <TagsCombobox
                     id="task-tags"
                     value={field.state.value}
+                    unavailableReason={tagUnavailableReason}
                     onChange={(next) =>
                       confirmTags(field.state.value, next, field.handleChange)
                     }

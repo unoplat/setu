@@ -80,8 +80,9 @@ export function PublishToGitHubDialog({
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-sm leading-5">
-          {subtaskText(subtasks)} Removing the github tag doesn't stop sync.
-          Deleting the task or its Issue later permanently deletes the other.
+          {subtaskText(subtasks)} Removing the github tag later stops sync for
+          it and its subtasks for good; the issue stays on GitHub. Deleting the
+          task or its Issue permanently deletes the other.
         </p>
         <MentionsWarning />
       </div>

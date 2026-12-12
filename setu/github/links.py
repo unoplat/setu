@@ -1,5 +1,9 @@
 """Which Tasks link to GitHub Issues, and the Task and tag events that publish them.
 
+A Task syncs with GitHub only while it carries a sync label: ``github``, or
+``origin-github`` on a Task imported from GitHub (setu.github.inbound). Every
+active link's Task carries one; publishing and importing add it, hook-free.
+
 Publishing (docs/adr/0008):
 
 - The ``github`` tag publishes a Task, whether it is added at creation or
@@ -9,14 +13,21 @@ Publishing (docs/adr/0008):
   API, and setu.github.recovery's scan for tagged Tasks without a link.
 - A published Task's whole Subtask tree publishes with it, Completed
   Subtasks included, and Subtasks added or moved under a published Task later
-  publish too. A tagged Subtask whose parent is not published publishes as a
-  standalone Issue.
+  publish too. Each gets the ``github`` tag as it publishes, so the reader sees
+  why it syncs and can remove it. A tagged Subtask whose parent is not
+  published publishes as a standalone Issue.
 - Nothing publishes until a manager has turned sync on for the Project.
   Tasks tagged before that are the backlog that activation previews and
   publishes when sync turns on.
-- A Task links to at most one Issue, ever: a link that exists in any state,
-  ``unlinked`` included, is never replaced, so removing and re-adding the tag
-  never creates a second Issue.
+
+Removing the last sync label unlinks the Task and its whole Subtask tree, at
+once and for good (``unlink_untagged``): the Issue is left as it is on GitHub.
+Frappe's tag removal runs no document hook, so the Task API, the override of
+Frappe's ``remove_tag`` (setu.api.task.remove_tag) and Tag delete and rename
+(refused for sync labels) are where that is caught. A Task links to at most one
+Issue, ever: a link that exists in any state, ``unlinked`` included, is never
+replaced, and adding a sync label to an unlinked Task is refused
+(``check_sync_tag_addable``).
 
 Publishing inserts the link in the user's own transaction, as the durable
 record of the work, and after commit a job runs setu.github.outbound.push_task_delta.
@@ -52,6 +63,9 @@ from setu.github import bot, clock, convert, delta, issues, link_state, projects
 from setu.retry_jobs import RUNNING
 
 GITHUB_TAG = "github"
+# The sync label of a Task imported from GitHub, added by the import only.
+ORIGIN_GITHUB_TAG = "origin-github"
+SYNC_TAGS = frozenset({GITHUB_TAG, ORIGIN_GITHUB_TAG})
 TASK_FIELDS = ["name", "project", "status", "is_milestone", "is_template", "parent_task", "_user_tags"]
 LINK_FIELDS = [
 	"name",
@@ -146,8 +160,22 @@ class TaskGitHub(TypedDict):
 	actions: TaskActions
 
 
+def tag_keys(user_tags: str | None) -> set[str]:
+	return {tag.strip().casefold() for tag in (user_tags or "").split(",")}
+
+
 def has_github_tag(user_tags: str | None) -> bool:
-	return GITHUB_TAG in {tag.strip().casefold() for tag in (user_tags or "").split(",")}
+	"""The tag that publishes a Task."""
+	return GITHUB_TAG in tag_keys(user_tags)
+
+
+def is_sync_tag(tag: str | None) -> bool:
+	return (tag or "").strip().casefold() in SYNC_TAGS
+
+
+def has_sync_tag(user_tags: str | None) -> bool:
+	"""Whether a Task carries a label that keeps it synced."""
+	return bool(SYNC_TAGS & tag_keys(user_tags))
 
 
 def requires_public_images(
@@ -158,11 +186,11 @@ def requires_public_images(
 ) -> bool:
 	"""Whether inline images on this Task (or its comments) must be public.
 
-	True when the Task itself or any ancestor has the ``github`` tag or an
+	True when the Task itself or any ancestor has a sync label or an
 	active GitHub Issue Sync link, so every image in a synced tree stays in
 	2-way sync with GitHub.
 	"""
-	if user_tags is not None and has_github_tag(user_tags):
+	if user_tags is not None and has_sync_tag(user_tags):
 		return True
 
 	names: list[str] = []
@@ -183,7 +211,7 @@ def requires_public_images(
 	for row in frappe.get_all("Task", filters={"name": ["in", unique]}, fields=["name", "_user_tags"]):
 		if row.name == task_name and user_tags is not None:
 			continue
-		if has_github_tag(row._user_tags):
+		if has_sync_tag(row._user_tags):
 			return True
 
 	return bool(
@@ -306,7 +334,9 @@ def prepare_publication(task: frappe._dict, route: dict) -> str | None:
 	"""Record that a Task publishes to the route's repository, then push it after commit.
 
 	The destination is fixed here: a later route change never reroutes it.
-	``task`` is a row with ``TASK_FIELDS``. Returns None if a link exists.
+	``task`` is a row with ``TASK_FIELDS``. Returns None if a link exists. A Task
+	publishing without a sync label of its own (a Subtask of a published Task)
+	gets the ``github`` tag, as the sign of why it syncs.
 	"""
 	repository_row = route["repository_row"] or {}
 	name = store.insert_unique(
@@ -322,6 +352,8 @@ def prepare_publication(task: frappe._dict, route: dict) -> str | None:
 		}
 	)
 	if name:
+		if not has_sync_tag(task._user_tags):
+			add_sync_tag(task.name, GITHUB_TAG)
 		enqueue_push(name, task.name)
 		nest_published_children(task.name, route["repository"])
 	return name
@@ -387,6 +419,13 @@ def on_task_insert(doc: Document, method: str | None = None) -> None:
 	if bot.inbound() or not doc.parent_task or ineligible_reason(doc):
 		return
 	guarded(publish_under_parent, doc.name, doc.parent_task, doc.project)
+	refresh_tags(doc)
+
+
+def refresh_tags(doc: Document) -> None:
+	"""Publishing may have added the ``github`` tag (``prepare_publication``); a later
+	save of this object would write its old ``_user_tags`` back."""
+	doc._user_tags = frappe.db.get_value("Task", doc.name, "_user_tags")
 
 
 def on_task_update(doc: Document, method: str | None = None) -> None:
@@ -401,6 +440,7 @@ def task_updated(doc: Document) -> None:
 	if not link:
 		if doc.parent_task and doc.has_value_changed("parent_task") and not ineligible_reason(doc):
 			publish_under_parent(doc.name, doc.parent_task, doc.project)
+			refresh_tags(doc)
 		return
 	if not link_state.accepts_envision_edit(link.sync_state):
 		return
@@ -419,36 +459,139 @@ def moved_or_converted(doc: Document, link: frappe._dict) -> bool:
 
 
 def unlink_task(link_name: str, doc: Document) -> None:
-	"""UNLINK, in the user's transaction: the row, the Task and the Issue are all
-	kept, and later events for the Issue are ignored."""
+	"""UNLINK on a move or conversion, in the user's transaction: the row, the Task and
+	the Issue are all kept, and later events for the Issue are ignored."""
+	if mark_unlinked(link_name):
+		guarded(remove_sync_tags, doc)
+
+
+def mark_unlinked(link_name: str) -> bool:
+	"""Mark the link unlinked for good: its pending keys and Retry Job rows go, and
+	nothing is sent to GitHub, so the Issue stays as it is. False when the link has
+	gone or already carries a mark."""
 	link = locked_link(link_name)
-	if not link or link_state.on_task_moved(link.sync_state) != link_state.Outcome.MARK_UNLINKED:
-		return
+	if not link or link_state.on_task_unlinked(link.sync_state) != link_state.Outcome.MARK_UNLINKED:
+		return False
 	delete_retry_jobs(link)
 	frappe.db.set_value(store.ISSUE_SYNC, link_name, {"sync_state": link_state.UNLINKED, "delta": None})
-	guarded(remove_github_tag, doc)
+	return True
 
 
-def remove_github_tag(doc: Document) -> None:
-	"""Remove the tag through Frappe's tag API, which deletes its Tag Link and inserts
-	none for it, so ``on_tag_link_insert`` can't run; ``tags_changed`` would stop at
+def unlink_untagged(task_name: str) -> None:
+	"""A Task left with no sync label stops syncing, with its whole Subtask tree.
+
+	Called after a sync label came off (setu.api.task), in the user's transaction and
+	not guarded: the label and the link go together or not at all, since no later scan
+	finds a linked Task whose label is gone. Each active link in the tree is marked
+	unlinked, in name order as links lock everywhere, and the Subtasks lose their sync
+	labels too, so none of them reads as synced.
+	"""
+	if has_sync_tag(frappe.db.get_value("Task", task_name, "_user_tags")):
+		return
+	link = link_for_task(task_name)
+	if not link or link.sync_state in link_state.MARKS:
+		return
+	rows = subtree_rows(task_name)
+	for link_name in frappe.get_all(
+		store.ISSUE_SYNC,
+		filters={"task": ["in", [row.name for row in rows]]},
+		pluck="name",
+		order_by="name asc",
+	):
+		mark_unlinked(link_name)
+	for row in rows:
+		if has_sync_tag(row._user_tags):
+			strip_sync_tags(row.name)
+
+
+def remove_sync_tags(doc: Document) -> None:
+	"""Remove the labels through Frappe's tag API, which deletes their Tag Links and
+	inserts none, so ``on_tag_link_insert`` can't run; ``tags_changed`` would stop at
 	the link anyway. A later save of this object would write its old ``_user_tags``
 	back, so they are refreshed too."""
-	doc.remove_tag(GITHUB_TAG)
+	for tag in SYNC_TAGS:
+		doc.remove_tag(tag)
 	doc._user_tags = frappe.db.get_value("Task", doc.name, "_user_tags")
 
 
-def strip_github_tag(task_name: str) -> None:
-	"""Remove the tag with no user who can write the Task: Frappe's tag API checks write
-	permission (``update_tags``), and a webhook runs as Guest and the integration user
-	has no roles. These are the two writes it makes, and neither runs a Task hook."""
+def strip_sync_tags(task_name: str) -> None:
+	"""Remove the labels with no user who can write the Task: Frappe's tag API checks
+	write permission (``update_tags``), and a webhook runs as Guest and the integration
+	user has no roles. These are the two writes it makes, and neither runs a Task hook."""
 	current = frappe.db.get_value("Task", task_name, "_user_tags") or ""
-	kept = [tag for tag in current.split(",") if tag and tag.strip().casefold() != GITHUB_TAG]
+	kept = [tag for tag in current.split(",") if tag and not is_sync_tag(tag)]
 	frappe.db.set_value("Task", task_name, "_user_tags", ",".join(kept), update_modified=False)
 	row = {"document_type": "Task", "document_name": task_name}
 	for tag in frappe.get_all("Tag Link", filters=row, pluck="tag"):
-		if tag.strip().casefold() == GITHUB_TAG:
+		if is_sync_tag(tag):
 			frappe.db.delete("Tag Link", {**row, "tag": tag})
+
+
+def add_sync_tag(task_name: str, tag: str) -> None:
+	"""Add a sync label the way ``strip_sync_tags`` removes one: the two writes
+	Frappe's tag API makes, without its write check, which the integration user
+	fails, and without the Tag Link hooks, which would check and publish again."""
+	task = frappe.db.get_value("Task", task_name, ["_user_tags", "subject"], as_dict=True)
+	if not task or tag.casefold() in tag_keys(task._user_tags):
+		return
+	tags = [value for value in (task._user_tags or "").split(",") if value]
+	frappe.db.set_value("Task", task_name, "_user_tags", ",".join([*tags, tag]), update_modified=False)
+	if not frappe.db.exists("Tag", tag):
+		frappe.get_doc({"doctype": "Tag", "name": tag}).insert(ignore_permissions=True)
+	row = {"document_type": "Task", "document_name": task_name, "tag": tag}
+	if not frappe.db.exists("Tag Link", row):
+		frappe.get_doc({"doctype": "Tag Link", "title": task.subject or "", **row}).db_insert()
+
+
+def check_sync_tag_addable(task_name: str | None, tag: str) -> None:
+	"""Refuse a sync label that would link a Task again, or ``origin-github`` by hand.
+
+	An unlinked link is permanent (setu.github.link_state), so its Task never syncs
+	again. ``origin-github`` only marks a Task the import made; the import adds it
+	without this check (``add_sync_tag``). ``task_name`` is None for a Task not
+	inserted yet, which has no link.
+	"""
+	if not is_sync_tag(tag):
+		return
+	link = (
+		frappe.db.get_value(
+			store.ISSUE_SYNC, {"task": task_name}, ["sync_state", "origin", "issue_number"], as_dict=True
+		)
+		if task_name
+		else None
+	)
+	if link and link.sync_state == link_state.UNLINKED:
+		if link.issue_number:
+			message = _(
+				"This task was unlinked from GitHub issue #{0} and can't be linked again. The issue is still on GitHub."
+			).format(link.issue_number)
+		else:
+			message = _("This task was unlinked from GitHub and can't be linked again.")
+		frappe.throw(message, frappe.ValidationError, title=_("Can't link to GitHub"))
+	if tag.strip().casefold() != ORIGIN_GITHUB_TAG or bot.inbound():
+		return
+	if not link or link.origin != "GitHub" or link.sync_state in link_state.MARKS:
+		frappe.throw(
+			_(
+				"The origin-github tag is added automatically to tasks imported from GitHub. Use the github tag to publish this task."
+			),
+			frappe.ValidationError,
+			title=_("Can't link to GitHub"),
+		)
+
+
+def guard_sync_tag_change(tag: str) -> None:
+	"""Tag delete and rename (setu.api.task) move a tag on every document at once, with
+	no Task hook: a sync label renamed or deleted would unlink, or link, Tasks unseen.
+	So a sync label is removed from one Task at a time, which unlinks that Task."""
+	if is_sync_tag(tag):
+		frappe.throw(
+			_(
+				"The {0} tag links tasks to GitHub, so it can't be renamed or deleted. Remove it from a task to stop that task syncing."
+			).format(tag),
+			frappe.ValidationError,
+			title=_("Can't change this tag"),
+		)
 
 
 def task_title(doc: Document) -> str:
@@ -587,6 +730,13 @@ def clear_job_references(link: frappe._dict) -> None:
 	"""A Retry Job row naming the Task would fail Frappe's dynamic link check."""
 	for name in retry_jobs(link):
 		frappe.db.set_value(store.RETRY_JOB, name, "reference_name", None, update_modified=False)
+
+
+def guard_tag_link_insert(doc: Document, method: str | None = None) -> None:
+	"""Tag Link after_insert, first: not guarded, so Frappe's tag API in Desk and REST
+	rolls the add back when the label can't link the Task (``check_sync_tag_addable``)."""
+	if doc.document_type == "Task":
+		check_sync_tag_addable(doc.document_name, doc.tag)
 
 
 def on_tag_link_insert(doc: Document, method: str | None = None) -> None:
@@ -873,7 +1023,7 @@ def state_message(state: link_state.LinkState, sync_on: bool) -> str | None:
 		)
 	if state == link_state.UNLINKED:
 		return _(
-			"No longer synced: this task moved to another project, or became a milestone or template. The task and its Issue are both kept."
+			"No longer synced: its github or origin-github tag was removed, or it moved to another project or became a milestone or template. The task and its Issue are both kept, and it can't be linked again."
 		)
 	if not sync_on:
 		return _("Sync is off for this project. Changes wait until it is turned on.")

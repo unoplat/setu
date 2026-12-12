@@ -7,7 +7,9 @@ change starts.
 
 Two states are marks set by an event and kept until the row goes:
 ``to_be_deleted`` (deletion wins) and ``unlinked`` (deliberately no longer
-synced). The other four are derived from the link's facts, never set by hand:
+synced: the Task lost its last sync label, or moved or was converted). An
+unlinked link is permanent: its Task is never linked again. The other four are
+derived from the link's facts, never set by hand:
 
 - ``cron_sync``: a Retry Job row exists for the link, in either direction.
 - ``not_synced``: no Retry Job row and no Issue yet.
@@ -36,21 +38,21 @@ TRANSITIONS: dict[LinkState | None, frozenset[LinkState | None]] = {
 	# Task published (not_synced), or Issue imported / re-linked by marker (synced).
 	None: frozenset({NOT_SYNCED, SYNCED}),
 	# Create succeeded, create succeeded with keys merged during the run, create
-	# failed, Task moved or converted, Task deleted with no Issue id, or with one
+	# failed, sync label removed, Task moved or converted, Task deleted with no Issue id, or with one
 	# the create has just recorded and the job has not settled yet.
 	NOT_SYNCED: frozenset({SYNCED, TO_BE_UPDATED, CRON_SYNC, TO_BE_DELETED, UNLINKED, None}),
-	# Edit saved, apply failed, Task deleted or delete refused, moved or converted,
-	# issues.deleted applied inline or issues.transferred.
+	# Edit saved, apply failed, Task deleted or delete refused, sync label removed,
+	# moved or converted, issues.deleted applied inline or issues.transferred.
 	SYNCED: frozenset({TO_BE_UPDATED, CRON_SYNC, TO_BE_DELETED, UNLINKED, None}),
 	# Push succeeded, push or apply failed, then the same as synced.
 	TO_BE_UPDATED: frozenset({SYNCED, CRON_SYNC, TO_BE_DELETED, UNLINKED, None}),
 	# The row goes with nothing pending (synced) or with outbound keys left in
-	# link.delta (to_be_updated), Task deleted or delete refused, moved or
-	# converted, Task deleted after a failed create, issues.transferred.
+	# link.delta (to_be_updated), Task deleted or delete refused, sync label removed,
+	# moved or converted, Task deleted after a failed create, issues.transferred.
 	CRON_SYNC: frozenset({SYNCED, TO_BE_UPDATED, TO_BE_DELETED, UNLINKED, None}),
 	# Only finishing the delete leaves: issues.deleted, or the delete job or cron succeeded.
 	TO_BE_DELETED: frozenset({None}),
-	# Only the Project's deletion removes the row.
+	# Only the Project's deletion removes the row: never linked again.
 	UNLINKED: frozenset({None}),
 }
 
@@ -134,7 +136,7 @@ class Outcome(StrEnum):
 	MARK_TO_BE_DELETED = "mark_to_be_deleted"
 	"""to_be_deleted; delta becomes {"issue": "delete"} in link.delta or the outbound Retry Job."""
 	MARK_UNLINKED = "mark_unlinked"
-	"""unlinked; link.delta cleared, Retry Job rows deleted, github tag removed."""
+	"""unlinked; link.delta cleared, Retry Job rows deleted, sync labels removed, no GitHub call."""
 	QUEUE_FOR_CRON = "queue_for_cron"
 	"""Merge the event into the link's inbound Retry Job delta; the cron applies it."""
 
@@ -170,11 +172,13 @@ def on_issue_transferred(state: LinkState, *, has_inbound_job: bool) -> Outcome:
 	return Outcome.DELETE_ROW
 
 
-def on_task_moved(state: LinkState) -> Outcome:
-	"""Envision → GitHub 5: Task moved to another Project, or made a milestone or template.
+def on_task_unlinked(state: LinkState) -> Outcome:
+	"""Envision → GitHub 5: the Task (or an ancestor) lost its last sync label, or the
+	Task moved to another Project, or was made a milestone or template.
 
 	unlinked can be entered from any state except to_be_deleted. Cancelled does
-	not unlink: the Issue closes as not_planned and they stay linked.
+	not unlink: the Issue closes as not_planned and they stay linked. The Issue is
+	left as it is: pending keys are dropped, and nothing closes it.
 	"""
 	if state == TO_BE_DELETED or state == UNLINKED:
 		return Outcome.IGNORE

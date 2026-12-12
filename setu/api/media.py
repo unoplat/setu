@@ -511,11 +511,7 @@ def publish_images_on_github_tag(doc, method=None) -> None:
 	"""Tag Link after_insert (before setu.github.links.on_tag_link_insert):
 	make existing private inline images on the Task and its Subtasks public so
 	they stay in 2-way sync with GitHub."""
-	if (
-		doc.document_type != "Task"
-		or (doc.tag or "").strip().casefold() != github_links.GITHUB_TAG
-		or github_bot.inbound()
-	):
+	if doc.document_type != "Task" or not github_links.is_sync_tag(doc.tag) or github_bot.inbound():
 		return
 	publish_task_tree_private_images(doc.document_name)
 

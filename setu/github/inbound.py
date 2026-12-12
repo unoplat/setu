@@ -9,8 +9,10 @@ the redelivery cron gets it back. Rows hold identifiers only, never payloads.
 
 Which Issues become Tasks (docs/adr/0008): open Issues in the routed repository,
 labelled or not, except those under a closed ancestor. Never a pull request, or
-Envision's own Issue (this site's app bot opened it and its body carries a Task-name marker). The
-``github`` tag gates only Envision → GitHub publication (setu.github.links).
+Envision's own Issue (this site's app bot opened it and its body carries a Task-name marker).
+An imported Task gets the ``origin-github`` label, the sync label that keeps it
+linked: removing it unlinks the Task for good, as removing ``github`` does from a
+published one (setu.github.links).
 
 An import inserts the Task and its link in one transaction. The link's unique
 Issue id stops a concurrent import, whose Task goes back with its savepoint.
@@ -640,6 +642,8 @@ def insert_task(route: dict, issue: IssueData) -> Document:
 		task.completed_on = today()
 		task.completed_by = bot.BOT_USER
 	task.insert(ignore_permissions=True)
+	# Hook-free: the integration user can't pass Frappe's tag API write check.
+	links.add_sync_tag(task.name, links.ORIGIN_GITHUB_TAG)
 	task.add_comment("Info", imported_text(route, issue))
 	return task
 
@@ -923,7 +927,7 @@ def delete_issue_tree(task_name: str) -> None:
 
 
 def apply_transferred(run: KeyRun) -> None:
-	"""The link and every Retry Job row go and the github tag comes off; the Task and
+	"""The link and every Retry Job row go and the sync labels come off; the Task and
 	the Issue both stay. Never a deletion. The cron owns its row, so that one stays
 	for the cron to delete when this key is reported done."""
 	found = links.link_for_issue(str(run.target["issue_id"]))
@@ -939,5 +943,5 @@ def apply_transferred(run: KeyRun) -> None:
 		retry.merge_into_row(job_key, {delta.ISSUE_RESOURCE: delta.TRANSFERRED}, None)
 	elif outcome == link_state.Outcome.DELETE_ROW:
 		if link.task:
-			links.strip_github_tag(link.task)
+			links.strip_sync_tags(link.task)
 		links.delete_link(link, keep_job=job_key if run.cron else None)

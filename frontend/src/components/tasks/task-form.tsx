@@ -52,6 +52,10 @@ export const TaskForm = withForm({
     listeners: {} as AutosaveListeners,
     /** A tags change, which adding `github` may first confirm. */
     confirmTags: applyTags as ConfirmTags,
+    /** Why a tag can't be added to this Task (lib/github, syncTagUnavailable). */
+    tagUnavailableReason: undefined as
+      | ((tag: string) => string | null)
+      | undefined,
     /** The description's Save button: it is not autosaved. */
     descriptionSave: {} as DescriptionSave,
     /** Moves when the description was replaced from outside. */
@@ -78,6 +82,7 @@ export const TaskForm = withForm({
     project,
     listeners,
     confirmTags,
+    tagUnavailableReason,
     descriptionSave,
     descriptionRevision,
     descriptionConflict,
@@ -305,6 +310,7 @@ export const TaskForm = withForm({
                       id="task-tags"
                       variant="inline"
                       value={field.state.value}
+                      unavailableReason={tagUnavailableReason}
                       onChange={(next) =>
                         confirmTags(field.state.value, next, field.handleChange)
                       }
