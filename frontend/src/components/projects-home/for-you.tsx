@@ -35,12 +35,14 @@ function ForYouCard({
 }) {
   return (
     <div className="flex min-w-0 grow basis-0 flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground max-md:gap-2.5 max-md:p-3.5">
-      <div className="flex h-5 items-center gap-2 max-md:gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0">
+      <div className="flex min-h-5 flex-wrap items-center gap-2 max-md:gap-1.5 [&>svg]:size-4 [&>svg]:shrink-0">
         {icon}
-        <h3 className="grow truncate text-subtitle font-semibold">{title}</h3>
+        <h3 className="grow text-subtitle font-semibold whitespace-nowrap">
+          {title}
+        </h3>
         {aside}
       </div>
-      <div className="flex min-h-9 flex-col gap-0.5 max-md:min-h-13">
+      <div className="flex min-h-9 grow flex-col gap-0.5 max-md:min-h-13">
         {children}
       </div>
       <div className="flex items-center justify-between gap-2">{footer}</div>
@@ -79,7 +81,8 @@ function InboxCard() {
       aside={
         unreadCount ? (
           <span className="shrink-0 rounded-full bg-sidebar-primary px-1.75 py-px text-xs font-semibold text-sidebar-primary-foreground tabular-nums">
-            {unreadCount > 99 ? "99+" : unreadCount} new
+            {unreadCount > 99 ? "99+" : unreadCount}
+            <span className="max-[380px]:sr-only"> new</span>
             <span className="sr-only"> unread</span>
           </span>
         ) : null
@@ -95,7 +98,7 @@ function InboxCard() {
         <CardTextSkeleton />
       ) : newest ? (
         <>
-          <p className="truncate text-compact text-foreground">
+          <p className="text-compact text-foreground max-md:line-clamp-2 max-md:wrap-anywhere md:truncate">
             <NewestSummary item={newest} />
           </p>
           <p className="truncate text-xs text-muted-foreground max-md:line-clamp-2 max-md:whitespace-normal">
@@ -199,8 +202,8 @@ function TodosCard() {
 function CardTextSkeleton() {
   return (
     <span aria-hidden="true" className="flex flex-col gap-1.5">
-      <Skeleton className="h-3.5 w-36" />
-      <Skeleton className="h-3 w-24" />
+      <Skeleton className="h-3.5 w-36 max-w-full" />
+      <Skeleton className="h-3 w-24 max-w-full" />
     </span>
   )
 }

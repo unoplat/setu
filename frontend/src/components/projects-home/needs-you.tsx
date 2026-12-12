@@ -7,9 +7,7 @@ import { CheckIcon } from "lucide-react"
 import { ProjectGroup } from "@/components/app-ui/project-group"
 import { REASON_STYLE } from "@/components/projects-home/needs-you-reason"
 import { RelativeTime } from "@/components/relative-time"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useIsMobile } from "@/hooks/use-mobile"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   type NeedsYouGroups,
@@ -30,8 +28,8 @@ const SUMMARY_ORDER: readonly NeedsYouReason[] = [
 /**
  * "Needs you" (Paper: Envision-Erpnext, Home — Needs you): the rows of the
  * reason picked, grouped under a collapsible header for each Project, most
- * urgent Project first. On a desktop the list scrolls inside a fixed height;
- * on a phone the page scrolls. With nothing at all, a calm "all caught up".
+ * urgent Project first. The page scrolls; each group folds. With nothing at
+ * all, a calm "all caught up".
  */
 export function NeedsYouList({
   groups,
@@ -45,7 +43,6 @@ export function NeedsYouList({
   /** The reason chip picked; with none of its rows, a quiet line says so. */
   reason: NeedsYouReason | "all"
 }) {
-  const isMobile = useIsMobile()
   if (isLoading) return <NeedsYouSkeleton />
   if (error) {
     return (
@@ -82,8 +79,10 @@ export function NeedsYouList({
       </div>
     )
   }
-  const content = (
-    <div className="flex flex-col gap-3 md:pe-3.5">
+  // The page scrolls, not the list: a nested scroll box clipped the first
+  // Project's header and left blank space under a short list.
+  return (
+    <div className="flex flex-col gap-3">
       {groups.projects.map((group) => (
         <ProjectGroup
           key={group.project}
@@ -102,8 +101,6 @@ export function NeedsYouList({
       ))}
     </div>
   )
-  if (isMobile) return content
-  return <ScrollArea className="h-140">{content}</ScrollArea>
 }
 
 /** "● 2 ● 1": each reason's count in its colour, zero left out. */

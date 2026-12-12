@@ -128,7 +128,7 @@ function TriggerSummary({
   return (
     <>
       {selected.length === 0 ? (
-        <FilterIcon className="size-3.5 text-muted-foreground" />
+        <FilterIcon className="size-3.5 text-muted-foreground max-[360px]:hidden" />
       ) : (
         <span aria-hidden="true" className="flex shrink-0">
           {selected.slice(0, MAX_SQUARES).map((project, index) => (
@@ -148,7 +148,7 @@ function TriggerSummary({
         {label}
       </span>
       {count === null ? null : (
-        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+        <span className="text-xs font-normal text-muted-foreground tabular-nums max-[360px]:sr-only">
           <span className="sr-only">, </span>
           {count}
           <span className="sr-only"> {count === 1 ? "thing" : "things"}</span>
@@ -188,7 +188,7 @@ function ProjectFilterCombobox({
         render={
           <Button
             variant="outline"
-            className="h-8.5 max-w-64 shrink-0 [&>svg:last-child]:size-3.5"
+            className="h-8.5 max-w-64 min-w-0 shrink [&>svg:last-child]:size-3.5"
           />
         }
       >
@@ -229,7 +229,10 @@ function ProjectFilterCombobox({
           )}
         </ComboboxList>
         <div className="mx-1.5 flex h-10 items-center justify-between border-t ps-2.5 pe-1">
-          <span className="text-compact text-muted-foreground" aria-live="polite">
+          <span
+            className="text-compact text-muted-foreground"
+            aria-live="polite"
+          >
             {selected.length} selected
           </span>
           <Button
@@ -292,7 +295,7 @@ function ProjectFilterSheet({
         aria-haspopup="dialog"
         onClick={() => onOpenChange(true)}
         className={cn(
-          "h-11 max-w-52 shrink-0",
+          "h-11 max-w-52 min-w-0 shrink",
           active && "border-sidebar-primary/60 bg-sidebar-primary/10"
         )}
       >

@@ -19,6 +19,12 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   inboxHasMore,
@@ -97,10 +103,13 @@ export function InboxPage() {
   )
 
   const filtered = filter !== "all" || unreadOnly || project !== null
+  const groups = useMemo(
+    () => (pages ? groupByProject(inboxItems(pages)) : []),
+    [pages]
+  )
   // 10b: with nothing at all to show, the page is only its heading and the
   // empty state.
-  const caughtUp =
-    pages !== undefined && inboxItems(pages).length === 0 && !filtered
+  const caughtUp = pages !== undefined && groups.length === 0 && !filtered
 
   return (
     <>
@@ -114,30 +123,37 @@ export function InboxPage() {
           </BreadcrumbList>
         </Breadcrumb>
       </header>
-      <main className="flex-1 overflow-y-auto px-6 pt-12 pb-16">
-        <div className="mx-auto flex w-full max-w-190 flex-col gap-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="text-3xl/9 font-semibold tracking-tight">Inbox</h1>
-              <p className="text-sm text-muted-foreground">
+      <main className="flex-1 overflow-y-auto px-6 pt-12 pb-16 max-md:px-4 max-md:pt-6 max-md:pb-8">
+        <div className="mx-auto flex w-full max-w-190 flex-col gap-8 max-md:gap-5">
+          <div className="flex items-end justify-between gap-4 max-md:items-start max-md:gap-2">
+            <div className="flex min-w-0 flex-col gap-1.5 max-md:gap-1">
+              <h1 className="text-3xl/9 font-semibold tracking-tight max-md:text-2xl/8">
+                Inbox
+              </h1>
+              <p className="text-sm text-muted-foreground max-md:text-compact">
                 Assignments and mentions across your projects.
               </p>
             </div>
             {caughtUp ? null : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
+              <MarkAllReadButton
                 disabled={!counts || counts.message.unread === 0}
                 onClick={() => void markRead()}
-              >
-                <CheckCheckIcon />
-                Mark all read
-              </Button>
+              />
             )}
           </div>
-          {caughtUp ? null : <InboxFilters counts={counts?.message} />}
+          {caughtUp ? null : (
+            <InboxFilters
+              counts={counts?.message}
+              actions={
+                <CollapseAllButton
+                  list="inbox"
+                  projects={groups.map((group) => group.project ?? "")}
+                />
+              }
+            />
+          )}
           <InboxBody
+            groups={groups}
             pages={pages}
             error={error}
             loading={isLoading}
@@ -194,9 +210,10 @@ function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
  * The rows, or what stands in for them: skeletons while the first page loads,
  * the error when it fails, the empty state when nothing matches. The rows
  * loaded so far are grouped by Project, so "Load more" can grow a group or
- * add one. "Load more" waits on the page it asked for, the one still missing.
+ * add one; "Collapse all" sits with the filters.
  */
 function InboxBody({
+  groups,
   pages,
   error,
   loading,
@@ -206,6 +223,7 @@ function InboxBody({
   onLoadMore,
   onMarkRead,
 }: {
+  groups: readonly InboxGroup[]
   pages: InboxPageData[] | undefined
   error: FrappeError | null
   loading: boolean
@@ -215,10 +233,7 @@ function InboxBody({
   onLoadMore: () => void
   onMarkRead: (record: InboxRecord) => void
 }) {
-  const groups = useMemo(
-    () => (pages ? groupByProject(inboxItems(pages)) : []),
-    [pages]
-  )
+  const mobile = useIsMobile()
   if (!pages) {
     // A retry after a failure shows the skeletons again until it answers.
     return error && !loading ? (
@@ -234,14 +249,6 @@ function InboxBody({
   if (!groups.length) return <InboxEmpty filtered={filtered} />
   return (
     <div className="flex flex-col gap-4">
-      {groups.length > 1 ? (
-        <div className="-mt-4 flex justify-end">
-          <CollapseAllButton
-            list="inbox"
-            projects={groups.map((group) => group.project ?? "")}
-          />
-        </div>
-      ) : null}
       {groups.map((group) => (
         <ProjectGroup
           key={group.project ?? ""}
@@ -259,7 +266,12 @@ function InboxBody({
         >
           <div role="list" className="flex flex-col gap-1 pt-1">
             {group.items.map((item) => (
-              <InboxRow key={item.name} item={item} onMarkRead={onMarkRead} />
+              <InboxRow
+                key={item.name}
+                item={item}
+                mobile={mobile}
+                onMarkRead={onMarkRead}
+              />
             ))}
           </div>
         </ProjectGroup>
@@ -278,5 +290,55 @@ function InboxBody({
         </div>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * "Mark all read" beside the heading; on a phone the icon alone, at the
+ * touch size, named for screen readers and in a tooltip, so it never wraps
+ * under the description.
+ */
+function MarkAllReadButton({
+  disabled,
+  onClick,
+}: {
+  disabled: boolean
+  onClick: () => void
+}) {
+  const isMobile = useIsMobile()
+  if (isMobile) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-touch"
+              aria-label="Mark all read"
+              disabled={disabled}
+              onClick={onClick}
+              className="shrink-0"
+            />
+          }
+        >
+          <CheckCheckIcon />
+        </TooltipTrigger>
+        <TooltipContent>Mark all read</TooltipContent>
+      </Tooltip>
+    )
+  }
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={disabled}
+      onClick={onClick}
+      className="shrink-0"
+    >
+      <CheckCheckIcon />
+      Mark all read
+    </Button>
   )
 }

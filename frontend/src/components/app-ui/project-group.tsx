@@ -12,6 +12,12 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { useIsMobile } from "@/hooks/use-mobile"
+import {
   useCollapsedGroups,
   useGroupCollapseActions,
   type GroupedListId,
@@ -77,7 +83,10 @@ export function ProjectGroup({
             )}
           />
         )}
-        <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+        <span
+          title={title}
+          className="min-w-0 truncate text-sm font-semibold text-foreground"
+        >
           {title}
         </span>
         <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta/4 font-medium text-muted-foreground tabular-nums">
@@ -98,7 +107,10 @@ export function ProjectGroup({
 
 /**
  * "Collapse all" while any of `projects` is open in `list`, "Expand all"
- * once every one is folded. Sits beside the list's Project filter.
+ * once every one is folded. Sits with the list's header actions, beside its
+ * Project filter. On a phone it is the icon alone, named for screen readers
+ * and in a tooltip, at the 44px touch size. With fewer than two groups there
+ * is nothing to fold all at once, so it is left out.
  */
 export function CollapseAllButton({
   list,
@@ -113,20 +125,44 @@ export function CollapseAllButton({
 }) {
   const collapsed = useCollapsedGroups(list)
   const { allCollapsed, allExpanded } = useGroupCollapseActions()
-  if (projects.length === 0) return null
+  const isMobile = useIsMobile()
+  if (projects.length < 2) return null
   const allFolded = projects.every((project) => collapsed.includes(project))
+  const label = allFolded ? "Expand all" : "Collapse all"
+  const icon = allFolded ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />
+  const onClick = () =>
+    allFolded ? allExpanded(list) : allCollapsed(list, projects)
+  if (isMobile) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-touch"
+              aria-label={label}
+              className={cn("shrink-0 text-muted-foreground", className)}
+              onClick={onClick}
+            />
+          }
+        >
+          {icon}
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    )
+  }
   return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
       className={cn("shrink-0 text-muted-foreground", className)}
-      onClick={() =>
-        allFolded ? allExpanded(list) : allCollapsed(list, projects)
-      }
+      onClick={onClick}
     >
-      {allFolded ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
-      {allFolded ? "Expand all" : "Collapse all"}
+      {icon}
+      {label}
     </Button>
   )
 }

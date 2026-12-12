@@ -1,3 +1,5 @@
+import type * as React from "react"
+
 import {
   Select,
   SelectContent,
@@ -22,12 +24,12 @@ import { cn } from "@/lib/utils"
 // the page's view (lib/inbox-store.ts), which keys the rows' fetch.
 
 /**
- * 10c's 28px pill: outlined and muted, filled with the foreground once
+ * 10c's pill: outlined and muted, filled with the foreground once
  * pressed. Base UI marks a pressed toggle with aria-pressed and
  * data-pressed, so the pressed look is keyed on aria-pressed.
  */
 const CHIP_CLASS =
-  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background"
+  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background max-md:h-9 max-md:px-2 max-md:text-compact"
 
 const FILTER_CHIPS: readonly {
   value: InboxFilter
@@ -41,16 +43,21 @@ const FILTER_CHIPS: readonly {
 
 export function InboxFilters({
   counts,
+  actions,
 }: {
   /** Records with anything unread, under the project filter. */
   counts: InboxCounts | undefined
+  /** The list's own actions ("Collapse all"), after the project picker. */
+  actions?: React.ReactNode
 }) {
   const filter = useInboxFilter()
   const unreadOnly = useInboxUnreadOnly()
   const { filterChosen, unreadOnlyToggled } = useInboxViewActions()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-1.5">
+    // On a phone the chips keep one line and scroll sideways; the project
+    // picker and the list's actions take the line under them.
+    <div className="flex flex-wrap items-center justify-between gap-3 max-md:gap-1">
+      <div className="no-scrollbar flex flex-wrap items-center gap-1.5 max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:scroll-fade-x max-md:flex-nowrap max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:*:shrink-0">
         <ToggleGroup
           aria-label="Show"
           variant="outline"
@@ -87,7 +94,10 @@ export function InboxFilters({
           Unread only
         </Toggle>
       </div>
-      <ProjectPicker />
+      <div className="flex min-w-0 items-center gap-1 max-md:w-full max-md:justify-between">
+        <ProjectPicker />
+        {actions}
+      </div>
     </div>
   )
 }
@@ -137,7 +147,7 @@ function ProjectPicker() {
       <SelectTrigger
         size="sm"
         aria-label="Project"
-        className="h-7 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+        className="h-7 min-w-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-md:h-11 max-md:max-w-60"
       >
         <SelectValue />
       </SelectTrigger>

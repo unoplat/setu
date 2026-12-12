@@ -57,6 +57,12 @@ export interface DataTableProps<TData extends RowData> {
    * last one when the page it is on no longer exists.
    */
   syncPagination?: boolean
+  /**
+   * With `syncPagination`, keeps the page size out of the URL: the phone's
+   * linked tasks always show five rows, whatever size the desktop table
+   * left in the URL.
+   */
+  fixedPageSize?: boolean
   /** Classes for the bordered box around the table. */
   className?: string
   /**
@@ -70,6 +76,12 @@ export interface DataTableProps<TData extends RowData> {
    * data at all it is the only row, without the empty message.
    */
   appendRow?: React.ReactNode
+  /**
+   * Another view of the same table, drawn instead of the toolbar, the table
+   * and the footer: the phone's stacked list of linked tasks. It renders
+   * inside DataTableProvider and reads the rows through `useDataTable`.
+   */
+  children?: React.ReactNode
 }
 
 // One shared array: a fresh `[]` default per render would change the
@@ -107,9 +119,11 @@ export function DataTable<TData extends RowData>({
   empty,
   defaultPagination = FIRST_PAGE,
   syncPagination = false,
+  fixedPageSize = false,
   className,
   rowClassName,
   appendRow,
+  children,
 }: DataTableProps<TData>) {
   const [columnFilters, setColumnFilters] =
     React.useState<ColumnFiltersState>(defaultColumnFilters)
@@ -198,66 +212,74 @@ export function DataTable<TData extends RowData>({
       columnVisibility={columnVisibility}
       pagination={pagination}
       syncPagination={syncPagination}
+      fixedPageSize={fixedPageSize}
     >
-      <div className="flex w-full flex-col gap-4">
-        <DataTableToolbar />
-        <div className={cn("rounded-xl border", className)}>
-          <Table>
-            <TableHeader className="bg-muted/50">
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} className="hover:bg-transparent">
-                  {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      className={header.column.columnDef.meta?.headerClassName}
-                    >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext()
-                          )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {!showEmpty ? (
-                rows.map((row) => (
-                  <TableRow key={row.id} className={rowClassName}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        className={cell.column.columnDef.meta?.cellClassName}
+      {children ?? (
+        <div className="flex w-full flex-col gap-4">
+          <DataTableToolbar />
+          <div className={cn("rounded-xl border", className)}>
+            <Table>
+              <TableHeader className="bg-muted/50">
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow
+                    key={headerGroup.id}
+                    className="hover:bg-transparent"
+                  >
+                    {headerGroup.headers.map((header) => (
+                      <TableHead
+                        key={header.id}
+                        className={
+                          header.column.columnDef.meta?.headerClassName
+                        }
                       >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell
-                    colSpan={columns.length}
-                    className={cn(
-                      "text-center",
-                      !empty && "h-24 text-muted-foreground"
-                    )}
-                  >
-                    {empty ?? emptyMessage}
-                  </TableCell>
-                </TableRow>
-              )}
-              {appendRow}
-            </TableBody>
-          </Table>
+                ))}
+              </TableHeader>
+              <TableBody>
+                {!showEmpty ? (
+                  rows.map((row) => (
+                    <TableRow key={row.id} className={rowClassName}>
+                      {row.getVisibleCells().map((cell) => (
+                        <TableCell
+                          key={cell.id}
+                          className={cell.column.columnDef.meta?.cellClassName}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell
+                      colSpan={columns.length}
+                      className={cn(
+                        "text-center",
+                        !empty && "h-24 text-muted-foreground"
+                      )}
+                    >
+                      {empty ?? emptyMessage}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {appendRow}
+              </TableBody>
+            </Table>
+          </div>
+          <DataTablePagination />
         </div>
-        <DataTablePagination />
-      </div>
+      )}
     </DataTableProvider>
   )
 }

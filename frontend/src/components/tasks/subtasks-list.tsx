@@ -1,6 +1,12 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import { CalendarIcon, FlagIcon, ListFilterIcon, UserIcon } from "lucide-react"
+import {
+  CalendarIcon,
+  CheckIcon,
+  FlagIcon,
+  ListFilterIcon,
+  UserIcon,
+} from "lucide-react"
 
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { Button } from "@/components/ui/button"
@@ -81,7 +87,7 @@ export function SubtasksList({
   return (
     <ul className="flex flex-col border-t">
       {shown.map((task) => (
-        <SubtaskRow
+        <MobileTaskRow
           key={task.name}
           project={project}
           task={task}
@@ -108,13 +114,15 @@ function byDue(a: TaskSummary, b: TaskSummary): number {
 const CHIP =
   "flex h-8 min-w-0 items-center gap-1.5 rounded-lg bg-muted px-2.5 text-compact text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 
-function SubtaskRow({
+/** Shared by subtasks and the denser, paged list on milestones. */
+export function MobileTaskRow({
   project,
   task,
   people,
   save,
   maxDue,
   mobile,
+  compact = false,
 }: {
   project: string
   task: TaskSummary
@@ -122,6 +130,7 @@ function SubtaskRow({
   save: ((task: TaskSummary, patch: TaskFieldPatch) => void) | undefined
   maxDue?: string
   mobile: boolean
+  compact?: boolean
 }) {
   const column = boardColumnOf(task.status)
   const closed = task.status === "Completed" || task.status === "Cancelled"
@@ -135,17 +144,27 @@ function SubtaskRow({
   // Editable values are buttons that say what they change; read-only ones
   // are plain text.
   const Chip = editable ? "button" : "span"
+  const chipClass = cn(CHIP, compact && "h-7 gap-1.25 px-2.25")
   const chipProps = (label: string) =>
-    editable ? { type: "button" as const, "aria-label": `${label}. Change` } : {}
+    editable
+      ? { type: "button" as const, "aria-label": `${label}. Change` }
+      : {}
 
   const statusButton = (
     <Chip
       {...chipProps(`Status: ${task.status}`)}
       className="-m-2.5 flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      {column ? (
-        <TaskStatusIcon column={column} className="size-5.5" />
-      ) : null}
+      {compact && column === "done" ? (
+        <span
+          aria-hidden="true"
+          className="flex size-5.5 items-center justify-center rounded-full bg-success text-background"
+        >
+          <CheckIcon className="size-3.25" strokeWidth={3} />
+        </span>
+      ) : (
+        <TaskStatusIcon column={column ?? "todo"} className="size-5.5" />
+      )}
       {editable ? null : <span className="sr-only">{task.status}</span>}
     </Chip>
   )
@@ -153,7 +172,7 @@ function SubtaskRow({
   const priorityChip = (
     <Chip
       {...chipProps(`Priority: ${task.priority ?? "none"}`)}
-      className={CHIP}
+      className={chipClass}
     >
       <FlagIcon
         className={cn(
@@ -171,13 +190,13 @@ function SubtaskRow({
     <Chip
       {...chipProps(`Due date: ${due || "none"}`)}
       className={cn(
-        CHIP,
+        chipClass,
         overdue && "text-destructive",
         !due && "text-muted-foreground"
       )}
     >
       <CalendarIcon className="size-3.5 shrink-0" />
-      {due ? formatShortDay(due) : "Set due"}
+      {due ? formatShortDay(due) : editable ? "Set due" : "No due date"}
       {overdue ? <span className="sr-only"> (overdue)</span> : null}
     </Chip>
   )
@@ -187,7 +206,7 @@ function SubtaskRow({
     <Chip
       {...chipProps("Assignees")}
       className={cn(
-        CHIP,
+        chipClass,
         person
           ? "rounded-full ps-1"
           : "border border-dashed border-input bg-transparent text-muted-foreground"
@@ -213,7 +232,7 @@ function SubtaskRow({
   )
 
   return (
-    <li className="flex gap-3 border-b py-3.5">
+    <li className={cn("flex gap-3 border-b", compact ? "py-2.75" : "py-3.5")}>
       <div className="pt-0.5">
         {save ? (
           <StatusPicker
@@ -227,7 +246,12 @@ function SubtaskRow({
           statusButton
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          compact ? "gap-2" : "gap-2.5"
+        )}
+      >
         <Link
           to="/projects/$name/tasks/$task"
           params={{ name: project, task: task.name }}
@@ -238,8 +262,12 @@ function SubtaskRow({
           </span>
           <span
             className={cn(
-              "line-clamp-2 text-subtitle font-medium",
-              closed && "text-muted-foreground line-through"
+              "text-subtitle font-medium wrap-anywhere",
+              compact ? "leading-5.25" : "line-clamp-2",
+              closed && "text-muted-foreground",
+              closed &&
+                (!compact || task.status === "Cancelled") &&
+                "line-through"
             )}
           >
             {task.subject}
