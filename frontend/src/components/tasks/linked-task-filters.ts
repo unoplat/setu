@@ -4,9 +4,14 @@ import type {
 } from "@/components/data-table/types"
 import type { Assignee } from "@/lib/assignees"
 import { createSchema, field } from "@/lib/store/schema"
-import { BOARD_COLUMNS, TASK_PRIORITIES, type TaskSummary } from "@/lib/tasks"
+import {
+  BOARD_COLUMNS,
+  TASK_PRIORITIES,
+  TASK_TYPES,
+  type TaskSummary,
+} from "@/lib/tasks"
 
-import { PriorityOption, StatusOption } from "./linked-task-cells"
+import { PriorityOption, StatusOption, TypeOption } from "./linked-task-cells"
 
 /**
  * What the linked tasks table (a module's or a milestone's Tasks, Paper 07f
@@ -28,6 +33,7 @@ export const linkedTaskFilterSchema = createSchema({
   subject: field.string(),
   status: field.array(field.stringLiteral(BOARD_COLUMN_IDS)).delimiter(","),
   priority: field.array(field.stringLiteral(TASK_PRIORITIES)).delimiter(","),
+  type: field.array(field.stringLiteral(TASK_TYPES)).delimiter(","),
   assignee: field.array(field.string()).delimiter(","),
   sort: field.sort(),
   page: field.number(),
@@ -69,6 +75,13 @@ export function linkedTaskFilterFields(
         label: column.title,
         value: column.id,
       })),
+    },
+    {
+      label: "Type",
+      value: "type",
+      type: "checkbox",
+      component: TypeOption,
+      options: TASK_TYPES.map((type) => ({ label: type, value: type })),
     },
     {
       label: "Priority",

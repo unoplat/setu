@@ -66,7 +66,18 @@ GITHUB_TAG = "github"
 # The sync label of a Task imported from GitHub, added by the import only.
 ORIGIN_GITHUB_TAG = "origin-github"
 SYNC_TAGS = frozenset({GITHUB_TAG, ORIGIN_GITHUB_TAG})
-TASK_FIELDS = ["name", "project", "status", "is_milestone", "is_template", "parent_task", "_user_tags"]
+TASK_FIELDS = [
+	"name",
+	"project",
+	"status",
+	"type",
+	"is_milestone",
+	"is_template",
+	"parent_task",
+	"_user_tags",
+]
+# The one Task type GitHub knows, as its ``bug`` label (setu.github.outbound.push_type).
+BUG_TYPE = "Bug"
 LINK_FIELDS = [
 	"name",
 	"task",
@@ -320,13 +331,15 @@ def prepare_subtree(task_name: str, route: dict) -> list[str]:
 
 
 def publish_delta(task: frappe._dict) -> dict[str, str]:
-	"""A new link's delta: create the Issue, then nest it and close it as the Task
-	needs. ``issue: create`` runs first, so these keys have an Issue to act on."""
+	"""A new link's delta: create the Issue, then nest it, close it and label it a
+	bug as the Task needs. ``issue: create`` runs first, so these keys have an Issue to act on."""
 	entries = {delta.ISSUE_RESOURCE: delta.CREATE}
 	if task.parent_task:
 		entries["parent"] = delta.PUSH
 	if issues.state_patch(task.status).get("state") != "open":
 		entries["status"] = delta.PUSH
+	if task.get("type") == BUG_TYPE:
+		entries["type"] = delta.PUSH
 	return entries
 
 
@@ -616,6 +629,9 @@ def changed_keys(doc: Document) -> list[str]:
 		keys.append("status")
 	if (doc.parent_task or None) != (before.parent_task or None):
 		keys.append("parent")
+	# Only Bug maps to GitHub, so only becoming or no longer being a Bug is a type key.
+	if (doc.get("type") == BUG_TYPE) != (before.get("type") == BUG_TYPE):
+		keys.append("type")
 	return keys
 
 

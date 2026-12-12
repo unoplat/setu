@@ -60,7 +60,7 @@ LOOKUP_PAGES = 5
 # GitHub's title limit, in characters.
 MAX_TITLE_LENGTH = 256
 # (site, repository) pairs whose Envision label this process saw or created.
-LABELLED: set[tuple[str, str]] = set()
+LABELLED: set[tuple[str, ...]] = set()
 # links.target's reasons that mean Project sync is off: the job stops, not a
 # failure, and the keys stay. Turning sync on removes a link routed elsewhere.
 SYNC_OFF = frozenset({"not_connected", "sync_not_enabled", "app_not_connected", "destination_changed"})
@@ -357,11 +357,35 @@ def parent_issue_number(link: frappe._dict, task: Document) -> int | None:
 	return parent.issue_number
 
 
+def push_type(link: frappe._dict, task: Document, found: links.Target) -> None:
+	"""Bug ↔ GitHub's ``bug`` label; Story and Task are Envision's own. Only that one
+	label is added or removed (in whatever case the Issue spells it), so the Issue's
+	other labels stay. A Bug Issue type set on GitHub would make the Task a Bug again,
+	so it is cleared with the label. The bot's own label events are dropped as echoes
+	(setu.github.events.sent_by_app_bot)."""
+	installation, full_name = found["installation_id"], found["full_name"]
+	if task.get("type") == links.BUG_TYPE:
+		ensure_bug_label(found)
+		issues.add_label(installation, full_name, link.issue_number, issues.BUG_LABEL)
+		return
+	issue = issues.get_issue(installation, full_name, link.issue_number)
+	for name in issue["bug_labels"]:
+		issues.remove_label(installation, full_name, link.issue_number, name)
+	if issue["bug_type"]:
+		try:
+			patch_issue(link, found, {"type": None})
+		except GitHubError as exc:
+			# A repository without Issue types, or one this app can't set: the label is off.
+			if exc.status != 422:
+				raise
+
+
 PUSHERS: dict[str, Callable[[frappe._dict, Document, links.Target], None]] = {
 	"title": push_title,
 	"description": push_description,
 	"status": push_status,
 	"parent": push_parent,
+	"type": push_type,
 }
 
 
@@ -503,6 +527,21 @@ def ensure_label(found: links.Target) -> None:
 	if key in LABELLED:
 		return
 	issues.ensure_label(found["installation_id"], found["full_name"])
+	LABELLED.add(key)
+
+
+def ensure_bug_label(found: links.Target) -> None:
+	"""As ``ensure_label``, for GitHub's default ``bug`` label, once per process."""
+	key = (frappe.local.site, found["full_name"].lower(), issues.BUG_LABEL)
+	if key in LABELLED:
+		return
+	issues.ensure_label(
+		found["installation_id"],
+		found["full_name"],
+		issues.BUG_LABEL,
+		issues.BUG_LABEL_COLOR,
+		issues.BUG_LABEL_DESCRIPTION,
+	)
 	LABELLED.add(key)
 
 

@@ -28,6 +28,7 @@ import type { CreateStatus } from "@/lib/tasks"
 import { CreateTaskForm } from "./create-task-form"
 import {
   EMPTY_TASK,
+  descriptionForType,
   createTaskFormOptions,
   hasDraft,
   submitOnce,
@@ -112,6 +113,7 @@ export function CreateTaskSheet({
         due_date: value.due_date || undefined,
         status: value.status,
         priority: value.priority,
+        task_type: value.type,
         // Everyone picked; the older single `assignee` is never sent with it.
         assignees: value.assignees.length ? value.assignees : undefined,
         milestone: value.milestone || undefined,
@@ -197,14 +199,21 @@ export function CreateTaskSheet({
   // so the Status field never shows the previous column's.
   React.useLayoutEffect(() => {
     if (open) {
-      form.reset({
+      const values = {
         ...EMPTY_TASK,
         status,
         module: module ?? "",
         milestone: milestone ?? "",
         parent_task: parent ?? "",
         ...initial,
-      })
+      }
+      // A Story brought from the Subtasks' row starts from its template too.
+      const description = descriptionForType(
+        values.description,
+        EMPTY_TASK.type,
+        values.type
+      )
+      form.reset(description === null ? values : { ...values, description })
     }
   }, [open, status, module, milestone, parent, initial, form])
 

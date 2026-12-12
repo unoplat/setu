@@ -44,6 +44,7 @@ import {
   SubtaskStatusFilter,
 } from "./subtasks-list"
 import { PrioritySelect, StatusSelect } from "./task-selects"
+import { TaskTypeSelect } from "./task-type"
 
 // Paper: 09k — Subtasks: add inline, 09l's empty Subtasks and 09m — Add
 // subtask: expanded sheet. The Task's direct Subtasks in the module tasks
@@ -54,11 +55,12 @@ import { PrioritySelect, StatusSelect } from "./task-selects"
 /** What the inline row holds; Expand carries all of it into the panel. */
 type SubtaskDraft = Pick<
   TaskValues,
-  "subject" | "status" | "priority" | "assignees" | "due_date"
+  "subject" | "type" | "status" | "priority" | "assignees" | "due_date"
 >
 
 const EMPTY_DRAFT: SubtaskDraft = {
   subject: EMPTY_TASK.subject,
+  type: EMPTY_TASK.type,
   status: EMPTY_TASK.status,
   priority: EMPTY_TASK.priority,
   assignees: EMPTY_TASK.assignees,
@@ -472,6 +474,7 @@ function InlineSubtaskRow({
       subject,
       status: draft.status,
       priority: draft.priority,
+      task_type: draft.type,
       assignees: draft.assignees.length ? draft.assignees : undefined,
       due_date: draft.due_date || undefined,
     }).catch((error: FrappeError) => {
@@ -515,6 +518,17 @@ function InlineSubtaskRow({
                 onCancel()
               }
             }}
+          />
+        )
+      case "type":
+        return (
+          <TaskTypeSelect
+            id="subtask-new-type"
+            variant="icon"
+            value={draft.type}
+            onChange={(type) =>
+              onDraftChange((current) => ({ ...current, type }))
+            }
           />
         )
       case "status":

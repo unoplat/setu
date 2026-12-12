@@ -104,6 +104,7 @@ after_install = [
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
+	"setu.setup.task_types.create_envision_task_types",
 	"setu.github.bot.ensure_bot_user",
 	"setu.setup.access_bootstrap.after_install",
 	"setu.setup.permissions.grant_envision_docperms_on_install",
@@ -113,6 +114,7 @@ after_migrate = [
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
+	"setu.setup.task_types.create_envision_task_types",
 	"setu.github.bot.ensure_bot_user",
 	"setu.setup.permissions.grant_envision_docperms_on_migrate",
 ]

@@ -6,7 +6,7 @@ import {
 } from "nuqs"
 import * as React from "react"
 
-import type { TaskSummary } from "@/lib/tasks"
+import { taskTypeOf, type TaskSummary } from "@/lib/tasks"
 
 /**
  * The Board's Task filters (Paper: CV 01 — Filter the board). Each field holds
@@ -19,6 +19,7 @@ export const TASK_FILTER_FIELDS = [
   "project",
   "milestone",
   "priority",
+  "type",
   "assignee",
   "tag",
 ] as const
@@ -31,6 +32,7 @@ export const NO_FILTERS: TaskFilters = {
   project: [],
   milestone: [],
   priority: [],
+  type: [],
   assignee: [],
   tag: [],
 }
@@ -43,6 +45,7 @@ export const NO_FILTERS: TaskFilters = {
 export const PROJECT_BOARD_FIELDS: readonly TaskFilterField[] = [
   "milestone",
   "priority",
+  "type",
   "assignee",
   "tag",
 ]
@@ -51,6 +54,7 @@ export const MY_TASKS_FIELDS: readonly TaskFilterField[] = [
   "project",
   "milestone",
   "priority",
+  "type",
   "tag",
 ]
 
@@ -135,6 +139,7 @@ export function filterTasks<
   const project = new Set(filters.project)
   const milestone = new Set(filters.milestone)
   const priority = new Set(filters.priority)
+  const type = new Set(filters.type)
   const assignee = new Set(filters.assignee)
   const tag = new Set(filters.tag)
   return tasks.filter(
@@ -142,6 +147,8 @@ export function filterTasks<
       (project.size === 0 || project.has(task.project ?? "")) &&
       (milestone.size === 0 || milestone.has(task.envision_milestone ?? "")) &&
       (priority.size === 0 || priority.has(task.priority ?? "")) &&
+      // A Task with no type, or one of someone's own, is a Task.
+      (type.size === 0 || type.has(taskTypeOf(task.type))) &&
       (assignee.size === 0 ||
         task.assignees.some((user) => assignee.has(user))) &&
       (tag.size === 0 ||
@@ -157,6 +164,7 @@ const filterParsers = {
   project: list,
   milestone: list,
   priority: list,
+  type: list,
   assignee: list,
   tag: list,
   edited: parseAsBoolean,
@@ -166,6 +174,7 @@ const CLEARED = {
   project: null,
   milestone: null,
   priority: null,
+  type: null,
   assignee: null,
   tag: null,
   edited: null,
@@ -222,6 +231,7 @@ export function useBoardFilters(
         project: next.project.length ? [...next.project] : null,
         milestone: next.milestone.length ? [...next.milestone] : null,
         priority: next.priority.length ? [...next.priority] : null,
+        type: next.type.length ? [...next.type] : null,
         assignee: next.assignee.length ? [...next.assignee] : null,
         tag: next.tag.length ? [...next.tag] : null,
         edited: saved === null ? null : true,
