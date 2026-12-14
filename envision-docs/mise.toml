@@ -1,0 +1,69 @@
+# Envision docs site. Run every task with `mise run <task>` from envision-docs/.
+# `mise tasks` lists them.
+
+[tools]
+# Bun installs packages and runs scripts; Node runs Vite, the prerenderer and Wrangler
+# (Vite's prerender preview Worker fails under the Bun runtime).
+# Keep bun aligned with frontend/mise.toml and package.json; node is the version tested.
+bun = "1.4.2"
+node = "24.20.0"
+
+[tasks.install]
+description = "Install dependencies from bun.lock and generate the route tree"
+run = "bun install --frozen-lockfile"
+
+[tasks.dev]
+description = "Start the docs dev server on http://localhost:3000"
+depends = ["sync-release-notes"]
+run = "bun run dev"
+
+[tasks.build]
+description = "Build for Cloudflare Workers and prerender every docs page to .output/"
+depends = ["sync-release-notes"]
+run = "bun run build"
+
+[tasks.preview]
+description = "Serve the production build locally with Wrangler (run `mise run build` first)"
+run = "bun run preview"
+
+[tasks.typecheck]
+description = "Generate the route tree and type-check with tsc (MDX types come from the fumadocs-mdx macro, no codegen step)"
+run = "bun run typecheck"
+
+[tasks.lint]
+description = "Lint TypeScript and TSX with oxlint"
+run = "bun run lint"
+
+[tasks.format]
+description = "Format source files with oxfmt (pass --check to only check)"
+raw_args = true
+run = "bunx oxfmt"
+
+[tasks.check-links]
+description = "Validate internal links, heading anchors and referenced files in public/ (e.g. screenshots)"
+depends = ["sync-release-notes"]
+run = "bun run check-links"
+
+[tasks.sync-release-notes]
+description = "Generate stable release notes from origin/main:CHANGELOG.md (git fetch origin main to refresh locally)"
+run = "bun ./scripts/sync-release-notes.ts"
+
+[tasks.sync-screenshots]
+description = "Rebuild public/screenshots/ and their sizes from the marketing repo (screenshots.json; MARKETING_DIR overrides ../../unoplat-marketing)"
+raw_args = true
+run = "bun ./scripts/sync-screenshots.ts"
+
+[tasks.check]
+description = "Everything CI runs before deploying: typecheck, lint, link check, then build"
+run = ["mise run typecheck", "mise run lint", "mise run check-links", "mise run build"]
+
+[tasks.deploy]
+description = "Deploy .output/ to Cloudflare Workers; pass --dry-run to check the upload locally"
+usage = 'flag "--dry-run" help="Package the Worker without deploying"'
+run = '''
+if [ "${usage_dry_run:-false}" = "true" ]; then
+  bunx wrangler deploy --dry-run
+else
+  bunx wrangler deploy
+fi
+'''

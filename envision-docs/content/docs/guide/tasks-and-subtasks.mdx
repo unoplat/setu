@@ -1,0 +1,158 @@
+---
+title: Tasks and subtasks
+description: Create, edit, assign and break down tasks, and know when to cancel one and when to delete it.
+icon: SquareCheck
+---
+
+Every Envision task is a standard ERPNext Task, so it also appears in Frappe Desk and ERPNext reports. Tasks can be split into subtasks, which are full tasks themselves.
+
+## Create a task
+
+<Steps>
+<Step>
+### Open the Create task panel
+
+On the [board](/docs/guide/board), select **+** in a column header (sets status) or at the end of a module row (sets module).
+</Step>
+<Step>
+### Fill in the task
+
+Only **Task title** is required. Optional fields—**Description**, dates, **Status**, **Priority**, **Assignees**, **Milestone**, **Tags**, and **Module**—can be set now or later.
+</Step>
+<Step>
+### Create it
+
+Select **Create task** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+</Step>
+</Steps>
+
+Tasks can't be created as Cancelled.
+
+## The task page
+
+Select any board card to open its task page.
+
+<Screenshot
+  src="/screenshots/guide/task-detail.webp"
+  alt="Task 'Redesign checkout flow': description with a bullet list, an empty Subtasks section, Comments, and the Properties rail with Status In Progress, Priority High, Assignees, Parent, Dates, Milestone, Module Billing and Tags."
+  caption="Description, subtasks and comments on the left; properties on the right."
+/>
+
+- **Left**: task ID, title, **Description**, **Subtasks**, and comments. Subtasks show a **Subtask of …** chip above the title to open the parent.
+- **Right**: **Properties**, **GitHub** panel, and **Activity** log. (On phones, properties appear right below the title.)
+
+Use **⋯** → **Copy link** in the header to copy the task's URL. For comments and history, see [Comments and activity](/docs/guide/comments-and-activity).
+
+## Edit a task
+
+Everything except the description auto-saves when you pick a value or pause typing in the title—**Saved just now** appears beside the task ID.
+
+### Properties
+
+| Property | Details |
+| --- | --- |
+| **Status** | Todo, In Progress, Review, Blocked, Done, or Cancelled. Late tasks show **Overdue**. |
+| **Priority** | Low, Medium, High, or Urgent. |
+| **Assignees** | One or more people working on the task. |
+| **Parent** | Parent task if this is a subtask; clear to make it top-level again. |
+| **Dates** | Start and due dates (start can't be after due). |
+| **Milestone** | Checkpoint this task counts toward (at most one). |
+| **Module** | Product area and board row (at most one). |
+| **Tags** | Site-wide free-form labels. |
+
+<Screenshot
+  src="/screenshots/guide/task-priority-picker.webp"
+  alt="Priority picker open on a task's Properties rail with Low, Medium, High (checked) and Urgent."
+  caption="Change a property straight from the Properties rail."
+/>
+
+Create milestones and modules on their own pages: [Milestones](/docs/guide/milestones) and [Modules](/docs/guide/modules).
+
+### Who you can assign
+
+Only people who can open the project appear here: its members and Envision Administrators. To assign someone else, an Envision Administrator must add them first ([Project members](/docs/admin/project-members)).
+
+<Screenshot
+  src="/screenshots/guide/task-assignee-picker-members.webp"
+  alt="Assignee picker open on a task listing only the project's members."
+  caption="The assignee picker lists only the project's members."
+/>
+
+### Description
+
+Descriptions don't auto-save. Editing shows **Unsaved changes** with **Discard** and **Save** (<Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd>, or <Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). Images upload when you save.
+
+Envision warns you if you try to leave with unsaved changes. See [Writing descriptions](/docs/guide/editor) for formatting, images, drawings, and diagrams.
+
+## Subtasks
+
+Subtasks are full tasks with their own status, assignees, dates, comments, and nested subtasks. They don't appear on the board—they live in the parent's **Subtasks** section, which tracks completion (e.g. **1 of 3 done**).
+
+<Screenshot
+  src="/screenshots/guide/task-subtasks-table.webp"
+  alt="Task 'Integrate PR Property' with a Subtasks table listing two Todo/Medium subtasks, filter chips for Status, Priority and Assignee, and the Properties rail."
+  caption="Subtasks appear as a filterable table on the parent task."
+/>
+
+### Add a subtask
+
+1. In **Subtasks**, select **+** to open a new row.
+2. Enter **Subtask title** and optionally set status, priority, assignees, and due date.
+3. Press <Kbd>Enter</Kbd> to create it—the row clears for the next one while keeping your picks. Press <Kbd>Esc</Kbd> to close.
+
+For all fields, select **Expand** next to **+**, or press <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> on Mac) inside the row to open **Create subtask** with your inputs carried over. New subtasks inherit their parent's milestone.
+
+On a phone, **+** opens **Create subtask** directly.
+
+### Edit subtasks in the table <Since dev />
+
+Edit a subtask's **Status**, **Priority**, **Assignee**, and **Due** date inline by selecting the value (or tapping chips on a phone).
+
+To open a subtask, select its title or **⋯** → **Open task**.
+
+### Rules for subtasks
+
+- A subtask can't be due after its parent's due date.
+- Open subtasks block marking the parent **Done**—finish or cancel them first.
+- You can't add subtasks to Done or Cancelled tasks (**Reopen this task to add subtasks**).
+- ERPNext tasks created before the project was enabled for Envision need **Is Group** ticked in Frappe Desk before holding subtasks (otherwise adding one fails with *… can't hold subtasks.*).
+
+## Cancel or delete a task
+
+Cancel work you won't do. Delete mistakes (Envision Administrators only).
+
+### Cancel a task
+
+Set **Status** to **Cancelled** or drag the card to **Cancelled**. Cancelling:
+
+- Clears all assignees (removing the task from [My tasks](/docs/guide/my-tasks)); reopening doesn't restore them.
+- Excludes the task from milestone and parent progress.
+- Blocks adding new subtasks (existing subtasks keep their status).
+- Closes its synced GitHub Issue as "not planned".
+
+The task remains in **Cancelled** with its description, comments, and history intact.
+
+### Delete a task
+
+<Requires role="Envision Administrator" />
+
+1. On the task page, select **⋯** → **Delete task…**.
+2. Check the subtask count in the confirmation.
+3. Select **Delete task**.
+
+<Callout type="warn" title="Deleting can't be undone">
+Deleting permanently removes the task, all nested subtasks, and their comments for everyone. Cancel instead if anyone might need it later.
+</Callout>
+
+## Tasks on GitHub
+
+On GitHub-synced projects, the **GitHub** panel shows sync status and links to the Issue. Adding the `github` tag publishes the task and its subtasks as Issues—Envision asks to confirm first, except on Done tasks, which publish immediately. See [How sync works](/docs/github/how-sync-works).
+
+## Related
+
+<Cards>
+  <Card title="The board" href="/docs/guide/board" description="Add and move tasks by status and module." />
+  <Card title="Writing descriptions" href="/docs/guide/editor" description="Slash commands, images, drawings and diagrams." />
+  <Card title="Comments and activity" href="/docs/guide/comments-and-activity" description="Discuss a task and see its history." />
+  <Card title="Milestones" href="/docs/guide/milestones" description="Link tasks to checkpoints and track progress." />
+</Cards>

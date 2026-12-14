@@ -1,0 +1,116 @@
+---
+title: Access and roles
+description: Decide who can use Envision with the Envision User and Envision Administrator roles, and who can open each project.
+icon: ShieldCheck
+---
+
+Envision is opt-in—an ERPNext account alone isn't enough. Access uses two layers: a **role** to enter Envision, and **project membership** to open projects.
+
+## Two layers of access <Since />
+
+1. **App access**: **Envision User** or **Envision Administrator** role (assigned in Frappe Desk).
+2. **Project access**: Administrators open all Envision projects; Users open only projects where they're a [member](/docs/admin/project-members).
+
+These rules apply in Desk and the REST API too—Envision Users can't open non-member project tasks in Desk either.
+
+## What each role can do
+
+| | Envision User | Envision Administrator |
+| --- | --- | --- |
+| Shown in app as | **Member** | **Administrator** |
+| Open Envision | Yes | Yes |
+| Projects visible | Member projects only | All Envision projects |
+| Create & edit tasks, subtasks, milestones, modules, links | Their projects | Yes |
+| Edit project name & description | Their projects | Yes |
+| Delete projects, tasks, milestones, modules, links | No | Yes |
+| Create projects | No | Yes |
+| Add & remove project members | No | Yes |
+| Toggle **Managed in Envision** | No | Yes |
+| Connect GitHub & sync | No | Yes |
+| Set up in-app feedback | No | Yes |
+
+Both roles have My tasks, My todos, Inbox, saved views, and search. Users can edit or delete only their own comments.
+
+Assignee and mention pickers list only users who can open that project (its members and Envision Administrators). Frappe's built-in **Administrator** always has administrator access.
+
+<Callout title="Who can't use Envision, even with a role">
+Internal users only. Website (portal) users, disabled users, and guests can't open Envision regardless of roles.
+</Callout>
+
+Each role includes the required Project and Task permissions, so no extra ERPNext role is needed. Non-Envision ERPNext projects keep their usual ERPNext permissions.
+
+<Screenshot
+  src="/screenshots/admin/sidebar-as-envision-user.webp"
+  alt="Envision as an Envision User: the sidebar lists only the one project they are a member of, with no + button next to Projects, and the profile reads Member."
+  caption="An Envision User sees only member projects and can't create projects."
+/>
+
+## Give someone access
+
+<Requires role="System Manager" />
+
+Anyone who can edit users in Frappe Desk (usually a System Manager) can assign roles.
+
+<Steps>
+<Step>
+### Open the user in Desk
+
+Open the user from the **User** list in Frappe Desk.
+</Step>
+<Step>
+### Tick an Envision role
+
+In **Roles & Permissions**, tick **Envision User** or **Envision Administrator**.
+</Step>
+<Step>
+### Save
+
+Save. The user can now open Envision.
+</Step>
+<Step>
+### Add them to projects
+
+Envision Users see no projects until added. See [Project members](/docs/admin/project-members).
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/admin/desk-user-envision-roles.webp"
+  alt="Frappe Desk User form on the Roles & Permissions tab, with Envision User ticked and Envision Administrator unticked."
+  caption="Tick Envision User or Envision Administrator on Roles & Permissions."
+/>
+
+<Callout type="warn" title="Users with a Role Profile">
+If a user has a Role Profile, Frappe overwrites manually ticked roles on save. Add the Envision role to the Role Profile instead.
+</Callout>
+
+To revoke access, untick the role and save. Active sessions hit the no-access screen on their next action. Project memberships persist if you restore the role later.
+
+## Who gets Envision Administrator automatically
+
+On initial install—or first migrate to a version with roles—every enabled System Manager gets **Envision Administrator**. Envision never changes roles after that. See [What installing sets up](/docs/admin/installation#what-installing-sets-up).
+
+## See who the administrators are
+
+All Envision users can view administrators at **Settings** → **Administrators** (read-only) to know whom to ask for access. Roles are assigned in Frappe Desk.
+
+## What people without access see
+
+- **No Envision role**: **You don't have access to Envision** (**Go to apps**, **Sign out**). Hidden from their apps screen and Desk.
+- **Envision User with no projects**: **No projects yet** on Home (**Projects** on v0.10.0), prompting them to ask an Envision Administrator.
+- **Link to a non-member project**: **Project not available**, with a button back to their projects.
+
+<Screenshot
+  src="/screenshots/help/project-not-available.webp"
+  alt="Project not available screen with a lock icon, saying the project doesn't exist or you haven't been added to it, and to ask an Envision Administrator to add you from the project's Settings → Members, with a Go to my projects button."
+  caption="Opening a project you aren't a member of shows Project not available."
+/>
+
+## Related
+
+<Cards>
+  <Card title="Project members" href="/docs/admin/project-members" description="Add and remove people from a project." />
+  <Card title="Enable projects" href="/docs/admin/enabling-projects" description="Choose which projects Envision manages." />
+  <Card title="Install Envision" href="/docs/admin/installation" description="What installing sets up." />
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Fix common access problems." />
+</Cards>

@@ -1,0 +1,138 @@
+---
+title: How sync works
+description: "What syncs in each direction: imported Issues, published tasks, sub-issues, comments, statuses, deletes and images."
+icon: ArrowLeftRight
+---
+
+When sync is on for a project, Envision and GitHub keep linked tasks and Issues aligned. Here is what happens in each direction.
+
+## Issues import as tasks
+
+When sync starts, Envision imports the repository in the background:
+
+- **Open Issues** import as tasks (labelled or not) with their comments; sub-issues become subtasks.
+- **Closed Issues** (including their sub-issues) and pull requests don't import.
+- **New Issues** import automatically as GitHub reports them.
+
+Activity starts with "Imported from GitHub issue _owner/repo_#_number_ (opened by @_login_)". The task's **GitHub** side-panel block shows the Issue number, **Synced**, and last sync time.
+
+<Screenshot
+  src="/screenshots/github/task-imported-from-issue.webp"
+  alt="Task imported from GitHub: a Subtasks table with 0 of 2 done and a GitHub block showing Synced, the Issue number and Last synced 8 days ago."
+  caption="Issues import as tasks; sub-issues become subtasks."
+/>
+
+Imported tasks default to **Medium** priority with no assignees. Priority, assignees, dates, milestones, and modules don't sync—set them in Envision.
+
+If a GitHub title exceeds Envision's title limit, the overflow is placed in a **GitHub title continuation:** line at the top of the description. Envision never shortens the GitHub title.
+
+## Publish a task to GitHub
+
+1. Add the `github` tag in **Tags** (on an existing task or when creating one).
+2. In **Publish to GitHub?**, verify the repository and visibility, then select **Add tag and publish** (or **Add tag** while creating).
+
+<Screenshot
+  src="/screenshots/github/board-github-tag.webp"
+  alt="Board Todo column with two task cards, each with the tag github."
+  caption="Tag a task github to publish it as an Issue."
+/>
+
+Envision creates an Issue with the task's title, description, status, and the `envision-erpnext` label. Activity records "Published to GitHub as _owner/repo_#_number_", and the **GitHub** block links to the Issue.
+
+<Screenshot
+  src="/screenshots/github/task-published-to-github.webp"
+  alt="Task with tag github; the GitHub block shows Synced, the Issue number and Last synced 2 days ago; Activity begins 'Published to GitHub as …'."
+  caption="A published task links to its Issue and logs it in Activity."
+/>
+
+Key rules:
+
+- **Subtasks publish automatically.** The entire subtask tree (including Done subtasks and subtasks added or moved under it later) publishes as sub-issues without needing the tag.
+- **Removing the tag doesn't stop sync.** Linked tasks stay linked, and re-adding `github` never creates a duplicate Issue.
+- **Tagging before sync is on** queues the task. Its **GitHub** block shows "Tagged github. It publishes once a manager turns on GitHub sync for this project and reviews the tagged tasks."
+- **Excluded items:** Milestones, templates, and Cancelled tasks never publish.
+
+## Statuses
+
+GitHub only has open and closed states:
+
+| Envision → GitHub | |
+| --- | --- |
+| Done | Closed as completed |
+| Cancelled | Closed as not planned |
+| Todo, In Progress, Review, Blocked | Open |
+
+| GitHub → Envision | |
+| --- | --- |
+| Reopened | Todo |
+| Closed as not planned, or as duplicate | Cancelled |
+| Closed any other way | Done |
+
+Switching between Todo, In Progress, Review, and Blocked doesn't update the Issue. Reopening an Issue only changes Done or Cancelled tasks. Because a task with open subtasks can't become Done, closing its Issue on GitHub fails until all subtasks are finished.
+
+## Sub-issues
+
+Parent/child links sync both ways within the same repository—reparenting on either side moves the other, logging **Moved in subtask** and **Moved out subtask** in parent Activity. Cross-repository sub-issues don't sync and show an error in the **GitHub** block.
+
+## Comments
+
+- **From GitHub:** Shows the author's `@login` and **on GitHub**. Edit or delete via **Edit or delete on GitHub**.
+- **From Envision:** Comments added *after* publishing sync to GitHub, show **Synced to GitHub**, and start with "Posted by _your name_ in Envision." Replies quote the original comment.
+- **Pre-publish comments** stay in Envision.
+- **Envision @mentions** sync as plain names so they don't notify GitHub users.
+
+<Screenshot
+  src="/screenshots/github/task-github-comments.webp"
+  alt="Comments synced from GitHub, each marked 'on GitHub' with a link (comment text blurred), and Activity entries 'Imported from GitHub issue …' and 'Created this task · GitHub'."
+  caption="Issue comments and history sync from GitHub."
+/>
+
+### Edit and delete synced comments <Since dev />
+
+GitHub comment edits and deletes always sync to Envision. In development builds, editing or deleting your own comment in Envision also updates or deletes its copy on GitHub.
+
+### Formatting that GitHub can show <Since dev />
+
+Task descriptions and comments allow only GitHub-compatible formatting: GitHub-flavoured Markdown, Mermaid diagrams, and Excalidraw drawings (other records keep the full editor). GitHub content using unsupported formatting displays read-only in Envision with "Edit this on GitHub; it uses formatting Envision can't keep".
+
+## Images
+
+GitHub can only display public images:
+
+- Tagging a task `github` or moving it under a synced task makes existing private images on the task and its subtasks public.
+- New images added to synced tasks, subtasks, or comments upload as public files.
+
+Anyone with the link can open public files.
+
+## Deleting
+
+<Callout type="error" title="Deleting one side deletes the other">
+Deleting a linked task deletes its GitHub Issue, and deleting an Issue deletes its task—along with all subtasks and sub-issues under it. Neither can be restored. Cancel the task instead to close the Issue as not planned and keep the record.
+</Callout>
+
+Transferring an Issue to another repository doesn't delete the task; it unlinks it and removes the `github` tag.
+
+## Linked tasks keep their ID
+
+Linked tasks can't be renamed in Frappe Desk ("This task is linked to a GitHub Issue, so it can't be renamed."), because the ID anchors the Issue link. Editing the task title is fine.
+
+Moving a linked task to another project, or converting it into a milestone or template, unlinks it while leaving the Issue on GitHub.
+
+## When sync fails or waits
+
+Sync runs in the background. Each task's **GitHub** block shows its state (**Synced**, **Not on GitHub yet**, **Update waiting**, **Retrying**, **Deleting**, or **Unlinked**), **Last synced**, and any error.
+
+- **Automatic retries:** Failed updates retry with backoff from 1 minute up to 1 hour (attempt count and next retry appear in the block).
+- **Manual retry:** Select **Retry** in the task's **GitHub** block, or **Retry now** in project settings for all waiting tasks.
+- **Background recovery:** Every 15 minutes Envision requests redelivery of failed webhooks; every 5 minutes it publishes missed tagged tasks and resumes interrupted imports.
+- **Duplicate prevention:** If an Issue-creation request times out, Envision checks GitHub before retrying so it never creates duplicates.
+
+If you edit a task while a GitHub update for the same field is pending, Envision's edit wins.
+
+## Related
+
+<Cards>
+  <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and what is shared." />
+  <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Turn sync on or off for a project." />
+  <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="When sync pauses after a move or restore." />
+</Cards>

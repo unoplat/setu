@@ -1,0 +1,115 @@
+---
+title: Key concepts
+description: How projects, tasks, modules, milestones and statuses fit together, and how they map to ERPNext.
+icon: Lightbulb
+---
+
+Envision reads and writes standard ERPNext records directly (plus a few records of its own)—no separate copy. Everything stays in sync with Frappe Desk.
+
+## How Envision maps to ERPNext
+
+| In Envision | In ERPNext / Frappe |
+| --- | --- |
+| Project | Standard **Project** with **Managed in Envision** enabled |
+| Task | Standard **Task** in that project |
+| Subtask | **Task** with **Parent Task** set |
+| Milestone | **Task** with **Is Milestone** enabled |
+| Module | **Envision Module** linked via the task's **Module** field |
+| Assignee | Frappe assignment (**ToDo**), same as Desk's **Assign To** |
+| Tag | Standard Frappe document tag |
+| Comment | Standard Frappe **Comment** (visible in Desk) |
+| Activity | Record's version history |
+
+Reports, the REST API, and Desk all read the same records.
+
+## Projects
+
+Envision shows only *Envision-enabled* projects (with **Managed in Envision** enabled). Projects created in Envision are enabled automatically; administrators can also enable existing ERPNext projects ([Enable projects](/docs/admin/enabling-projects)).
+
+Access depends on [project membership](/docs/admin/project-members): **Envision Administrators** see all projects; **Envision Users** see only projects they're added to.
+
+Each project has five sidebar sections: **Tasks** (the board), **Milestones**, **Modules**, **Links**, and **Settings**.
+
+## Tasks and subtasks
+
+A task has a title, description, status, priority (**Low**, **Medium**, **High**, or **Urgent**), assignees, start/due dates, tags, and an optional milestone and module. Each keeps its ERPNext Task ID (e.g., `TASK-2026-00010`).
+
+A subtask is a full task under another task, with its own owner, dates, and optional subtasks. Only top-level tasks appear on the board; subtasks appear on their parent's page ([Tasks and subtasks](/docs/guide/tasks-and-subtasks)).
+
+## Statuses
+
+Each status has a board column. Envision shortens ERPNext's Task status names and adds **Blocked**:
+
+| Board column | ERPNext status |
+| --- | --- |
+| **Todo** | Open (and Overdue) |
+| **In Progress** | Working |
+| **Review** | Pending Review |
+| **Blocked** | Blocked (added by Envision) |
+| **Done** | Completed |
+| **Cancelled** | Cancelled |
+
+Daily, ERPNext marks late open tasks as Overdue, which Envision shows in **Todo**. Affected statuses vary by version:
+
+- **v0.10.0**: only **Blocked** keeps its status; late **In Progress** and **Review** tasks become Overdue and move to **Todo**.
+- **Development builds from 0.10.0-dev.13**: only **Todo** tasks become Overdue. **In Progress**, **Review**, and **Blocked** keep their status and show as late from their due date. <Since dev />
+
+See [Troubleshooting](/docs/help/troubleshooting#a-task-moved-back-to-todo-and-says-overdue).
+
+<Callout title="Cancel is not delete">
+Cancelling moves a task to **Cancelled** without deleting it; cancelled tasks don't count toward milestone progress. Deleting permanently removes the task and all its subtasks.
+</Callout>
+
+## Modules
+
+Modules are lasting product areas (like *Billing* or *API*) with a name and optional lead and description—no status or dates. They form board rows. A task belongs to at most one module; tasks without one sit in **No module** ([Modules](/docs/guide/modules)).
+
+## Milestones
+
+Milestones are dated checkpoints (like *Beta launch*). In ERPNext they are Tasks with **Is Milestone** enabled, so they don't appear on the board. Progress updates as linked tasks reach **Done** (cancelled tasks are excluded). A task belongs to at most one milestone ([Milestones](/docs/guide/milestones)).
+
+## Assignments
+
+Assigning a task creates a Frappe assignment (same as Desk's **Assign To**), adding it to [My tasks](/docs/guide/my-tasks) and sending an [Inbox](/docs/guide/inbox) notification. You can assign only project members and **Envision Administrators**.
+
+## Personal records
+
+Private to your account:
+
+- **Saved views**: saved board filters ([Saved views](/docs/guide/saved-views)).
+- **My todos** <Since />: private todo lists outside any project ([My todos](/docs/guide/my-todos)).
+
+## Glossary
+
+<Accordions type="single">
+<Accordion title="Envision-enabled project">
+ERPNext Project with **Managed in Envision** enabled. Only these appear in Envision.
+</Accordion>
+<Accordion title="Envision User">
+Frappe role for Envision access; sees only projects they're a member of. Shown as **Member**.
+</Accordion>
+<Accordion title="Envision Administrator">
+Frappe role that opens all Envision projects, creates projects, and manages members. Shown as **Administrator**.
+</Accordion>
+<Accordion title="Member">
+An Envision User added in **Project settings** → **Members**.
+</Accordion>
+<Accordion title="Board">
+A project's **Tasks** page: status columns across, module rows down.
+</Accordion>
+<Accordion title="Card">
+A task on the board.
+</Accordion>
+<Accordion title="Desk">
+Frappe's back-office interface for ERPNext. Envision runs beside it at `/envision`.
+</Accordion>
+</Accordions>
+
+## Related
+
+<Cards>
+  <Card title="Quickstart" href="/docs/getting-started/quickstart" description="Your first project and task." />
+  <Card title="Finding your way around" href="/docs/getting-started/navigation" description="Where everything is." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="What each role can do." />
+  <Card title="The board" href="/docs/guide/board" description="Work with statuses and modules." />
+</Cards>

@@ -1,0 +1,298 @@
+{
+  "/screenshots/admin/desk-user-envision-roles.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/feedback-connect-dialog.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/feedback-connected.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/feedback-setup-code.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/feedback-setup-email.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/project-members-add-picker.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/project-members-added.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/project-members-section.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/sidebar-as-envision-user.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/admin/whats-new-update-available.webp": [
+    655,
+    796
+  ],
+  "/screenshots/community/feedback-form.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/community/feedback-sent.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/community/feedback-sidebar-button.webp": [
+    1600,
+    676
+  ],
+  "/screenshots/getting-started/profile-menu-switch-to-desk.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/board-github-tag.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/project-sync-on.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/settings-github-app-installed.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/task-github-comments.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/task-imported-from-issue.webp": [
+    1600,
+    800
+  ],
+  "/screenshots/github/task-published-to-github.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/board-done-cancelled-columns.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/board-module-row-collapsed.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/board-modules-by-status.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/comments-quoted-reply.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/comments-rich-comment.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/comments-slash-menu.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-excalidraw-dialog.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-excalidraw-edit.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-excalidraw-inline.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-image-saved.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-insert-image-dialog.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-mermaid-code.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-mermaid-rendered.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/editor-slash-menu.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/inbox-empty-phone.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/inbox-list.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/inbox-project-filter.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/link-detail.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/links-add-dialog.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/links-board.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/links-card-menu.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/links-empty-state.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/links-new-type.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/milestone-detail-progress.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/milestones-list.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/mobile-board.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/mobile-my-tasks.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/mobile-my-todos-tabs.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/mobile-search-results.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/mobile-task-drawing.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/module-detail.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-tasks-board.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-composer-phone.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/my-todos-date-picker.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-detail-panel.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-page.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-quick-add.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-show-done.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/my-todos-ticked.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/saved-views-filter-menu.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/saved-views-open-view.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/saved-views-phone-sheet.webp": [
+    600,
+    1298
+  ],
+  "/screenshots/guide/saved-views-save-view.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/saved-views-sidebar.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/search-grouped-results.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/search-link-result.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/search-matched-excerpts.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/search-palette.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/settings-tabs.webp": [
+    1600,
+    500
+  ],
+  "/screenshots/guide/task-assignee-picker-members.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/task-detail.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/task-priority-picker.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/task-subtasks-table.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/help/project-not-available.webp": [
+    1600,
+    1000
+  ]
+}

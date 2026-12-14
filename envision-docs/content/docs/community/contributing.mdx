@@ -1,0 +1,147 @@
+---
+title: Contributing
+description: Run Envision locally, send a code change, or improve these docs.
+icon: GitPullRequest
+---
+
+Envision's code, docs, and issues live in [Envision's GitHub repository](https://github.com/unoplat/setu). For bugs or ideas, see [Send feedback](/docs/community/feedback).
+
+## Before you start
+
+- **License:** [AGPL-3.0](https://github.com/unoplat/setu/blob/develop/license.txt). Contributions use the same license.
+- **Branches:** Open pull requests against `develop` (default). Stable releases cut from `main`.
+- **Large changes:** Open an [issue](https://github.com/unoplat/setu/issues) or [discussion](https://github.com/unoplat/setu/discussions) first.
+
+## To run Envision locally
+
+Requires Docker running, [mise](https://mise.jdx.dev), and [Frappe Manager](https://github.com/rtCamp/Frappe-Manager) (`fmx`).
+
+<Steps>
+<Step>
+### Clone the repository and install tools
+
+```bash
+git clone https://github.com/unoplat/setu.git
+cd setu/frontend
+mise trust && mise install
+bun install
+```
+
+Installs pinned Bun and Vite+ via `mise`, then frontend dependencies.
+</Step>
+<Step>
+### Create a Frappe bench
+
+```bash
+mise run setup-frappe-bench
+```
+
+Creates `erpdev.localhost` with Frappe and ERPNext `version-16` on Python 3.14.
+</Step>
+<Step>
+### Install Envision on the site
+
+```bash
+mise run init_setu_bench
+mise run init_setu_site
+```
+
+Fetches the app from GitHub and installs it on the site. Afterwards, `mise run dev` deploys your local code over it.
+</Step>
+<Step>
+### Start Frappe and deploy your code
+
+```bash
+mise run backend
+mise run dev
+```
+
+Starts the site, builds the frontend, and deploys frontend and Python code to the bench. Run `mise run migrate` for DocType or custom field changes, and `mise run restart` for Python changes.
+</Step>
+<Step>
+### Open Envision
+
+Visit `http://erpdev.localhost/envision` and sign in.
+</Step>
+</Steps>
+
+Common tasks in `frontend/`:
+
+| Task | What it does |
+| --- | --- |
+| `mise run typecheck` | Type-check frontend |
+| `mise run lint` | Lint frontend |
+| `mise run format` | Format TypeScript and TSX |
+| `mise run build` | Type-check and build production bundle |
+| `mise run tunnel` | Expose site over temporary HTTPS (needs `cloudflared`) for webhooks or PWA testing |
+
+Run `mise run lint`, `format`, and `typecheck` at the repo root for Python. `mise tasks` lists all tasks.
+
+## To improve these docs
+
+[Fumadocs](https://fumadocs.dev) site in [`envision-docs/`](https://github.com/unoplat/setu/tree/develop/envision-docs); pages live under `envision-docs/content/docs/`.
+
+<Steps>
+<Step>
+### Install and start the docs site
+
+```bash
+cd envision-docs
+mise trust && mise install
+mise run install
+mise run dev
+```
+
+Runs at `http://localhost:3000/docs` with live reload.
+</Step>
+<Step>
+### Edit a page
+
+Follow [`envision-docs/content/AUTHORING.md`](https://github.com/unoplat/setu/blob/develop/envision-docs/content/AUTHORING.md) for voice, frontmatter, screenshots, and components.
+</Step>
+<Step>
+### Check your change
+
+```bash
+mise run check-links
+mise run check
+```
+
+`check-links` catches broken links and missing screenshots; `check` runs all CI checks (type-check, lint, links, build).
+</Step>
+</Steps>
+
+<Callout title="Check the app, not your memory">
+Verify labels and behaviour in Envision or `frontend/src` first, using exact on-screen wording.
+</Callout>
+
+## Commit messages
+
+[release-please](https://github.com/googleapis/release-please) builds releases and changelogs from [Conventional Commits](https://www.conventionalcommits.org):
+
+```text
+<type>(<optional scope>): <what changed, in the imperative>
+```
+
+Example: `fix(tasks): keep In Progress tasks in their column past the due date`.
+
+| Type | Use it for | In the changelog |
+| --- | --- | --- |
+| `feat` | New feature | **Features**; triggers a new version |
+| `fix` | Bug fix | **Bug Fixes**; triggers a new version |
+| `perf` | Performance improvement | **Performance Improvements** |
+| `docs` | Documentation only | **Documentation** |
+| `refactor` | Code refactor (no behaviour change) | **Code Refactoring** |
+| `deps` | Dependency updates | **Dependencies** |
+| `revert` | Revert an earlier commit | **Reverts** |
+| `chore`, `style`, `test`, `build`, `ci` | Everything else | Hidden |
+
+Scope names the area changed (e.g. `tasks`, `github`, `editor`, `inbox`). Write user-friendly summaries for the [release notes](/docs/release-notes).
+
+## Related
+
+<Cards>
+  <Card title="Send feedback" href="/docs/community/feedback" description="Report a bug or suggest an idea." />
+  <Card title="Release notes" href="/docs/release-notes" description="What changed in each stable release." />
+  <Card title="Installation" href="/docs/admin/installation" description="Install Envision on a production site." />
+</Cards>

@@ -1,0 +1,20 @@
+{
+  "title": "Envision",
+  "pages": [
+    "index",
+    "---Get started---",
+    "...getting-started",
+    "---Install & admin---",
+    "...admin",
+    "---Using Envision---",
+    "...guide",
+    "---More---",
+    "keyboard-shortcuts",
+    "pwa",
+    "github",
+    "---Help---",
+    "...help",
+    "community",
+    "release-notes"
+  ]
+}

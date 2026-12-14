@@ -1,0 +1,88 @@
+---
+title: GitHub sync overview
+description: How Envision keeps a project's tasks and a repository's GitHub Issues in sync, what it shares, and who sets it up.
+icon: GitCompareArrows
+---
+
+GitHub sync links one Envision project to one GitHub repository. Repository Issues import as tasks, tasks tagged `github` publish as Issues, and changes sync both ways.
+
+<Screenshot
+  src="/screenshots/github/project-sync-on.webp"
+  alt="Project settings → GitHub for a connected repository with sync on, showing the repository, when sync was turned on, the number of synced tasks, and the Turn off sync and Disconnect repository… buttons."
+  caption="Project settings with sync on, showing the connected repository and synced task count."
+/>
+
+## What syncs
+
+| In Envision | On GitHub | Direction |
+| --- | --- | --- |
+| Task title, description, status | Issue title, body, open/closed state | Both ways |
+| Subtasks | Sub-issues | Both ways |
+| Comments on published tasks | Issue comments | Both ways. GitHub edits/deletes sync to Envision; Envision edits/deletes require dev builds <Since dev /> |
+| Deleting a linked task | Deleting its Issue | Both ways |
+
+- **Open Issues import.** All open Issues import (labelled or not), plus new ones as they arrive. Closed Issues and pull requests don't import.
+- **Tagged tasks publish.** Tagging a task `github` publishes it and all its subtasks as an Issue and sub-issues, labelled `envision-erpnext`.
+- **Status maps to open/closed.** Done closes as completed; Cancelled closes as not planned; other statuses stay open. Closing as not planned or duplicate sets Cancelled; other closes set Done.
+
+Full details and edge cases: [How sync works](/docs/github/how-sync-works).
+
+## What doesn't sync
+
+- Priority, assignees, dates, milestone, module, and tags other than `github`.
+- Milestones, project templates, and tasks outside a project.
+- Cancelled tasks (they don't publish).
+- Comments written before a task is published.
+
+## One repository per project
+
+Each project connects to at most one repository, and vice versa. Connecting alone doesn't sync anything—an administrator must review what is shared and turn sync on.
+
+## Before you turn it on
+
+<Callout type="warn" title="Sync shares data in both directions">
+- **Into Envision:** All repository Issues—including private ones—become visible to everyone who can read the project's tasks.
+- **To GitHub:** Tagged task titles, descriptions, and new comments copy to the repository (publicly visible in a public repository).
+- **Images:** Private images on synced tasks and subtasks become public so GitHub can display them.
+- **Deleting:** Deleting either side permanently deletes the other and its entire subtree. Neither can be restored.
+</Callout>
+
+On GitHub, @mentions notify people and #references link Issues—write synced task text accordingly.
+
+## Who can set it up
+
+| Action | Who |
+| --- | --- |
+| Create and install the GitHub App (**Settings** → **GitHub**) | Envision Administrator |
+| Connect a repository and toggle sync | Envision Administrator with project write access |
+| View a project's repository and sync status | Anyone who can read the project |
+| Publish a task (`github` tag) | Anyone who can edit the task |
+
+## Setting it up
+
+<Steps>
+<Step>
+### Connect the GitHub App
+
+Create the site's private GitHub App and install it on allowed repositories. See [Connect the GitHub App](/docs/github/connect-github-app).
+</Step>
+<Step>
+### Connect a repository and turn on sync
+
+Pick a repository in project settings, review what is shared, and turn sync on. See [Connect a repository](/docs/github/connect-a-repository).
+</Step>
+<Step>
+### Tag tasks to publish them
+
+Tag tasks `github` to publish them. See [How sync works](/docs/github/how-sync-works#publish-a-task-to-github).
+</Step>
+</Steps>
+
+## Related
+
+<Cards>
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Create and install the site's GitHub App." />
+  <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Link a project to a repository and turn on sync." />
+  <Card title="How sync works" href="/docs/github/how-sync-works" description="Issues, sub-issues, comments, statuses and images." />
+  <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="Keep sync working when the site address changes." />
+</Cards>

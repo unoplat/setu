@@ -62,4 +62,7 @@ setu/public/envision/
 setu/www/envision.html
 
 # Local design docs (ADRs, plans, research); not committed
-docs/
+/docs/
+
+# Envision docs dependencies (build output is ignored by envision-docs/.gitignore)
+envision-docs/node_modules/

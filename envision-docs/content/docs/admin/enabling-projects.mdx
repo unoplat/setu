@@ -1,0 +1,100 @@
+---
+title: Enable projects
+description: Create projects in Envision, or bring existing ERPNext projects into it with Managed in Envision.
+icon: FolderCheck
+---
+
+Envision shows only *Envision-enabled* ERPNext projects. Projects created in Envision are enabled automatically; existing ERPNext projects need **Managed in Envision** turned on by an Envision Administrator.
+
+## Create a project in Envision
+
+<Requires role="Envision Administrator" />
+
+<Steps>
+<Step>
+### Start a new project
+
+Select **+** beside **Projects** in the sidebar, **New project** on Home (**Projects** on v0.10.0), or press <Kbd>N</Kbd>.
+</Step>
+<Step>
+### Name and describe it
+
+Enter **Project name** and optional **Description** (saved to the ERPNext project's **Notes**) in **Create a project**.
+</Step>
+<Step>
+### Create it
+
+Select **Create project** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). The board opens.
+</Step>
+<Step>
+### Add members
+
+New projects start with no members (admins only). [Add members](/docs/admin/project-members) for your team.
+</Step>
+</Steps>
+
+Envision creates a standard ERPNext Project with **Managed in Envision** enabled and your default company.
+
+<Callout title="Set a default company">
+Without a default company (unless the site has only one company), creating a project fails with **No default Company**. Set a default company in ERPNext first.
+</Callout>
+
+## Bring an existing ERPNext project into Envision
+
+<Requires role="Envision Administrator" />
+
+<Steps>
+<Step>
+### Open the project in Desk
+
+Open the **Project** in Frappe Desk.
+</Step>
+<Step>
+### Turn on Managed in Envision
+
+Expand **Envision** and tick **Managed in Envision**.
+</Step>
+<Step>
+### Save
+
+Save. It now appears in Envision for Envision Administrators.
+</Step>
+<Step>
+### Add members
+
+Existing projects start with no members. [Add members](/docs/admin/project-members) in project **Settings**.
+</Step>
+</Steps>
+
+Top-level tasks appear on the board immediately (subtasks stay under their parent). Tasks without a module sit in **No module**.
+
+<Callout title="Subtasks under existing tasks">
+ERPNext tasks created before enabling the project can't hold subtasks until **Is Group** is ticked in Desk (otherwise adding a subtask fails with *… can't hold subtasks.*). Tasks created in Envision always support subtasks.
+</Callout>
+
+<Callout type="warn" title="Envision's permissions apply once a project is enabled">
+Once **Managed in Envision** is on, only Envision Administrators and project members can open the project and its tasks—in Desk and Envision. Prior ERPNext users lose access until given **Envision User** and added as members. Only Envision Administrators can delete the project or its tasks.
+</Callout>
+
+Only Envision Administrators can toggle **Managed in Envision** (others see *Only an Envision Administrator can turn Envision on or off for a project.*).
+
+## Which projects appear in the sidebar
+
+The sidebar and Home (**Projects** on v0.10.0) show up to 50 Envision-enabled projects with ERPNext status **Open** that you can access.
+
+**On hold**, **Completed**, and **Cancelled** projects leave the sidebar and Home, though their tasks stay in [My tasks](/docs/guide/my-tasks).
+
+## Take a project out of Envision
+
+To hide a project without losing data, untick **Managed in Envision** in Desk and save. Tasks, modules, links, and members remain if re-enabled.
+
+To delete permanently, an Envision Administrator selects **Delete project** in project **Settings** → **Danger zone**. Move or delete its tasks first—projects with tasks can't be deleted.
+
+## Related
+
+<Cards>
+  <Card title="Project members" href="/docs/admin/project-members" description="Choose who can open the project." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="What each role can do." />
+  <Card title="Key concepts" href="/docs/getting-started/concepts" description="How Envision maps to ERPNext." />
+  <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Sync the project with GitHub Issues." />
+</Cards>

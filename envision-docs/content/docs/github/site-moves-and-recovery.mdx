@@ -1,0 +1,84 @@
+---
+title: Site moves and recovery
+description: Keep GitHub sync working when your site's address changes or you restore a copy of the site, and check that webhooks still arrive.
+icon: LifeBuoy
+---
+
+Envision remembers the address and database from when you created the GitHub App. If either changes, sync pauses until an administrator confirms—preventing duplicate sites from writing to the same Issues or webhooks hitting an old address.
+
+<Requires role="Envision Administrator" />
+
+Nothing is lost while paused: Envision changes wait, and project settings explain why sync stopped.
+
+## The site's address changed
+
+After changing `host_name` in `site_config.json`, **Settings** → **GitHub** shows "The site's public address changed." with the new **Setup URL**, and project settings show "This site's address changed. Confirm the new address in GitHub settings first."
+
+<Steps>
+<Step>
+### Check host_name
+
+Confirm `host_name` is the new public HTTPS base URL without `/envision`. See [Set host_name](/docs/github/connect-github-app#set-host_name).
+</Step>
+<Step>
+### Update the Setup URL on GitHub
+
+Select **Open GitHub App settings** (for org-owned apps: organization settings → GitHub Apps). Replace the post-installation **Setup URL** with the URL Envision shows, then save.
+</Step>
+<Step>
+### Confirm in Envision
+
+Back in **Settings** → **GitHub**, select **I updated the Setup URL — confirm new address**. Envision updates the GitHub webhook URL and resumes sync.
+</Step>
+</Steps>
+
+<Callout type="warn">
+Only do this on the site that should sync—never on a restored copy that would compete with it.
+</Callout>
+
+## You restored a copy of the site
+
+Restoring a backup under a different site or database name (such as a staging clone) automatically pauses sync on the copy:
+
+- **Settings** → **GitHub** shows "This site looks like a copy of the site that connected GitHub."
+- Issue sync stops, waiting work isn't sent, and failed webhooks aren't retried.
+
+Leave testing copies in this state.
+
+### Make the copy the site that syncs
+
+Use this only after disconnecting or retiring the original site (such as a permanent server move):
+
+1. In **Settings** → **GitHub**, select **This site owns GitHub sync now…**.
+2. Read **Make this site the one that syncs?** and select **This site owns it**.
+
+Envision points the app's webhook to this site and resumes sync. If the address also changed, follow [The site's address changed](#the-sites-address-changed) instead—it handles both at once.
+
+<Callout type="error" title="Never let two sites sync with the same app">
+Disconnect or retire the original site first so two sites never write to the same Issues.
+</Callout>
+
+## Check webhook health
+
+1. In **Settings** → **GitHub**, check the bottom line for the last verified webhook (event, action, status, and time).
+2. If it says "No verified webhook received yet." or looks stale, check recent webhook deliveries in GitHub App settings and redeliver one or send a ping.
+
+GitHub doesn't auto-resend failed deliveries; Envision requests redelivery every 15 minutes, recovering missed changes while GitHub still offers them.
+
+## If a project's sync is stuck
+
+Open the project's **Settings** → **GitHub**:
+
+- **Red error** (such as "The GitHub App can no longer access this repository." or "This repository is archived on GitHub."): fix the issue on GitHub, then select **Refresh** in **Settings** → **GitHub**.
+- **Tasks:** shows retrying or deleting counts; select **Retry now** to retry immediately.
+- **Last error:** shows the latest failure.
+
+For a single task, its **GitHub** block shows its error, attempt count, next retry time, and a **Retry** button.
+
+## Related
+
+<Cards>
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="host_name, the app and webhooks." />
+  <Card title="How sync works" href="/docs/github/how-sync-works" description="Retries and background jobs." />
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Fixes for common problems." />
+</Cards>

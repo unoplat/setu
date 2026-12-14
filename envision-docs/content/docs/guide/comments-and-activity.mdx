@@ -1,0 +1,83 @@
+---
+title: Comments and activity
+description: Discuss work with comments, quoted replies and @mentions, and see who changed what.
+icon: MessagesSquare
+---
+
+Tasks, milestones, modules, and links each have **Comments** for discussion and **Activity** for change history.
+
+<Screenshot
+  src="/screenshots/guide/comments-rich-comment.webp"
+  alt="Posted comment 'Updated the retry flow' by Administrator containing an inline Excalidraw drawing, with a Reply link; Activity on the right."
+  caption="Comments support drawings, images, and diagrams."
+/>
+
+## Write a comment
+
+1. Select **Add a comment… Type / for formatting, @ to mention**.
+2. Write your comment. Type <Kbd>/</Kbd> for lists, code, quotes, tables, images, drawings, and diagrams—the same editor as [Writing descriptions](/docs/guide/editor).
+3. Select **Comment**, or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+Comments are flat, oldest first (no threads). Use quoted replies to answer a specific comment.
+
+<Screenshot
+  src="/screenshots/guide/comments-slash-menu.webp"
+  alt="Comment box with the / menu open showing list, code, quote and Insert options (Image, Excalidraw drawing, Table, Columns, Mermaid diagram, Collapsible section)."
+  caption="Type / for formatting and inserts. On development builds, task comments use the GitHub-friendly menu instead."
+/>
+
+## Mention someone
+
+Type <Kbd>@</Kbd> and a name, then pick the person. They get an [Inbox](/docs/guide/inbox) notification—on development builds, opening it jumps right to your comment. <Since dev />
+
+Only people who can open the project appear: project members and Envision Administrators.
+
+## Reply with a quote
+
+1. Select **Reply** under a comment to quote it above the composer.
+2. Write and post your reply.
+
+Select **Reply** on another comment to switch quotes, or **×** (**Remove quote**) / **Cancel** to drop it. In a posted reply, select the quote's arrow (**Jump to original**) to scroll to the original comment.
+
+Quotes are snapshots—editing or deleting the original later doesn't change the quote.
+
+<Screenshot
+  src="/screenshots/guide/comments-quoted-reply.webp"
+  alt="Task Comments (2): a comment marked 'Synced to GitHub', and a reply quoting it; Activity lists status and GitHub updates."
+  caption="A reply quotes the comment it answers."
+/>
+
+## Edit or delete your comment <Since dev />
+
+On development builds from 0.10.0-dev.11, you can edit or delete your own comments only:
+
+- **Edit**: select **Edit**, make changes, then select **Save** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). Press <Kbd>Esc</Kbd> or **Cancel** to abort. Edited comments show **· Edited** (hover for timestamp).
+- **Delete**: select **Delete** and confirm (permanent). Replies quoting it keep their quote.
+
+## Comments on tasks synced with GitHub
+
+On tasks synced with a GitHub Issue, comments sync both ways ([How sync works](/docs/github/how-sync-works)):
+
+- Envision comments show **Synced to GitHub** once synced; select it to open on GitHub.
+- GitHub comments show the GitHub user's name and **on GitHub**. You can't edit or delete them in Envision—use **Edit or delete on GitHub**.
+- Editing or deleting your own synced comment in Envision updates or removes it on GitHub. <Since dev />
+- If a comment uses formatting Envision can't preserve, **Edit** is disabled with tooltip *"Edit this on GitHub; it uses formatting Envision can't keep"*.
+
+## Activity
+
+**Activity** sits in the right column of a task, milestone, module, or link, newest first. It logs creation (who and when), field changes (e.g., *Changed Status*), assignments, attachments, and other Frappe events.
+
+Comments aren't listed in Activity—they stay in **Comments**. Both sections update live without reloading.
+
+<Callout title="Comments are Frappe comments">
+Envision comments are standard Frappe comments and also appear in Frappe Desk.
+</Callout>
+
+## Related
+
+<Cards>
+  <Card title="Inbox" href="/docs/guide/inbox" description="See mentions and assignments from every project." />
+  <Card title="Writing descriptions" href="/docs/guide/editor" description="Lists, images, drawings and diagrams in comments." />
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Everything on a task's page." />
+  <Card title="How GitHub sync works" href="/docs/github/how-sync-works" description="What syncs between tasks and Issues." />
+</Cards>

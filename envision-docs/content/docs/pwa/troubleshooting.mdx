@@ -1,0 +1,72 @@
+---
+title: Troubleshooting the app
+description: "Fix problems with the installed app: no install option, offline behaviour, stale updates after resuming, and the title bar colour."
+icon: Wrench
+---
+
+Most installed-app issues stem from the site URL or network connectivity.
+
+## There's no install option
+
+Check these in order:
+
+- **HTTPS required:** Browsers won't install plain `http://` sites (like `http://192.168.1.20:8000`). Ask your administrator to serve the site over `https://`.
+- **Open Envision first:** Sign in at `https://<your-site>/envision`. Frappe Desk (`/desk`) and the login page aren't installable as Envision.
+- **Supported browser:** Use Safari on iPhone/iPad; Safari (**Add to Dock**), Chrome, or Edge on Mac; Chrome on Android.
+- **Already installed:** The browser offers to open the existing app instead—check your apps list.
+- **Hidden address-bar icon:** Chrome and Edge don't always show the icon. Use the browser menu instead ([Install it](/docs/pwa#install-it)).
+
+## The app doesn't work offline
+
+Envision requires a network connection and doesn't cache data offline. Offline, it shows a network error—reconnect and reopen or reload the app.
+
+## Updates are missing after you switch back to the app
+
+Phones (especially iPhones) pause background apps. When you return, Envision reconnects automatically—immediately if the connection dropped, or after more than 45 seconds away—and fetches missed comments, activity, and Inbox notifications. If data still looks stale, close and reopen the app.
+
+## The title bar colour doesn't match
+
+The title or status bar follows Envision's theme (white in light mode, near-black in dark mode) and updates when you toggle dark mode (<Kbd>D</Kbd>, or search **Toggle dark mode** via <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> / <Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac).
+
+OS exceptions: Android's splash screen stays white while loading, and Mac Safari web apps need **Show color in title bar** enabled in app settings.
+
+## Desk shows an address bar or opens outside the app
+
+This is expected. The app covers `/envision` only—**Switch to Desk** and other Frappe pages sit outside it, so your browser shows an address bar or site strip, or opens an in-app browser on mobile. Open Desk in your browser to keep them separate.
+
+## For administrators: test installing on your own machine
+
+Browsers allow installing from `http://localhost`, but not from LAN IPs or custom local domains (like `erpdev.localhost`) accessed from another device. To test on a phone against a local bench, serve over HTTPS using `frontend/mise.toml` in the [Envision repository](https://github.com/unoplat/setu):
+
+<Tabs items={['Public tunnel', 'Tailscale']}>
+<Tab value="Public tunnel">
+
+Requires `cloudflared`. From `frontend/`:
+
+```bash
+mise run tunnel
+```
+
+Opens a temporary public `https://` URL forwarding to your local site—open `<url>/envision` on your phone.
+
+</Tab>
+<Tab value="Tailscale">
+
+Requires Tailscale with MagicDNS on both devices. From `frontend/`:
+
+```bash
+mise run tailnet-alias
+mise run tailnet-serve
+```
+
+Adds this machine's Tailscale name as a site alias and serves it privately over Tailscale HTTPS (default port `8443`).
+
+</Tab>
+</Tabs>
+
+## Related
+
+<Cards>
+  <Card title="Install Envision as an app" href="/docs/pwa" description="Install steps for each platform." />
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Other common problems." />
+</Cards>
