@@ -2,17 +2,18 @@
 
 **Open-source product management on top of ERPNext.** Plan work by product area and milestone, follow your own tasks across projects, and keep GitHub Issues in sync without leaving a keyboard-first board. Envision is built for first-class integration with [Unoplat Code Confluence](https://docs.unoplat.io), which will supply agent context and automatic documentation drawn from your code.
 
+[![Docs](https://img.shields.io/badge/docs-envision--docs.unoplat.io-blue)](https://envision-docs.unoplat.io)
 [![Release](https://img.shields.io/github/v/release/unoplat/setu?label=release)](CHANGELOG.md)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue)](license.txt)
 ![Frappe v16](https://img.shields.io/badge/Frappe-v16-0089ff)
-![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
+![Status: beta](https://img.shields.io/badge/status-beta-blue)
 
-Envision is a Frappe app that runs inside your ERPNext site.
+Envision is a Frappe app that runs inside your ERPNext site. Browse the [documentation](https://envision-docs.unoplat.io) for setup instructions, user guides, and troubleshooting.
 
-> [!WARNING]
-> Envision is in alpha. Releases can include breaking changes, such as changes to data models, APIs, settings, or integrations.
+> [!NOTE]
+> Envision is in beta. Releases are backwards-compatible with no planned breaking changes, though features are still actively refined.
 
-**Contents:** [Available today](#available-today) · [Coming next](#coming-next) · [Keyboard shortcuts](#keyboard-shortcuts) · [Getting started](#getting-started) · [Release notes](#release-notes) · [License](#license)
+**Contents:** [Available today](#available-today) · [Coming next](#coming-next) · [Keyboard shortcuts](#keyboard-shortcuts) · [Getting started](#getting-started) · [Documentation](#documentation) · [Release notes](#release-notes) · [License](#license)
 
 ## Available today
 
@@ -51,7 +52,7 @@ Order and dates are not committed. Have an idea or a need that isn't listed? [Op
 | `Cmd/Ctrl+Shift+Enter` | Expand or collapse the description editor |
 | `Esc` | Leave the full description editor, keeping your edits |
 
-Every shortcut can be changed in **Settings**. Record a single key, a chord, or a sequence. Envision warns you about conflicts, and you can reset one shortcut or all of them.
+Every shortcut can be changed in **Settings**. Record a single key, a chord, or a sequence. Envision warns you about conflicts, and you can reset one shortcut or all of them. See the full [keyboard shortcuts reference](https://envision-docs.unoplat.io/docs/keyboard-shortcuts).
 
 ## Getting started
 
@@ -67,7 +68,7 @@ bench get-app https://github.com/unoplat/setu
 bench --site <your-site> install-app setu
 ```
 
-Open **Envision** from the apps screen, or go to `/envision` on your site. Projects you create in Envision are enabled for it automatically.
+Open **Envision** from the apps screen, or go to `/envision` on your site. Projects you create in Envision are enabled for it automatically. For detailed setup, roles, and project configuration, see the [installation guide](https://envision-docs.unoplat.io/docs/admin/installation) and [quickstart](https://envision-docs.unoplat.io/docs/getting-started/quickstart).
 
 ### Connect GitHub (optional)
 
@@ -77,11 +78,23 @@ Open **Envision** from the apps screen, or go to `/envision` on your site. Proje
 > [!NOTE]
 > Publishing to GitHub shares task content with everyone who can access the selected repository.
 
+See the [GitHub sync guide](https://envision-docs.unoplat.io/docs/github/overview) for full setup instructions and sync behavior.
+
 Envision uses ERPNext's existing role permissions for Projects and Tasks. Anyone who can edit a task in ERPNext can edit it in Envision.
+
+## Documentation
+
+Full documentation is available at [envision-docs.unoplat.io](https://envision-docs.unoplat.io):
+
+- [Quickstart](https://envision-docs.unoplat.io/docs/getting-started/quickstart) — open Envision, pick a project, and create your first task
+- [Installation](https://envision-docs.unoplat.io/docs/admin/installation) & [Access and roles](https://envision-docs.unoplat.io/docs/admin/access-and-roles) — set up Envision on ERPNext and manage team access
+- [Using Envision](https://envision-docs.unoplat.io/docs/guide/board) — boards, tasks, modules, milestones, saved views, and inbox
+- [GitHub sync](https://envision-docs.unoplat.io/docs/github/overview) — connect a GitHub App and sync Issues both ways
+- [Troubleshooting](https://envision-docs.unoplat.io/docs/help/troubleshooting) & [FAQ](https://envision-docs.unoplat.io/docs/help/faq) — common issues and answers
 
 ## Release notes
 
-See [CHANGELOG.md](CHANGELOG.md) for every release.
+See [CHANGELOG.md](CHANGELOG.md) or the [release notes](https://envision-docs.unoplat.io/docs/release-notes) in the documentation for every release.
 
 ## License
 

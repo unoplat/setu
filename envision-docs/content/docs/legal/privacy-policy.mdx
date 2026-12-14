@@ -1,0 +1,87 @@
+---
+title: Privacy policy
+description: How Envision, optional integrations, and the Envision documentation site handle your data.
+icon: Shield
+---
+
+*Last updated: December 14, 2026*
+
+This Privacy Policy explains how **Unoplat Technologies Private Limited** ("Unoplat", "we", "us") handles data in connection with **Envision**, our open-source product management app for ERPNext, and the Envision documentation site at `https://envision-docs.unoplat.io`.
+
+## Your ERPNext site data
+
+Envision runs inside your own Frappe and ERPNext site, whether self-hosted or hosted on Frappe Cloud or another provider you choose.
+
+- Projects, tasks, subtasks, modules, milestones, comments, attachments, links, personal todos, and saved views are stored in **your site's database and file storage**.
+- Unoplat does **not** access, collect, or receive your workspace data by default.
+- Your site administrator controls user accounts, access permissions, backups, retention, and deletion for everything stored on your site.
+
+## Browser storage and cookies
+
+When you use Envision in a browser:
+
+- **Session cookies** managed by Frappe keep you signed in to your site.
+- **Browser local storage** saves per-browser preferences such as your light or dark mode choice, custom keyboard shortcuts, and unsent drafts. This data stays in your browser and is not sent to Unoplat.
+
+## Release update checks
+
+Envision periodically checks the public GitHub Releases feed for `unoplat/setu` (`https://api.github.com/repos/unoplat/setu/releases`) without credentials so administrators can see update notices and release notes.
+
+- No user accounts, workspace data, or site identifiers are sent in this request.
+- Standard HTTP request metadata (such as your server's IP address) is handled by GitHub under [GitHub's Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## Optional GitHub sync
+
+GitHub sync is off by default. It runs only if an administrator connects a GitHub App and turns sync on for a project. See [How sync works](/docs/github/how-sync-works).
+
+- Synced issue titles, descriptions, statuses, subtasks, and comments flow **directly between your ERPNext site and GitHub**, not through Unoplat servers.
+- Images attached to synced tasks are stored as public files on your site so GitHub can display them.
+- Data synced to GitHub is governed by GitHub's privacy policy and the visibility of the connected repository.
+
+## Optional in-app feedback (Unoplat Support)
+
+In-app feedback is off by default. It activates only when an administrator connects your site in **Settings** → **Feedback**. See [Set up in-app feedback](/docs/admin/feedback-setup) and [Send feedback](/docs/community/feedback).
+
+### What we receive
+
+- **When connecting your site:** the administrator reply email address you verify and your site URL, stored in Unoplat's Helpdesk (`unoplat-technologies.m.frappe.cloud`) to verify the site and issue an API credential.
+- **When someone submits feedback:** the feedback message, selected category (**Bug**, **Idea**, or **Other**), the sender's name and email address from your site, your site URL, and your installed Envision version.
+- **Images in feedback:** attached screenshots or drawings are stored as public files on your site and linked in the submission so Unoplat Support can view them. Do not include passwords, tokens, or sensitive credentials.
+
+### How we use it
+
+We use feedback submissions solely to respond to support requests (replies go to your verified admin email), investigate bugs, and improve Envision. We do not sell your personal information or use it for third-party advertising.
+
+### Disconnecting
+
+An administrator can disconnect a site at any time in **Settings** → **Feedback**. Disconnecting stops future submissions; existing support tickets remain in Unoplat Support unless you ask us to delete them.
+
+## Documentation site
+
+The documentation site at `https://envision-docs.unoplat.io` is hosted on Cloudflare Workers.
+
+- **Hosting and rate limiting:** Cloudflare processes standard HTTP request metadata (such as IP address and user agent) to serve pages and enforce rate limits on documentation feedback (up to 5 submissions per minute per IP).
+- **Documentation feedback:** Submitting page feedback or text-selection comments posts your message and the referenced page quote **publicly** to [GitHub Discussions](https://github.com/unoplat/setu/discussions). Do not include private site details or personal data.
+
+## Data retention and your rights
+
+- **Site data:** Controlled entirely by your organization and your hosting provider.
+- **Support tickets and feedback:** Retained for as long as needed to resolve your request and maintain product support history.
+- **Requests:** To request access to, correction of, or deletion of support records held by Unoplat, email [jayghiya@unoplat.io](mailto:jayghiya@unoplat.io) from your verified admin email or include your site address and ticket number.
+
+## Changes to this policy
+
+We may update this Privacy Policy as Envision evolves. Material changes will be reflected on this page with an updated *Last updated* date.
+
+## Contact
+
+Unoplat Technologies Private Limited
+Email: [jayghiya@unoplat.io](mailto:jayghiya@unoplat.io)
+
+## Related
+
+<Cards>
+  <Card title="Terms of service" href="/docs/legal/terms-of-service" description="License, beta expectations, and terms for using Envision." />
+  <Card title="Send feedback" href="/docs/community/feedback" description="What gets sent when you contact Unoplat Support." />
+  <Card title="FAQ" href="/docs/help/faq" description="Quick answers on privacy, permissions, and GitHub sync." />
+</Cards>
