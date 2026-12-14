@@ -21,6 +21,7 @@ export function GlobalCommands() {
     enabled: canCreateProjects,
   })
   useCommand("theme.toggle", actions["theme.toggle"] ?? noop)
+  useCommand("whatsNew.open", actions["whatsNew.open"] ?? noop)
   useCommand("feedback.open", actions["feedback.open"] ?? noop, {
     enabled: feedbackAvailable,
   })

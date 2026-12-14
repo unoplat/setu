@@ -57,6 +57,8 @@ export const CreateMilestoneForm = withForm({
     projectName: "",
     expanded: false,
     error: null as string | null,
+    /** The server refused the dates. */
+    datesError: null as string | null,
     onExpand: () => {},
     onCollapse: () => {},
   },
@@ -66,6 +68,7 @@ export const CreateMilestoneForm = withForm({
     projectName,
     expanded,
     error,
+    datesError,
     onExpand,
     onCollapse,
   }) {
@@ -272,11 +275,11 @@ export const CreateMilestoneForm = withForm({
                       onChange={field.handleChange}
                       onBlur={field.handleBlur}
                       required
-                      invalid={Boolean(fieldError)}
+                      invalid={Boolean(fieldError ?? datesError)}
                       defaultMonth={startDate}
                       minDate={startDate}
                     />
-                    <FieldError>{fieldError}</FieldError>
+                    <FieldError>{fieldError ?? datesError}</FieldError>
                   </CompactField>
                 )
               }}

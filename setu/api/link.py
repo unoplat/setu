@@ -3,7 +3,14 @@ from frappe import _
 
 from setu.access import envision_endpoint
 from setu.api.module import summary
-from setu.api.timeline import comment_on, document_activity, people_details, timestamp
+from setu.api.timeline import (
+	comment_on,
+	delete_comment,
+	document_activity,
+	edit_comment,
+	people_details,
+	timestamp,
+)
 from setu.setup.link_types import BUILT_IN_LINK_TYPES
 
 # Envision's Link endpoints (Paper: "User Journey — Project Links", Links 01
@@ -119,6 +126,20 @@ def get_link_activity(name: str) -> dict:
 def add_link_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	"""Comment on a link (04a: "Comment"), as Desk's timeline does."""
 	return comment_on(link_doc(name, "read"), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def update_link_comment(name: str, comment: str, content: str) -> dict:
+	"""Edit the signed-in user's own comment on a link."""
+	return edit_comment(link_doc(name, "read"), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def delete_link_comment(name: str, comment: str) -> dict:
+	"""Delete the signed-in user's own comment on a link."""
+	return delete_comment(link_doc(name, "read"), comment)
 
 
 @frappe.whitelist(methods=["POST"])

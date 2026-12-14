@@ -1,7 +1,6 @@
 import * as React from "react"
 import type { FrappeError } from "frappe-react-sdk"
-import { Maximize2Icon } from "lucide-react"
-import { toast } from "sonner"
+import { Maximize2Icon, PlusIcon } from "lucide-react"
 
 import {
   SectionAddButton,
@@ -11,7 +10,9 @@ import { TableCell, TableRow } from "@/components/custom/table"
 import { useDataTable } from "@/components/data-table/data-table-provider"
 import { HotkeyHint, HotkeyText } from "@/components/hotkey-hint"
 import { DatePicker } from "@/components/milestones/date-picker"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
+import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -27,6 +28,7 @@ import {
   projectTasksKey,
   taskActivityKey,
   useSubtasks,
+  type BoardColumnId,
   type TaskDetail,
   type TaskSummary,
 } from "@/lib/tasks"
@@ -36,7 +38,13 @@ import { CreateTaskSheet } from "./create-task-sheet"
 import { EMPTY_TASK, type TaskValues } from "./form"
 import type { LinkedTask } from "./linked-task-filters"
 import { LinkedTaskTable } from "./linked-task-table"
+import {
+  SubtaskProgress,
+  SubtasksList,
+  SubtaskStatusFilter,
+} from "./subtasks-list"
 import { PrioritySelect, StatusSelect } from "./task-selects"
+import { TaskTypeSelect } from "./task-type"
 
 // Paper: 09k — Subtasks: add inline, 09l's empty Subtasks and 09m — Add
 // subtask: expanded sheet. The Task's direct Subtasks in the module tasks
@@ -47,11 +55,12 @@ import { PrioritySelect, StatusSelect } from "./task-selects"
 /** What the inline row holds; Expand carries all of it into the panel. */
 type SubtaskDraft = Pick<
   TaskValues,
-  "subject" | "status" | "priority" | "assignees" | "due_date"
+  "subject" | "type" | "status" | "priority" | "assignees" | "due_date"
 >
 
 const EMPTY_DRAFT: SubtaskDraft = {
   subject: EMPTY_TASK.subject,
+  type: EMPTY_TASK.type,
   status: EMPTY_TASK.status,
   priority: EMPTY_TASK.priority,
   assignees: EMPTY_TASK.assignees,
@@ -66,6 +75,7 @@ const EMPTY_DRAFT: SubtaskDraft = {
 const REOPEN_TO_ADD = "Reopen this task to add subtasks"
 
 const NEW_TITLE_ID = "subtask-new-title"
+const NEW_ERROR_ID = "subtask-new-error"
 
 export function SubtasksSection({
   project,
@@ -90,6 +100,8 @@ export function SubtasksSection({
     null
   )
   const blocked = task.status === "Completed" || task.status === "Cancelled"
+  const isMobile = useIsMobile()
+  const [statusFilter, setStatusFilter] = React.useState<BoardColumnId[]>([])
 
   // A Subtask joins the list here, the parent's activity and, through its
   // milestone, that milestone's progress.
@@ -102,6 +114,11 @@ export function SubtasksSection({
   }
 
   function startAdding() {
+    // A phone has no room for the table's inline row: the sheet opens.
+    if (isMobile) {
+      expand()
+      return
+    }
     if (adding) document.getElementById(NEW_TITLE_ID)?.focus()
     else setAdding(true)
   }
@@ -121,7 +138,7 @@ export function SubtasksSection({
 
   // A Task marked Done or Cancelled while the row was open takes no Subtask.
   const row =
-    adding && !blocked ? (
+    adding && !blocked && !isMobile ? (
       <InlineSubtaskRow
         project={project}
         parent={task.name}
@@ -136,15 +153,29 @@ export function SubtasksSection({
 
   return (
     <section aria-labelledby="subtasks-heading" className="flex flex-col gap-3">
-      <SubtasksHeader
-        loading={loading}
-        total={total}
-        done={done}
-        canAdd={canAdd}
-        blocked={blocked}
-        onExpand={expand}
-        onAdd={startAdding}
-      />
+      {isMobile ? (
+        <MobileSubtasksHeader
+          loading={loading}
+          total={total}
+          done={done}
+          canAdd={canAdd}
+          blocked={blocked}
+          hasSubtasks={tasks.length > 0}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          onAdd={startAdding}
+        />
+      ) : (
+        <SubtasksHeader
+          loading={loading}
+          total={total}
+          done={done}
+          canAdd={canAdd}
+          blocked={blocked}
+          onExpand={expand}
+          onAdd={startAdding}
+        />
+      )}
 
       <SubtasksBody
         project={project}
@@ -153,6 +184,9 @@ export function SubtasksSection({
         canAdd={canAdd}
         blocked={blocked}
         row={row}
+        mobile={isMobile}
+        statusFilter={statusFilter}
+        maxDue={task.due_date ?? undefined}
       />
 
       {canAdd ? (
@@ -234,6 +268,65 @@ function SubtasksHeader({
 }
 
 /**
+ * Paper "Proposed · Subtasks · 1": the heading and count, a Status filter and
+ * "+", then a progress bar, in place of the table's toolbar and paging.
+ */
+function MobileSubtasksHeader({
+  loading,
+  total,
+  done,
+  canAdd,
+  blocked,
+  hasSubtasks,
+  statusFilter,
+  onStatusFilterChange,
+  onAdd,
+}: {
+  loading: boolean
+  total: number
+  done: number
+  canAdd: boolean
+  blocked: boolean
+  hasSubtasks: boolean
+  statusFilter: BoardColumnId[]
+  onStatusFilterChange: (value: BoardColumnId[]) => void
+  onAdd: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex min-h-9 items-center gap-2">
+        <h2 id="subtasks-heading" className="text-subtitle font-semibold">
+          Subtasks
+        </h2>
+        {loading ? null : (
+          <span className="grow text-compact text-muted-foreground tabular-nums">
+            {total ? `${done} of ${total} done` : ""}
+          </span>
+        )}
+        {hasSubtasks ? (
+          <SubtaskStatusFilter
+            value={statusFilter}
+            onChange={onStatusFilterChange}
+          />
+        ) : null}
+        {canAdd ? (
+          <Button
+            type="button"
+            size="icon-sm"
+            aria-label={blocked ? REOPEN_TO_ADD : "Add subtask"}
+            disabled={blocked}
+            onClick={onAdd}
+          >
+            <PlusIcon />
+          </Button>
+        ) : null}
+      </div>
+      {loading ? null : <SubtaskProgress total={total} done={done} />}
+    </div>
+  )
+}
+
+/**
  * A header action in a Tooltip when there is something to say: why it is off
  * (it stays focusable and hoverable for this), or what an icon-only one does.
  * https://base-ui.com/react/components/tooltip
@@ -262,6 +355,9 @@ function SubtasksBody({
   canAdd,
   blocked,
   row,
+  mobile,
+  statusFilter,
+  maxDue,
 }: {
   project: string
   tasks: TaskSummary[]
@@ -270,6 +366,11 @@ function SubtasksBody({
   blocked: boolean
   /** The inline add row, or null while it is closed. */
   row: React.ReactElement | null
+  /** A phone gets the list (Paper "Proposed · Subtasks"), not the table. */
+  mobile: boolean
+  statusFilter: BoardColumnId[]
+  /** A Subtask may not be due after its parent. */
+  maxDue: string | undefined
 }) {
   if (loading) {
     return (
@@ -282,12 +383,25 @@ function SubtasksBody({
   if (tasks.length === 0 && row === null) {
     return <EmptySubtasks canAdd={canAdd} blocked={blocked} />
   }
+  if (mobile) {
+    return (
+      <SubtasksList
+        project={project}
+        tasks={tasks}
+        canEdit={canAdd}
+        maxDue={maxDue}
+        statusFilter={statusFilter}
+      />
+    )
+  }
   return (
     <LinkedTaskTable
       project={project}
       tasks={tasks}
       noun="subtask"
       appendRow={row}
+      canEdit={canAdd}
+      maxDue={maxDue}
     />
   )
 }
@@ -347,6 +461,13 @@ function InlineSubtaskRow({
 }) {
   const { table } = useDataTable<LinkedTask, unknown>()
   const [focused, setFocused] = React.useState(false)
+  // Why the last Enter added nothing, shown under the row as Create
+  // subtask's sheet shows it inside its form; any edit to the row clears it.
+  const [failed, setFailed] = React.useState<{
+    draft: SubtaskDraft
+    message: string
+  } | null>(null)
+  const failure = failed?.draft === draft ? failed.message : null
   const { call, loading } = useFrappePost<{
     message: { name: string; subject: string }
   }>("setu.api.task.create_task")
@@ -361,10 +482,12 @@ function InlineSubtaskRow({
       subject,
       status: draft.status,
       priority: draft.priority,
+      task_type: draft.type,
       assignees: draft.assignees.length ? draft.assignees : undefined,
       due_date: draft.due_date || undefined,
     }).catch((error: FrappeError) => {
-      toast.error(frappeErrorMessage(error))
+      // The row keeps every pick, with the reason under it.
+      setFailed({ draft, message: frappeErrorMessage(error) })
       return null
     })
     if (!response) return
@@ -384,6 +507,8 @@ function InlineSubtaskRow({
             autoComplete="off"
             autoFocus
             className="h-8"
+            aria-invalid={failure ? true : undefined}
+            aria-describedby={failure ? NEW_ERROR_ID : undefined}
             value={draft.subject}
             onChange={(event) => {
               const subject = event.target.value
@@ -404,6 +529,17 @@ function InlineSubtaskRow({
                 onCancel()
               }
             }}
+          />
+        )
+      case "type":
+        return (
+          <TaskTypeSelect
+            id="subtask-new-type"
+            variant="icon"
+            value={draft.type}
+            onChange={(type) =>
+              onDraftChange((current) => ({ ...current, type }))
+            }
           />
         )
       case "status":
@@ -483,27 +619,39 @@ function InlineSubtaskRow({
     }
   }
 
+  const columns = table.getVisibleLeafColumns()
   return (
-    <TableRow
-      aria-label="New subtask"
-      className="h-13 bg-muted/30 hover:bg-muted/30"
-      // A picker's popup is portalled out of the row, but React bubbles its
-      // focus events through the row, so the row stays focused meanwhile.
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setFocused(false)
-        }
-      }}
-    >
-      {table.getVisibleLeafColumns().map((column) => (
-        <TableCell
-          key={column.id}
-          className={column.columnDef.meta?.cellClassName}
-        >
-          {cell(column.id)}
-        </TableCell>
-      ))}
-    </TableRow>
+    <>
+      <TableRow
+        aria-label="New subtask"
+        className="h-13 bg-muted/30 hover:bg-muted/30"
+        // A picker's popup is portalled out of the row, but React bubbles its
+        // focus events through the row, so the row stays focused meanwhile.
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setFocused(false)
+          }
+        }}
+      >
+        {columns.map((column) => (
+          <TableCell
+            key={column.id}
+            className={column.columnDef.meta?.cellClassName}
+          >
+            {cell(column.id)}
+          </TableCell>
+        ))}
+      </TableRow>
+      {failure ? (
+        <TableRow className="bg-muted/30 hover:bg-muted/30">
+          <TableCell colSpan={columns.length} className="pt-0">
+            <FieldError id={NEW_ERROR_ID} className="text-xs">
+              Subtask not added: {failure}
+            </FieldError>
+          </TableCell>
+        </TableRow>
+      ) : null}
+    </>
   )
 }

@@ -1,11 +1,6 @@
 import * as React from "react"
 import { Link } from "@tanstack/react-router"
-import {
-  CornerLeftUpIcon,
-  FlagIcon,
-  LayoutGridIcon,
-  SquareCheckIcon,
-} from "lucide-react"
+import { CornerLeftUpIcon, FlagIcon, LayoutGridIcon } from "lucide-react"
 
 import {
   DatesProperty,
@@ -33,11 +28,13 @@ import {
   BOARD_COLUMNS,
   BOARD_PALETTE,
   directParent,
+  isTaskOverdue,
   projectTasksKey,
   PRIORITY_CLASS,
   TASK_PRIORITIES,
   taskActivityKey,
   taskKey,
+  taskTypeOf,
   type TaskAncestor,
   type TaskDetail,
 } from "@/lib/tasks"
@@ -45,11 +42,14 @@ import { cn } from "@/lib/utils"
 
 import { TagChip } from "./tags-combobox"
 import { StatusRing } from "./task-selects"
+import { TaskTypeIcon } from "./task-type"
 
 const TASK_ACTIVITY: ActivitySource = {
   doctype: "Task",
   method: "setu.api.task.get_task_activity",
   commentMethod: "setu.api.task.add_task_comment",
+  updateCommentMethod: "setu.api.task.update_task_comment",
+  deleteCommentMethod: "setu.api.task.delete_task_comment",
   key: taskActivityKey,
   dataKeys: (name, project) => [
     taskKey(name),
@@ -75,6 +75,8 @@ export function TaskComments({
       project={task.project}
       source={TASK_ACTIVITY}
       publicImagesOnly={publicImagesOnly}
+      // Task comments sync with the Issue's: only what GitHub draws.
+      flavour="github"
     />
   )
 }
@@ -85,15 +87,18 @@ export function TaskActivityLog({ task }: { task: TaskDetail }) {
 }
 
 /**
- * 09's "Task" chip and the Task's ID, above the title, and on a Subtask 09l's
- * "Subtask of …", opening the parent.
+ * 09's type chip (Story, Task or Bug) and the Task's ID, above the title, and
+ * on a Subtask 09l's "Subtask of …", opening the parent.
  */
 export function TaskKind({
   name,
+  type,
   project,
   parent,
 }: {
   name: string
+  /** The Task's type; blank or unknown reads as Task. */
+  type: string | null | undefined
   /** The Project's name (its id), for the parent's URL. */
   project: string
   /** The direct parent, on a Subtask. */
@@ -102,8 +107,8 @@ export function TaskKind({
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="flex h-5.5 shrink-0 items-center gap-1 rounded-sm border px-2 text-xs font-medium">
-        <SquareCheckIcon className="size-3 text-sidebar-primary" />
-        Task
+        <TaskTypeIcon type={type} decorative className="size-3" />
+        {taskTypeOf(type)}
       </span>
       <span className="shrink-0 font-mono text-xs text-muted-foreground">
         {name}
@@ -123,11 +128,18 @@ export function TaskKind({
 }
 
 /**
- * ERPNext marks an open Task past its due date Overdue. The Board shows it in
- * Todo, so the Status reads Todo and this says why the date is late.
+ * "Overdue" beside the Status of a Task past its due date and not done. A
+ * Todo Task's status becomes Overdue (shown as Todo); one In Progress, in
+ * Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
  */
-export function OverdueNote({ status }: { status: string }) {
-  return status === "Overdue" ? (
+export function OverdueNote({
+  status,
+  dueDate,
+}: {
+  status: string
+  dueDate: string | null
+}) {
+  return isTaskOverdue(status, dueDate) ? (
     <span className="text-xs font-medium text-destructive">Overdue</span>
   ) : null
 }
@@ -192,10 +204,14 @@ export function TaskReadOnly({
         <>
           <RailGroup label="Properties">
             <dl className="flex flex-col">
+              <Property label="Type" plain>
+                <TaskTypeIcon type={task.type} decorative />
+                {taskTypeOf(task.type)}
+              </Property>
               <Property label="Status" plain>
                 <StatusRing color={color} />
                 {column?.title ?? task.status}
-                <OverdueNote status={task.status} />
+                <OverdueNote status={task.status} dueDate={task.due_date} />
               </Property>
               <Property label="Priority" plain>
                 {priority ? (
@@ -293,6 +309,7 @@ export function TaskReadOnly({
           <KindRow>
             <TaskKind
               name={task.name}
+              type={task.type}
               project={project}
               parent={directParent(task)}
             />
@@ -301,7 +318,7 @@ export function TaskReadOnly({
             {task.subject}
           </h1>
         </DetailHead>
-        <ReadOnlyDescription value={task.description} />
+        <ReadOnlyDescription value={task.description} flavour="github" />
       </div>
       {footer}
     </DetailLayout>

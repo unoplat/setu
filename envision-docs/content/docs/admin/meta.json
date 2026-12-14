@@ -1,0 +1,12 @@
+{
+  "title": "Install & admin",
+  "icon": "Server",
+  "pages": [
+    "installation",
+    "access-and-roles",
+    "enabling-projects",
+    "project-members",
+    "feedback-setup",
+    "updates"
+  ]
+}

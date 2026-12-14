@@ -1,0 +1,105 @@
+---
+title: Install Envision
+description: Requirements and steps to install Envision on a Frappe and ERPNext site, and what installing sets up.
+icon: Download
+---
+
+Envision is a Frappe app for ERPNext sites. Once installed, it runs at `/envision`.
+
+## Requirements
+
+| | Version |
+| --- | --- |
+| Frappe Framework | v16 (`16.15.0` up to, not including, `17`) |
+| ERPNext | v16 (`version-16`), on the bench (`bench get-app --branch version-16 erpnext`) |
+| Python | 3.14+ |
+| Working [bench](https://docs.frappe.io/framework/user/en/installation) | |
+
+If ERPNext is on your bench but not the site, installing Envision installs ERPNext too.
+
+## Install with bench
+
+<Steps>
+<Step>
+### Get the app
+
+From your bench directory:
+
+```bash
+bench get-app --branch main https://github.com/unoplat/setu
+```
+
+`main` tracks stable releases. For pre-release builds, use `--branch develop`; see [Stable and development releases](/docs/admin/updates#stable-and-development-releases).
+</Step>
+<Step>
+### Install it on your site
+
+```bash
+bench --site <your-site> install-app setu
+```
+</Step>
+<Step>
+### Give people access
+
+Envision is opt-in. Every System Manager gets **Envision Administrator** on install; everyone else needs a role first. See [Access and roles](/docs/admin/access-and-roles).
+</Step>
+<Step>
+### Open it
+
+Visit `https://<your-site>/envision` or select the **Envision** tile on Desk (`/desk`).
+</Step>
+</Steps>
+
+On Frappe Cloud, add `https://github.com/unoplat/setu` (`main` branch) to your bench, then install it on your site.
+
+## What installing sets up
+
+On install and every `bench migrate`, Envision ensures these exist:
+
+- **Two roles**: **Envision User** and **Envision Administrator** (both with desk access). Migrate preserves your edits.
+- **Project and Task permissions**: Custom DocPerms beside ERPNext's, scoped to Envision-enabled projects. Copies ERPNext rules first; never re-adds rules you intentionally removed.
+- **DocTypes**: Envision extends Project, Task, and Comment. It adds new DocTypes for modules, saved views, todos, and more.
+
+Once per site (on install, or first migrate to a version with roles), Envision grants **Envision Administrator** to every enabled System Manager. System Managers on a Role Profile are skipped—add the role to their profile instead. Grantees are printed to output; warnings go to Desk **Error Log** under **Envision Layer 1 Permissions Bootstrap**.
+
+The <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> search index builds in the background after migrate (showing **Search is getting ready. Try again in a minute.** until ready).
+
+<Callout type="warn" title="Default app set to Envision">
+If **System Settings** → **Default App** is Envision, users without an Envision role hit the no-access page on login. Envision warns during install but doesn't change it.
+</Callout>
+
+## Where Envision is served
+
+Envision runs at `/envision` with shareable `/envision/…` links. Signed-out visitors log in via Frappe and return automatically. The **Envision** Desk tile appears only for users with access.
+
+## Update to a new version
+
+See [Update Envision](/docs/admin/updates).
+
+## Uninstall
+
+```bash
+bench --site <your-site> uninstall-app setu
+```
+
+Before removal, Envision resets **Blocked** tasks to **Open** (ERPNext has no Blocked status) and removes the Envision roles' Project and Task permission rules. Copied ERPNext rules stay intact.
+
+<Callout type="error" title="Uninstalling removes Envision's own data">
+`uninstall-app` deletes Envision's doctypes and records (modules, links, saved views, todos, project memberships). ERPNext projects and tasks stay. Back up first.
+</Callout>
+
+## Next steps
+
+1. [Give people an Envision role](/docs/admin/access-and-roles).
+2. [Create a project, or enable an existing one](/docs/admin/enabling-projects).
+3. [Add members to the project](/docs/admin/project-members).
+4. Optional: [set up feedback](/docs/admin/feedback-setup) and [GitHub sync](/docs/github/connect-github-app).
+
+## Related
+
+<Cards>
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Give people the right role." />
+  <Card title="Enable projects" href="/docs/admin/enabling-projects" description="Create projects or bring existing ones in." />
+  <Card title="Update Envision" href="/docs/admin/updates" description="Upgrade your site." />
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Turn on GitHub sync." />
+</Cards>

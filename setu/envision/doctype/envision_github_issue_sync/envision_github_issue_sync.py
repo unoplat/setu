@@ -25,6 +25,8 @@ class EnvisionGitHubIssueSync(Document):
 
 		create_requested_at: DF.Datetime | None
 		delta: DF.JSON | None
+		inbound_dropped: DF.SmallText | None
+		inbound_lossy: DF.Check
 		issue_node_id: DF.Data | None
 		issue_number: DF.Int
 		issue_url: DF.Data | None

@@ -1,0 +1,104 @@
+---
+title: FAQ
+description: Short answers to the questions people ask most about Envision.
+icon: CircleQuestionMark
+---
+
+Quick answers on ERPNext integration, privacy, and alpha expectations. For issues, see [Troubleshooting](/docs/help/troubleshooting).
+
+## Envision and ERPNext
+
+<Accordions type="single">
+<Accordion title="Does Envision replace ERPNext Desk?" id="replace-desk">
+
+No. Envision is a Frappe app in your ERPNext site at `/envision`. Its projects and tasks are standard ERPNext Projects and Tasks, so you can open them and see Envision comments in Desk.
+
+To switch back, open the sidebar profile menu and select **Switch to Desk** <Since />.
+
+</Accordion>
+<Accordion title="Why don't my existing ERPNext projects show up?" id="existing-projects">
+
+Envision lists only *managed in Envision* projects. Projects created in Envision are enabled automatically; for existing ERPNext projects, tick **Managed in Envision** in Desk ([Enable existing projects](/docs/admin/enabling-projects)).
+
+You also need to be a project member <Since /> or an Envision Administrator. Ask an administrator to add you in **Settings** → **Members** ([Project members](/docs/admin/project-members)).
+
+</Accordion>
+<Accordion title="Is my data shared with GitHub?" id="github-data">
+
+Only if an administrator connects a repository *and* enables sync. Connecting alone syncs nothing.
+
+When sync is on, it runs two-way:
+
+- Open Issues import as tasks, readable by anyone who can read the project's tasks (private Issues included).
+- Tasks tagged `github` publish with their subtasks (title, description, status, new comments). On public repositories, anyone may read them.
+- Images on synced tasks become public so GitHub can display them.
+- Deleting a linked task or Issue permanently deletes the other.
+
+Untagged tasks and unsynced projects stay in Envision. See [How sync works](/docs/github/how-sync-works).
+
+</Accordion>
+</Accordions>
+
+## Tasks and views
+
+<Accordions type="single">
+<Accordion title="What's the difference between cancelling and deleting a task?" id="cancel-vs-delete">
+
+**Cancel** keeps the record without doing the work (move to **Cancelled** or set status Cancelled):
+
+- stays in the **Cancelled** column;
+- clears assignees and removes it from My tasks (reopening won't restore them);
+- excluded from milestone progress;
+- can't hold new subtasks;
+- closes its synced GitHub Issue as *not planned*.
+
+**Delete** (**⋯** → **Delete task…**) permanently deletes the task, all nested subtasks, comments, and synced GitHub Issues for everyone. Only Envision Administrators can delete tasks <Since />.
+
+</Accordion>
+<Accordion title="Who can see my saved views?" id="saved-views-privacy">
+
+Only you. Saved views (**Only you**) and [personal todos](/docs/guide/my-todos) <Since /> are private on the server: even Envision Administrators can't list or open them in Envision, Desk, or the API.
+
+The only exception is Frappe's built-in `Administrator` account, which bypasses permission checks.
+
+Saved views store filters, not data. Others still see project tasks per their own access.
+
+</Accordion>
+<Accordion title="Can I change the keyboard shortcuts?" id="change-shortcuts">
+
+Yes. Open **Settings** → **Keyboard shortcuts**, select a shortcut, and press a single key, combination, or sequence. Envision warns on conflicts, and you can reset one or **Reset all**.
+
+Saved per browser only ([Customize shortcuts](/docs/keyboard-shortcuts/customize)).
+
+</Accordion>
+</Accordions>
+
+## The app
+
+<Accordions type="single">
+<Accordion title="Where is the light and dark mode switch?" id="dark-mode">
+
+There's no on-screen button. Press <Kbd>D</Kbd> outside a text box, or press <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> (<Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac) and run **Toggle dark mode**.
+
+Envision follows your device theme until you switch, then saves your choice per browser.
+
+</Accordion>
+<Accordion title="Does Envision work offline?" id="offline">
+
+No. Envision requires a connection to your site, even when [installed as an app](/docs/pwa). Reconnect to continue.
+
+</Accordion>
+<Accordion title="Envision is alpha. What does that mean for me?" id="alpha">
+
+Any release may introduce breaking changes to data models, APIs, settings, or integrations. Read the [release notes](/docs/release-notes) before updating and keep site backups.
+
+</Accordion>
+</Accordions>
+
+## Related
+
+<Cards>
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Fix access, search, sync and app problems." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Who can open Envision and what each role can do." />
+  <Card title="Send feedback" href="/docs/community/feedback" description="Ask a question that isn't answered here." />
+</Cards>

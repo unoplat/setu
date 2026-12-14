@@ -12,6 +12,29 @@
 			content="width=device-width, initial-scale=1.0, viewport-fit=cover"
 		/>
 		<title>Envision</title>
+		<!-- Installable app (setu/api/pwa.py). /api is proxied in `vp dev` too. -->
+		<link rel="manifest" href="/api/method/setu.api.pwa.get_manifest" />
+		<link
+			rel="apple-touch-icon"
+			sizes="180x180"
+			href="/assets/setu/images/envision-apple-touch-icon.png"
+		/>
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Envision" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+		<!-- --background in src/index.css; ThemeProvider keeps these in step
+		     with a theme chosen in the app. -->
+		<meta
+			name="theme-color"
+			content="#ffffff"
+			media="(prefers-color-scheme: light)"
+		/>
+		<meta
+			name="theme-color"
+			content="#09090b"
+			media="(prefers-color-scheme: dark)"
+		/>
 		<script>
 			// Rendered by Frappe (setu/www/envision.py). Stays a literal in `vp dev`.
 			window.csrf_token = "{{ csrf_token }}"

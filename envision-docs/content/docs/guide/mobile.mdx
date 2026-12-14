@@ -1,0 +1,95 @@
+---
+title: Envision on your phone
+description: "How Envision works on a phone: the tab bar, the menu, boards, sheets and search."
+icon: Smartphone
+---
+
+Envision works in your phone's browser with the same projects, tasks, and comments. On narrow screens, a bottom tab bar replaces most of the sidebar, and filters and views open in bottom sheets.
+
+For a home-screen icon and full-screen window, [install Envision as an app](/docs/pwa).
+
+## The tab bar
+
+| Tab | What it opens |
+| --- | --- |
+| **Home** <Since dev /> | [Home](/docs/guide/home). Stays highlighted inside a project. |
+| **My tasks** | [My tasks](/docs/guide/my-tasks). Tap again while on it to switch saved views. |
+| **My todos** <Since /> | [My todos](/docs/guide/my-todos), your private todo lists. |
+| **Inbox** | [Inbox](/docs/guide/inbox), with unread count. |
+| **Search** | Full-screen [search](#search). |
+
+The tab bar hides on task and todo pages so the comment box and editor can use the bottom of the screen. Use your phone's Back gesture or the top back button to return.
+
+<Callout title="On v0.10.0 or v0.9?">
+**v0.10.0** tabs read **Projects**, **My tasks**, **Todos**, **Inbox**, and **Search**. **v0.9** has no Todos tab. **Home** and **My todos** start in development build 0.10.0-dev.10.
+</Callout>
+
+<Screenshot
+  src="/screenshots/guide/mobile-my-todos-tabs.webp"
+  alt="Phone My todos: '8 open · 1 today · 1 overdue', Launch week and Personal lists, a + button, and the five-tab bottom bar."
+  caption="My todos from the tab bar. (Shows v0.10.0 tab names; dev builds read Home, My tasks, My todos, Inbox, and Search.)"
+  device="phone"
+/>
+
+## The menu
+
+Tap the top-left menu button to open the sidebar drawer (projects, **Settings**, and the rest). It closes automatically when you navigate.
+
+Tap the arrow next to a project name to reveal **Milestones**, **Modules**, **Links**, and **Settings** without leaving the page. <Since dev /> Tap the project name to open its board.
+
+## Boards on a phone
+
+Boards show one status at a time. Tap a status at the top (**Todo**, **In Progress**, etc.) or swipe sideways. Tasks group under modules (or projects on My tasks). Tap a task to open it.
+
+On a project board, tap the bottom-right **+** button to add a task in the active status.
+
+<Screenshot
+  src="/screenshots/guide/mobile-board.webp"
+  alt="Phone board: status chips Todo (selected), In Progress, Review, Blocked; module sections Billing and Onboarding with task cards; a floating + button. The tab bar in this capture is from v0.8."
+  caption="Phone boards show one status at a time."
+  device="phone"
+/>
+
+## Views and filters in sheets
+
+At the top of a board:
+
+- **Title**: opens the views sheet (**All tasks** / **All my tasks** and saved views; tap to switch, or use **⋯** to rename or delete).
+- **Filter button** (top right): opens **View & filter** (same filters as desktop, **Save view**, plus **Board**/**List** switch on My tasks).
+- **Search button**: opens search.
+
+A count on the filter button shows active filters. A dot next to the title flags unsaved changes to a saved view. See [Saved views](/docs/guide/saved-views#on-a-phone).
+
+## Search
+
+Open full-screen search from the **Search** tab or a board's search button. Tasks, modules, milestones, and links need at least 2 letters; projects and commands match from the first letter.
+
+- **Close**: tap **Cancel** or use Back to return where you left off.
+- **After opening a result**: Back returns to the page before searching, not back to search.
+
+<Screenshot
+  src="/screenshots/guide/mobile-search-results.webp"
+  alt="Phone full-screen search with 'api' typed: Tasks results with matches, IDs, project and status; then Modules (API), Actions and Create."
+  caption="Search opens full screen on a phone."
+  device="phone"
+/>
+
+## Tasks and editing
+
+Task pages, descriptions, comments, drawings, diagrams, and images work like desktop. On cards with overflowing tags, tap **+N** to see them all.
+
+<Screenshot
+  src="/screenshots/guide/mobile-task-drawing.webp"
+  alt="Phone task 'Webhook retries' scrolled to the description with an inline Excalidraw drawing, and a comment below with its own drawing."
+  caption="Drawings, diagrams and images show up on phones too."
+  device="phone"
+/>
+
+## Related
+
+<Cards>
+  <Card title="Install as an app" href="/docs/pwa" description="Add Envision to your home screen." />
+  <Card title="My todos" href="/docs/guide/my-todos" description="Private todo lists, with a phone composer." />
+  <Card title="Saved views" href="/docs/guide/saved-views" description="Switch views from the sheet under the title." />
+  <Card title="Search and commands" href="/docs/guide/search" description="Find anything across your projects." />
+</Cards>

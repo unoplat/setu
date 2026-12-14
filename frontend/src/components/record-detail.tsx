@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import type { AutosaveStatus, ConflictChoice } from "@/lib/autosave"
 import { setDetailHeadHidden } from "@/lib/detail-head"
 import { bindingKey, getBinding, type CommandId } from "@/lib/commands"
@@ -25,6 +26,9 @@ import { cn } from "@/lib/utils"
 // Loaded lazily because the editor is the largest dependency in the app.
 const DescriptionEditor = React.lazy(
   () => import("@/components/create-project/description-editor")
+)
+const DescriptionView = React.lazy(
+  () => import("@/components/create-project/description-view")
 )
 
 // What the three record pages share (Paper: 06d — Milestone Detail, 07d —
@@ -187,7 +191,12 @@ export function SaveIndicator({
   return (
     <div
       aria-live="polite"
-      className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground",
+        // On a phone the reason gets its own line under the chip: there is
+        // no hover to read a truncated one.
+        status === "error" && "max-md:basis-full max-md:items-start"
+      )}
     >
       {status === "saving" ? (
         <>
@@ -200,8 +209,8 @@ export function SaveIndicator({
           {aged === savedAt ? "Saved" : "Saved just now"}
         </>
       ) : status === "invalid" ? (
-        <span className="text-destructive">
-          Not saved yet. Fix the marked field.
+        <span className="truncate text-destructive">
+          Not saved. See the marked field.
         </span>
       ) : status === "conflict" ? (
         <>
@@ -212,7 +221,10 @@ export function SaveIndicator({
         </>
       ) : status === "error" ? (
         <>
-          <span className="truncate text-destructive" title={error ?? ""}>
+          <span
+            className="min-w-0 grow text-destructive md:truncate"
+            title={error ?? ""}
+          >
             Couldn’t save{error ? `: ${error}` : ""}
           </span>
           <Button
@@ -225,9 +237,7 @@ export function SaveIndicator({
             Retry
           </Button>
         </>
-      ) : (
-        "Properties save automatically"
-      )}
+      ) : null}
     </div>
   )
 }
@@ -271,7 +281,7 @@ export function KindRow({
   indicator?: React.ReactNode
 }) {
   return (
-    <div className="flex min-h-5.5 items-center justify-between gap-4">
+    <div className="flex min-h-5.5 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
       {children}
       {indicator}
     </div>
@@ -412,6 +422,8 @@ export function DescriptionField({
   save,
   publicImagesOnly = false,
   privateImagesOnly = false,
+  flavour = "full",
+  readOnlyReason = null,
 }: {
   /** The saved HTML; see DescriptionEditor for when it is read. */
   value: string
@@ -440,7 +452,34 @@ export function DescriptionField({
   publicImagesOnly?: boolean
   /** Force private image uploads (personal todos). */
   privateImagesOnly?: boolean
+  /** `github` for a Task's description (githubExtensions). */
+  flavour?: EditorFlavour
+  /**
+   * Set when the description may not be edited here (it uses formatting a
+   * GitHub Issue has that Envision can't keep): it is shown read-only, with
+   * this reason.
+   */
+  readOnlyReason?: string | null
 }) {
+  if (readOnlyReason) {
+    return (
+      <section aria-label={label} className="flex flex-col gap-2">
+        <div className="flex h-7 items-center justify-between gap-4">
+          <h2 className="text-sm font-semibold">Description</h2>
+        </div>
+        <p className="text-xs text-muted-foreground">{readOnlyReason}</p>
+        {value ? (
+          <React.Suspense fallback={<Skeleton className="h-24 rounded-lg" />}>
+            <DescriptionView value={value} flavour={flavour} label={label} />
+          </React.Suspense>
+        ) : (
+          <p className="text-subtitle/6 text-muted-foreground">
+            No description yet.
+          </p>
+        )}
+      </section>
+    )
+  }
   return (
     <section
       aria-label={label}
@@ -529,6 +568,7 @@ export function DescriptionField({
             label={label}
             publicImagesOnly={publicImagesOnly}
             privateImagesOnly={privateImagesOnly}
+            flavour={flavour}
           />
         </React.Suspense>
       </div>

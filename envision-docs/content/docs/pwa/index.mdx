@@ -1,0 +1,112 @@
+---
+title: Install Envision as an app
+description: Install Envision on your computer, Android phone, iPhone or iPad so it opens in its own window from your dock, taskbar or home screen.
+icon: AppWindow
+---
+
+<Callout title="Development builds only">
+Installing Envision as an app requires a development build (`0.10.0-dev.15` or later). It isn't in `v0.10.0` yet, so your browser won't offer to install it on stable releases.
+</Callout>
+
+## What you get <Since dev />
+
+Install Envision from your browser to run it in its own window—no address bar or tabs, with an icon in your dock, taskbar, launcher, or home screen, and a title or status bar matching Envision's light or dark theme.
+
+It has the same data and features as the browser version, needs no app store, and always loads the latest version from your site.
+
+## What you need
+
+- **HTTPS:** Browsers only allow installation over `https://`. If your site isn't on HTTPS, ask your administrator (see [Troubleshooting](/docs/pwa/troubleshooting#theres-no-install-option)).
+- **Envision access:** Sign in at `https://<your-site>/envision` with an Envision role.
+- **Supported browser:** Chrome or Edge on desktop, Chrome on Android, or Safari on iPhone, iPad, or Mac.
+
+The installed app covers `/envision` only. **Switch to Desk** and other Frappe pages sit outside the app, so how they open depends on your browser—usually inside the window with an address bar or site strip, or in an in-app browser on mobile. Open Desk in your browser if you prefer to keep them separate.
+
+## Install it
+
+Browser labels vary across versions—look for "Install", "Add to Home Screen", or "Add to Dock" if wording differs slightly.
+
+<Tabs items={['Chrome or Edge on a computer', 'Android', 'iPhone and iPad', 'Safari on a Mac']}>
+<Tab value="Chrome or Edge on a computer">
+
+1. Open `https://<your-site>/envision` in Chrome or Edge and sign in.
+2. Select the install icon at the right of the address bar, or use the browser menu:
+   - **Chrome:** **⋮** → **Cast, save, and share** → **Install page as app…**
+   - **Edge:** **…** → **More tools** → **Apps** → **Install this site as an app**
+3. Confirm with **Install**.
+
+Envision opens in its own window and can be pinned to your taskbar or dock.
+
+</Tab>
+<Tab value="Android">
+
+1. Open `https://<your-site>/envision` in Chrome and sign in.
+2. Tap **⋮** → **Install app** (or **Add to Home screen** → **Install**) and follow the prompts.
+
+Envision appears on your home screen and app list, opening full screen without Chrome's address bar.
+
+</Tab>
+<Tab value="iPhone and iPad">
+
+Use **Safari**—other iOS/iPadOS browsers may not offer web app installation.
+
+1. Open `https://<your-site>/envision` in Safari and sign in.
+2. Tap **Share** (tap **⋯** first if needed).
+3. Tap **Add to Home Screen** (if missing, tap **Edit Actions** at the bottom to add it).
+4. Ensure **Open as Web App** is on (if shown).
+5. Keep **Envision** or rename it, then tap **Add**.
+
+Envision appears on your home screen and opens without Safari's toolbar.
+
+</Tab>
+<Tab value="Safari on a Mac">
+
+Requires macOS Sonoma 14 or later.
+
+1. Open `https://<your-site>/envision` in Safari and sign in.
+2. Select **File** → **Add to Dock** (or **Share** → **Add to Dock**).
+3. Keep **Envision** or rename it, then select **Add**.
+
+Envision appears in your Dock and `~/Applications`.
+
+</Tab>
+</Tabs>
+
+<Callout title="Safari web apps on a Mac keep their own sign-in">
+A Mac Safari web app starts with your Safari sign-in, then keeps its own. If you sign out in one, sign in again in the other.
+</Callout>
+
+## Uninstall it
+
+Uninstalling removes the app from your device without affecting any Envision data.
+
+<Tabs items={['Chrome or Edge on a computer', 'Android', 'iPhone and iPad', 'Safari on a Mac']}>
+<Tab value="Chrome or Edge on a computer">
+
+- **Chrome:** In the Envision window, select **⋮** → **Uninstall Envision** → **Remove** (or manage at `chrome://apps`).
+- **Edge:** Open `edge://apps`, select **Details** on Envision, then **Uninstall**.
+
+</Tab>
+<Tab value="Android">
+
+Touch and hold the Envision icon to uninstall, or go to **Settings** → **Apps** → **See all apps** → **Envision** → **Uninstall**.
+
+</Tab>
+<Tab value="iPhone and iPad">
+
+Touch and hold the Envision icon on the home screen, choose to remove it, and confirm (exact wording varies by iOS/iPadOS version).
+
+</Tab>
+<Tab value="Safari on a Mac">
+
+In Finder, open your home folder's **Applications** folder and drag **Envision** to the Trash.
+
+</Tab>
+</Tabs>
+
+## Related
+
+<Cards>
+  <Card title="Troubleshooting the app" href="/docs/pwa/troubleshooting" description="No install option, offline behaviour and reconnecting." />
+  <Card title="Envision on your phone" href="/docs/guide/mobile" description="The phone layout and tab bar." />
+</Cards>

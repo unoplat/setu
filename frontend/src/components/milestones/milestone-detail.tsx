@@ -48,6 +48,8 @@ const MILESTONE_ACTIVITY: ActivitySource = {
   doctype: "Task",
   method: "setu.api.milestone.get_milestone_activity",
   commentMethod: "setu.api.milestone.add_milestone_comment",
+  updateCommentMethod: "setu.api.milestone.update_milestone_comment",
+  deleteCommentMethod: "setu.api.milestone.delete_milestone_comment",
   key: milestoneActivityKey,
   dataKeys: (name, project) => [
     milestoneKey(name),

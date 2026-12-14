@@ -14,7 +14,10 @@ dependencies = [
     # Markdown. Frappe also depends on markdownify; this range must overlap
     # its pin (the bench has 1.2.3). BeautifulSoup and the HTML sanitizer
     # come with Frappe.
-    "markdown-it-py>=3.0.0,<5",
+    # mdit-py-plugins adds GitHub's footnotes and dollar math (alerts and
+    # single-tilde strikethrough need markdown-it-py 4.1).
+    "markdown-it-py>=4.1.0,<5",
+    "mdit-py-plugins>=0.5.0,<1",
     "markdownify>=1.2.0,<2",
     # GitHub REST client (setu/github/client.py): App JWT, installation tokens
     # and typed 2022-11-28 models. Pinned exactly: client.py relies on its

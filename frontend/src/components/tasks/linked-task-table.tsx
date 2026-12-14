@@ -15,7 +15,16 @@ import { DataTableStoreProvider } from "@/lib/store/provider/DataTableStoreProvi
 import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/lib/table/pagination"
 import type { TaskSummary } from "@/lib/tasks"
 
+import {
+  LinkedTaskEditContext,
+  useLinkedTaskEditing,
+} from "./linked-task-editing"
 import { linkedTaskColumns } from "./linked-task-columns"
+import {
+  LinkedTaskPhoneList,
+  PHONE_PAGE_SIZE,
+  type LinkedTaskPhoneOptions,
+} from "./linked-task-list"
 import {
   linkedTaskFilterFields,
   linkedTaskFilterSchema,
@@ -45,6 +54,9 @@ export function LinkedTaskTable({
   tasks,
   noun = "task",
   appendRow,
+  canEdit = false,
+  maxDue,
+  phone,
 }: {
   /** The Project's name (its id). */
   project: string
@@ -53,7 +65,14 @@ export function LinkedTaskTable({
   noun?: LinkedTaskNoun
   /** A last row outside filters and paging: 09k's inline add. */
   appendRow?: React.ReactNode
+  /** Paper 09n–09p: Status, Priority, Assignee and Due change in place. */
+  canEdit?: boolean
+  /** A Subtask may not be due after its parent. */
+  maxDue?: string
+  /** Only the milestone's mobile layout uses the paged list. */
+  phone?: LinkedTaskPhoneOptions
 }) {
+  const editing = useLinkedTaskEditing(project, canEdit, maxDue)
   const adapter = useNuqsAdapter<LinkedTaskFilterState>(
     linkedTaskFilterSchema.definition,
     {
@@ -65,14 +84,18 @@ export function LinkedTaskTable({
   )
 
   return (
-    <DataTableStoreProvider adapter={adapter}>
-      <LinkedTaskTableInner
-        project={project}
-        tasks={tasks}
-        noun={noun}
-        appendRow={appendRow}
-      />
-    </DataTableStoreProvider>
+    <LinkedTaskEditContext.Provider value={editing}>
+      <DataTableStoreProvider adapter={adapter}>
+        <LinkedTaskTableInner
+          key={phone ? "phone" : "table"}
+          project={project}
+          tasks={tasks}
+          noun={noun}
+          appendRow={appendRow}
+          phone={phone}
+        />
+      </DataTableStoreProvider>
+    </LinkedTaskEditContext.Provider>
   )
 }
 
@@ -84,15 +107,17 @@ function LinkedTaskTableInner({
   tasks,
   noun,
   appendRow,
+  phone,
 }: {
   project: string
   tasks: TaskSummary[]
   noun: LinkedTaskNoun
   appendRow: React.ReactNode
+  phone?: LinkedTaskPhoneOptions
 }) {
   const urlState = useFilterState<LinkedTaskFilterState>()
   // Seeds only: after mount the table owns the state and writes it back.
-  const [defaults] = React.useState(() => seedState(urlState))
+  const [defaults] = React.useState(() => seedState(urlState, !!phone))
   // The pickers' list, already loaded under a shared key; until it arrives a
   // row shows the assignee's id.
   const { data: assignees } = useAssignees(project)
@@ -122,17 +147,31 @@ function LinkedTaskTableInner({
       defaultSorting={defaults.sorting}
       defaultPagination={defaults.pagination}
       syncPagination
+      fixedPageSize={!!phone}
       getRowId={getRowId}
       empty={<LinkedTasksNoMatch noun={noun} />}
       className="rounded-lg"
       rowClassName="relative h-13"
       appendRow={appendRow}
-    />
+    >
+      {phone ? (
+        <LinkedTaskPhoneList
+          project={project}
+          people={people}
+          noun={noun}
+          options={phone}
+          empty={<LinkedTasksNoMatch noun={noun} />}
+        />
+      ) : null}
+    </DataTable>
   )
 }
 
 /** The table's starting state from what the URL holds. */
-function seedState({ sort, page, size, ...filters }: LinkedTaskFilterState): {
+function seedState(
+  { sort, page, size, ...filters }: LinkedTaskFilterState,
+  phone: boolean
+): {
   columnFilters: ColumnFiltersState
   sorting: SortingState
   pagination: PaginationState
@@ -148,8 +187,11 @@ function seedState({ sort, page, size, ...filters }: LinkedTaskFilterState): {
     pagination: {
       // A page past the end is clamped by the table once it has the rows.
       pageIndex: page != null && page > 1 ? page - 1 : 0,
-      pageSize:
-        size != null && PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE,
+      pageSize: phone
+        ? PHONE_PAGE_SIZE
+        : size != null && PAGE_SIZES.includes(size)
+          ? size
+          : DEFAULT_PAGE_SIZE,
     },
   }
 }
@@ -187,7 +229,7 @@ function LinkedTasksNoMatch({ noun }: { noun: LinkedTaskNoun }) {
   const hidden = table.getPreFilteredRowModel().rows.length
 
   return (
-    <div className="flex flex-col items-center gap-1 py-10 text-center">
+    <div className="flex flex-col items-center gap-1 py-10 text-center wrap-anywhere">
       <p className="text-sm font-medium text-foreground">
         {noMatchTitle(columnFilters, filterFields, noun)}
       </p>

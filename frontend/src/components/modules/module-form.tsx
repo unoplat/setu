@@ -44,6 +44,8 @@ export const ModuleForm = withForm({
     descriptionConflict: null as ((choice: ConflictChoice) => void) | null,
     /** How the edits are doing, shown beside the module's chip. */
     indicator: null as React.ReactNode,
+    /** Per field, why the server refused its last edit. */
+    fieldErrors: {} as Partial<Record<string, string>>,
     expanded: false,
     onExpand: () => {},
     onCollapse: () => {},
@@ -63,6 +65,7 @@ export const ModuleForm = withForm({
     descriptionRevision,
     descriptionConflict,
     indicator,
+    fieldErrors,
     expanded,
     onExpand,
     onCollapse,
@@ -76,7 +79,11 @@ export const ModuleForm = withForm({
           <>
             <RailGroup label="Properties">
               <dl className="flex flex-col">
-                <Property label="Lead" htmlFor="module-lead">
+                <Property
+                  label="Lead"
+                  htmlFor="module-lead"
+                  error={fieldErrors.lead}
+                >
                   <form.Field name="lead" listeners={listeners.picked}>
                     {(field) => (
                       <AssigneeCombobox
@@ -92,7 +99,11 @@ export const ModuleForm = withForm({
                     )}
                   </form.Field>
                 </Property>
-                <Property label="Project" htmlFor="module-project">
+                <Property
+                  label="Project"
+                  htmlFor="module-project"
+                  error={fieldErrors.project}
+                >
                   <form.Field name="project" listeners={listeners.picked}>
                     {(field) => (
                       <ProjectCombobox
@@ -151,7 +162,9 @@ export const ModuleForm = withForm({
                   value={field.state.value}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
-                  error={visibleError(field.state.meta)}
+                  error={
+                    visibleError(field.state.meta) ?? fieldErrors.module_name
+                  }
                 />
               )}
             </form.Field>

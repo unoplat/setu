@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ArrowRightIcon } from "lucide-react"
 
+import type { EditorFlavour } from "@/components/create-project/description-extensions"
 import { AssigneeAvatar } from "@/components/milestones/assignee-avatar"
 import { FieldError } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -21,6 +22,7 @@ export function Property({
   label,
   htmlFor,
   plain = false,
+  error,
   children,
 }: {
   label: string
@@ -28,8 +30,30 @@ export function Property({
   htmlFor?: string
   /** The value is text, not a picker: inset it as far as a picker's text. */
   plain?: boolean
+  /** Why the server refused this row's last edit, shown under the value. */
+  error?: string
   children: React.ReactNode
 }) {
+  if (error) {
+    return (
+      <div className="flex shrink-0 items-start py-1">
+        <dt className="w-24 shrink-0 text-compact/7 text-muted-foreground">
+          {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+        </dt>
+        <dd className="flex min-w-0 flex-col gap-0.5 text-sm">
+          <div
+            className={cn(
+              "flex min-h-7 min-w-0 items-center gap-2",
+              plain && "px-2"
+            )}
+          >
+            {children}
+          </div>
+          <FieldError className="px-2 text-xs">{error}</FieldError>
+        </dd>
+      </div>
+    )
+  }
   return (
     <div className="flex min-h-9 shrink-0 items-center">
       <dt className="w-24 shrink-0 text-compact text-muted-foreground">
@@ -180,13 +204,20 @@ export function ProgressSummary({
 }
 
 /** A record's description where it cannot be edited. */
-export function ReadOnlyDescription({ value }: { value: string }) {
+export function ReadOnlyDescription({
+  value,
+  flavour = "full",
+}: {
+  value: string
+  /** `github` for a Task's description. */
+  flavour?: EditorFlavour
+}) {
   return value ? (
     <section aria-label="Description">
       <React.Suspense
         fallback={<Skeleton className="h-24 w-full rounded-lg" />}
       >
-        <DescriptionView value={value} />
+        <DescriptionView value={value} flavour={flavour} />
       </React.Suspense>
     </section>
   ) : (

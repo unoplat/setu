@@ -1,0 +1,120 @@
+---
+title: Saved views
+description: Filter a board or My tasks, save the filters as a private view, and switch back in one click.
+icon: Bookmark
+---
+
+Save named sets of board filters on any project board or [My tasks](/docs/guide/my-tasks) and switch back in one click. Views are private—only you can see them.
+
+## Filter a board
+
+Select **Filter** in the toolbar, choose a field, and pick one or more values. Each filter appears as a chip.
+
+| Board | Available filters |
+| --- | --- |
+| Project board | **Milestone**, **Priority**, **Assignee**, **Tag** |
+| My tasks | **Project**, **Milestone**, **Priority**, **Tag** |
+
+My tasks locks **Assignee · Me** and has no Assignee filter.
+
+<Screenshot
+  src="/screenshots/guide/saved-views-filter-menu.webp"
+  alt="My tasks with the Filter menu open listing Project, Milestone, Priority and Tag."
+  caption="My tasks filters: project, milestone, priority, or tag."
+/>
+
+Filters live in the URL, so you can bookmark or share the link. Select **Reset** to clear them.
+
+## Save a view
+
+<Steps>
+<Step>
+### Set your filters
+
+Filter the board until **Reset** and **Save view** appear in the toolbar.
+</Step>
+<Step>
+### Select Save view
+
+Opens the **Save as a view** form.
+</Step>
+<Step>
+### Name the view
+
+Enter a **Name** and select **Save view** (or press <Kbd>Enter</Kbd>). The view opens right away, with a **Rename** option in the toast.
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/guide/saved-views-save-view.webp"
+  alt="Project filter with three projects ticked; the chip reads 'Project · 3 selected' and Reset and Save view buttons appear in the toolbar."
+  caption="Once a filter is active, select Save view to keep it."
+/>
+
+Names must be unique per board. Views save filters only—not card order.
+
+## Open a view
+
+Find your views in three places:
+
+- **Sidebar**: under **Views**, below the active project's sections or below **My tasks**.
+- **View menu**: select the first toolbar button (**All tasks** on a project, **All my tasks** on My tasks) to switch or search by name.
+- **Phone**: tap the board title ([On a phone](#on-a-phone)).
+
+Open views show an **Only you** badge.
+
+<Screenshot
+  src="/screenshots/guide/saved-views-open-view.webp"
+  alt="Saved view 'marketing' open: breadcrumb 'My tasks › marketing · Only you', a 'Tag · 2 selected' chip, and three cards in Todo."
+  caption="Saved views are private to you."
+/>
+
+## Update a view
+
+Changing filters on an open view marks it **Edited** and shows:
+
+- **Save view**: overwrite this view.
+- **Save as new**: save as a separate view, leaving this one unchanged.
+- **Reset**: revert to the saved filters.
+
+Nothing changes until you pick one.
+
+## Rename or delete a view
+
+Hover the view in the sidebar, open **⋯**, and choose **Rename** or **Delete view…**. Deleting removes only the view—your tasks and board stay untouched.
+
+<Screenshot
+  src="/screenshots/guide/saved-views-sidebar.webp"
+  alt="Sidebar My tasks › Views with two saved views, one hovered and showing a ⋯ menu."
+  caption="Saved views appear under Views in the sidebar."
+/>
+
+## On a phone
+
+Tap the board title (or tap the **My tasks** tab again on My tasks) to open the views sheet. It lists **All tasks** (or **All my tasks**) and your views with filter summaries. Tap one to open it, or use **⋯** to **Rename** or **Delete view…**.
+
+Tap the top-right filter button to open **View & filter** and filter, save, or update views.
+
+<Screenshot
+  src="/screenshots/guide/saved-views-phone-sheet.webp"
+  alt="Phone: Views bottom sheet over a blurred board, 'Private to you', with All tasks (Default) checked and a hint 'To save or update a view, use Filter at the top right.'"
+  caption="On a phone, switch views from the sheet under the title."
+  device="phone"
+/>
+
+<Accordions type="single">
+<Accordion title="Can I share a view with my team?">
+No. Views are private in both Envision and Frappe Desk. To share the same filters, copy and send the filtered page URL.
+</Accordion>
+<Accordion title="What happens to my views if a project is deleted?">
+Views on that project's board are deleted. On a My tasks view, the project is removed from the filter—or the view is deleted if it was the only project in the filter.
+</Accordion>
+</Accordions>
+
+## Related
+
+<Cards>
+  <Card title="The board" href="/docs/guide/board" description="Plan a project's work by module and status." />
+  <Card title="My tasks" href="/docs/guide/my-tasks" description="Every task assigned to you, as a board or list." />
+  <Card title="Envision on your phone" href="/docs/guide/mobile" description="The tab bar, sheets and search on a phone." />
+</Cards>

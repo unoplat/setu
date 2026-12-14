@@ -5,7 +5,9 @@ from setu.access import envision_endpoint, is_envision_admin
 from setu.api.board_message import delete_project_messages
 from setu.api.link import delete_project_links
 from setu.api.member import delete_project_members
+from setu.api.milestone import envision_projects
 from setu.api.module import delete_project_modules
+from setu.api.task import LIVE_TASKS
 from setu.api.view import delete_project_views
 from setu.github.projects import delete_project_route
 from setu.project_access import is_envision_project
@@ -47,6 +49,27 @@ def create_project(project_name: str, description: str | None = None) -> dict:
 	doc.notes = (description or "").strip()
 	doc.insert()
 	return {"name": doc.name, "project_name": doc.project_name}
+
+
+@frappe.whitelist()
+@envision_endpoint("user")
+def count_blocked_tasks() -> int:
+	"""Blocked Tasks across every Envision-enabled Project the user can read,
+	for the Home greeting ("5 tasks are blocked"), in one query.
+
+	Counts the Tasks the Board lists (``LIVE_TASKS``), Subtasks included, and
+	only those the user can read.
+	"""
+	projects = envision_projects()
+	if not projects:
+		return 0
+	rows = frappe.get_list(
+		"Task",
+		filters={**LIVE_TASKS, "project": ["in", list(projects)], "status": "Blocked"},
+		fields=[{"COUNT": "*", "as": "tasks"}],
+		limit_page_length=0,
+	)
+	return int(rows[0].tasks) if rows else 0
 
 
 @frappe.whitelist()

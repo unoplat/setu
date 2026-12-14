@@ -34,6 +34,8 @@ const MODULE_ACTIVITY: ActivitySource = {
   doctype: "Envision Module",
   method: "setu.api.module.get_module_activity",
   commentMethod: "setu.api.module.add_module_comment",
+  updateCommentMethod: "setu.api.module.update_module_comment",
+  deleteCommentMethod: "setu.api.module.delete_module_comment",
   key: moduleActivityKey,
   dataKeys: (name, project) => [
     moduleKey(name),

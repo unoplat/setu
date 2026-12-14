@@ -35,6 +35,7 @@ const FIELD_LABELS: Record<TaskFilterField, string> = {
   project: "Project",
   milestone: "Milestone",
   priority: "Priority",
+  type: "Type",
   assignee: "Assignee",
   tag: "Tag",
 }

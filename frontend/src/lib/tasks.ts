@@ -1,6 +1,13 @@
 import * as React from "react"
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
+import { format } from "date-fns"
 import type { FrappeError } from "frappe-react-sdk"
+import {
+  BookmarkIcon,
+  BugIcon,
+  SquareCheckIcon,
+  type LucideIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import type {
@@ -27,6 +34,8 @@ export interface TaskSummary {
   subject: string
   status: string
   priority: string | null
+  /** ERPNext's Task.type as Envision shows it: blank or unknown reads "Task". */
+  type: TaskType
   /** Dates, or datetimes on ERPNext versions that store one. */
   exp_start_date: string | null
   exp_end_date: string | null
@@ -86,6 +95,9 @@ export interface MyTask extends TaskSummary {
   project_name: string
   milestone_subject: string | null
   module_name: string | null
+  /** When its Status last changed (ISO datetime with offset), from its
+   *  tracked changes, else its last change of any kind. */
+  status_since: string | null
 }
 
 export const MY_TASKS_KEY = queryKeys.tasks.mine
@@ -320,6 +332,8 @@ export interface TaskDetail {
   /** ERPNext's Status, Overdue and Cancelled included. */
   status: string
   priority: string | null
+  /** Story, Task or Bug (setu.api.task.TASK_TYPES); never blank. */
+  type: TaskType
   /** ISO days, not the Task's datetimes. */
   start_date: string | null
   due_date: string | null
@@ -334,6 +348,11 @@ export interface TaskDetail {
   tags: string[]
   /** True when this Task or any ancestor is tagged github or actively linked. */
   requires_public_images?: boolean
+  /**
+   * The linked Issue's body uses formatting Envision can't keep, so the
+   * description may only be edited on GitHub (setu.api.task.description_edit_on_github).
+   */
+  description_edit_on_github?: boolean
   project: string | null
   project_name: string | null
   /** The Task it is a Subtask of, or null. */
@@ -410,6 +429,43 @@ export function isTaskPriority(value: unknown): value is TaskPriority {
   return TASK_PRIORITIES.some((priority) => priority === value)
 }
 
+/**
+ * The Task Types Envision offers, on ERPNext's own Task.type
+ * (setu.api.task.TASK_TYPES), in the picker's order. Every Task is one of
+ * them: the server reads a blank or unknown type as Task.
+ */
+export const TASK_TYPES = ["Story", "Task", "Bug"] as const
+
+export type TaskType = (typeof TASK_TYPES)[number]
+
+export const DEFAULT_TASK_TYPE: TaskType = "Task"
+
+export function isTaskType(value: unknown): value is TaskType {
+  return TASK_TYPES.some((type) => type === value)
+}
+
+/** A type from anything sent: blank or unknown is a Task. */
+export function taskTypeOf(value: unknown): TaskType {
+  return isTaskType(value) ? value : DEFAULT_TASK_TYPE
+}
+
+/**
+ * Each type's one quiet icon, the way Status has its dot and Priority its
+ * flag: a Task keeps the Task chip's check, a Story a bookmark, a Bug a bug.
+ */
+export const TASK_TYPE_ICON: Record<TaskType, LucideIcon> = {
+  Story: BookmarkIcon,
+  Task: SquareCheckIcon,
+  Bug: BugIcon,
+}
+
+/** Restrained colours: only a Bug takes the warning red. */
+export const TASK_TYPE_CLASS: Record<TaskType, string> = {
+  Story: "text-success",
+  Task: "text-sidebar-primary",
+  Bug: "text-destructive",
+}
+
 /** Paper colours only the priorities that ask for attention. */
 export const PRIORITY_CLASS: Record<TaskPriority, string> = {
   Urgent: "text-destructive",
@@ -478,6 +534,7 @@ export const BOARD_PALETTE: KanbanPaletteSwatch[] = [
 export interface TaskCardData {
   id: string
   title: string
+  type: TaskType
   priority: TaskPriority | null
   overdue: boolean
   /** ISO days. */
@@ -498,6 +555,23 @@ export interface TaskCardLookups {
 
 export const TASK_CARD_RENDERER_ID = "task-card"
 
+/**
+ * Whether a Task is late: past its due date and not Completed or Cancelled.
+ * Read from the due date, not only ERPNext's Overdue status, because Envision
+ * keeps a Task that is In Progress, in Review or Blocked in its column past
+ * its due date (setu.api.task.EnvisionTask.update_status); only a Todo Task
+ * becomes Overdue.
+ */
+export function isTaskOverdue(
+  status: string,
+  dueDate: string | null | undefined,
+  today = format(new Date(), "yyyy-MM-dd")
+): boolean {
+  if (status === "Overdue") return true
+  if (status === "Completed" || status === "Cancelled") return false
+  return Boolean(dueDate) && dueDate!.slice(0, 10) < today
+}
+
 function isoDay(value: string | null): string | null {
   return value ? value.slice(0, 10) : null
 }
@@ -507,10 +581,11 @@ function taskCard(task: TaskSummary, lookups: TaskCardLookups): KanbanItem {
   const data: TaskCardData = {
     id: task.name,
     title: task.subject,
+    type: taskTypeOf(task.type),
     priority: TASK_PRIORITIES.find((p) => p === task.priority) ?? null,
-    // Overdue is ERPNext's flag for an open Task past its due date, not a
-    // column of its own, so the Card carries it instead.
-    overdue: task.status === "Overdue",
+    // Late is not a column of its own: the Card carries it, whatever column
+    // the Task is in.
+    overdue: isTaskOverdue(task.status, task.exp_end_date),
     startDate: isoDay(task.exp_start_date),
     dueDate: isoDay(task.exp_end_date),
     milestone: task.envision_milestone
@@ -692,6 +767,132 @@ export function useMoveTask<T extends TaskSummary>(listKey: QueryKey) {
     [call, queryClient, listKey]
   )
 }
+
+/**
+ * One field edited in place on a Task's row (Paper 09n–09p and the mobile
+ * Subtasks list), as setu.api.task.update_task takes it. Only what is sent
+ * changes; `due_date: ""` clears it and `assignees: []` unassigns everyone.
+ */
+export interface TaskFieldPatch {
+  status?: BoardStatus
+  priority?: TaskPriority
+  /** "YYYY-MM-DD", or "" to clear. */
+  due_date?: string
+  /** Everyone assigned, as user ids. */
+  assignees?: string[]
+}
+
+function applyFieldPatch<T extends TaskSummary>(
+  task: T,
+  patch: TaskFieldPatch
+): T {
+  return {
+    ...task,
+    ...(patch.status !== undefined && { status: patch.status }),
+    ...(patch.priority !== undefined && { priority: patch.priority }),
+    ...(patch.due_date !== undefined && {
+      exp_end_date: patch.due_date || null,
+    }),
+    ...(patch.assignees !== undefined && { assignees: patch.assignees }),
+  }
+}
+
+/**
+ * Saves fields of one Task listed under `listKey`: shown at once, saved, and
+ * taken back if the save fails, as useMoveTask does for a drag.
+ *
+ * - Saves to one Task run one after another (a mutation `scope`), so two
+ *   quick edits, each sending the whole assignee list, land in order.
+ * - The cache is patched before anything is awaited, so a second click
+ *   builds on the first.
+ * - A failure puts back only the fields it changed, and only where they
+ *   still hold what it set; a later save that worked stays.
+ * - The list is refetched when the last save on it settles (TkDodo,
+ *   "Concurrent Optimistic Updates").
+ * Resolves to whether it was saved.
+ */
+/** `listKey` must keep its identity across renders (memoize it). */
+export function useUpdateTaskField<T extends TaskSummary>(listKey: QueryKey) {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  return React.useCallback(
+    async (task: T, patch: TaskFieldPatch): Promise<boolean> => {
+      const mutationKey = ["tasks", "update", ...listKey]
+      const before = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      queryClient.setQueryData<T[]>(listKey, (current) =>
+        current?.map((t) =>
+          t.name === task.name ? applyFieldPatch(t, patch) : t
+        )
+      )
+      const patched = queryClient
+        .getQueryData<T[]>(listKey)
+        ?.find((t) => t.name === task.name)
+      void queryClient.cancelQueries({ queryKey: listKey })
+      try {
+        await queryClient
+          .getMutationCache()
+          .build(queryClient, {
+            mutationKey,
+            scope: { id: `task:${task.name}` },
+            mutationFn: () =>
+              call.post<{ message: TaskDetail }>("setu.api.task.update_task", {
+                name: task.name,
+                ...patch,
+              }),
+          })
+          .execute(undefined)
+        if (patch.status !== undefined || patch.due_date !== undefined) {
+          void queryClient.invalidateQueries(milestoneProgressFilter)
+        }
+        void queryClient.invalidateQueries({ queryKey: taskKey(task.name) })
+        void queryClient.invalidateQueries({
+          queryKey: taskActivityKey(task.name),
+        })
+        return true
+      } catch (error) {
+        if (before && patched) {
+          const fields = PATCH_FIELDS.filter(
+            (field) => field.patch in patch
+          ).map((field) => field.task)
+          queryClient.setQueryData<T[]>(listKey, (current) =>
+            current?.map((t) => {
+              if (t.name !== task.name) return t
+              const restored = { ...t }
+              for (const field of fields) {
+                if (t[field] === patched[field]) {
+                  Object.assign(restored, { [field]: before[field] })
+                }
+              }
+              return restored
+            })
+          )
+        }
+        toast.error(`“${task.subject}” could not be saved`, {
+          description: frappeErrorMessage(error as FrappeError),
+        })
+        return false
+      } finally {
+        if (queryClient.isMutating({ mutationKey, exact: true }) === 0) {
+          void queryClient.invalidateQueries({ queryKey: listKey })
+        }
+      }
+    },
+    [call, queryClient, listKey]
+  )
+}
+
+/** Each patch field and the TaskSummary field it changes. */
+const PATCH_FIELDS = [
+  { patch: "status", task: "status" },
+  { patch: "priority", task: "priority" },
+  { patch: "due_date", task: "exp_end_date" },
+  { patch: "assignees", task: "assignees" },
+] as const satisfies readonly {
+  patch: keyof TaskFieldPatch
+  task: keyof TaskSummary
+}[]
 
 /** What the user last did to a section, and whether it was empty then. */
 export interface SectionOverride {

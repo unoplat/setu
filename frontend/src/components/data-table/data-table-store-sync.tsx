@@ -62,6 +62,7 @@ export function useDataTableStoreSync() {
     rowSelection,
     pagination,
     syncPagination,
+    fixedPageSize,
   } = useDataTable()
   const { setFilters } = useFilterActions()
 
@@ -186,11 +187,13 @@ export function useDataTableStoreSync() {
     if (!context || !syncPagination) return
     if (isInitialMount.current) return
 
-    const next = toUrlPagination(pagination)
     const last = lastSentPaginationRef.current
+    const next = toUrlPagination(pagination)
+    // A fixed size is never written, so the size the URL holds stays.
+    if (fixedPageSize) next.size = last.size
     if (next.page === last.page && next.size === last.size) return
 
     lastSentPaginationRef.current = next
     setFilters(next)
-  }, [pagination, syncPagination, context, setFilters])
+  }, [pagination, syncPagination, fixedPageSize, context, setFilters])
 }

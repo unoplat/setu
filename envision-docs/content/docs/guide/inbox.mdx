@@ -1,0 +1,87 @@
+---
+title: Inbox
+description: Catch up on tasks assigned to you and comments that mention you, across all your projects.
+icon: Inbox
+---
+
+The Inbox collects your task assignments and comment @mentions across all projects.
+
+Open it from **Inbox** in the sidebar, or press <Kbd>G</Kbd> then <Kbd>I</Kbd>. Unread counts (records with unread items) appear on **Inbox** in the sidebar and phone tab, updating live without reload.
+
+## What's in a row
+
+Each row is one notification showing:
+
+- Who triggered it (photo or initials) and when.
+- The related task, milestone, module, link, or project, with a tag (**Assignment**, **@ you**, or other type).
+- What happened, plus a comment excerpt for mentions.
+- Record status (if any) and kind (e.g., *Open · Task*).
+
+Unread rows show a blue dot and highlighted background.
+
+<Screenshot
+  src="/screenshots/guide/inbox-list.webp"
+  alt="Inbox: 'Assignments and mentions across your projects', Mark all read, filter chips All, Assigned, Mentions and Unread only, an All projects menu, and two read notifications, an @you mention and an Assignment."
+  caption="Inbox collects assignments and mentions across projects. (Capture predates project grouping.)"
+/>
+
+## Grouped by project <Since dev />
+
+On development builds from 0.10.0-dev.13, notifications group under project headers, newest first (both projects and notifications inside them). Each header shows total and new counts (e.g., *2 new*). Unlinked notifications appear under **No project** at the end.
+
+Select a header to fold it, or use **Collapse all** / **Expand all** when multiple projects appear. Select **Load more** at the bottom for older notifications.
+
+## Filter the Inbox
+
+- **All**, **Assigned**, **Mentions**: filter by type. Each chip shows unread record counts for that type.
+- **Unread only**: hide read items.
+- **All projects** (right menu): filter to one project.
+
+Filters persist while you open a notification and return, and reset on page reload.
+
+<Screenshot
+  src="/screenshots/guide/inbox-project-filter.webp"
+  alt="Inbox with the All projects menu open, listing All projects and four projects."
+  caption="Filter the Inbox to one project."
+/>
+
+## Open a notification
+
+Select a row to open its record:
+
+- **Mentions**: scrolls to and highlights the comment. <Since dev />
+- **Deleted records**: shows **Deleted item** and can't be opened.
+
+## Mark notifications as read
+
+Opening a record from anywhere (Inbox, board, search, or link) automatically marks all your notifications on that record read.
+
+To mark read without opening:
+
+- **One record**: hover and select **Read** (always visible on touch screens). Marks all notifications on that record read.
+- **Everything**: select **Mark all read** at the top.
+
+<Callout title="Mark all read follows the project menu">
+With a project selected in **All projects**, **Mark all read** marks only that project's notifications read. The **All**, **Assigned**, and **Mentions** chips don't limit it.
+</Callout>
+
+Read state syncs across your other open tabs.
+
+## When the Inbox is empty
+
+Empty inbox: **You're all caught up**. Everything hidden by filters: **Nothing matches these filters** (switch type or project, or turn off **Unread only**).
+
+<Screenshot
+  src="/screenshots/guide/inbox-empty-phone.webp"
+  alt="Phone Inbox empty state: a bell icon, 'You're all caught up' and 'When someone assigns you a task or mentions you in a comment, it shows up here.'"
+  caption="An empty Inbox means you're all caught up."
+  device="phone"
+/>
+
+## Related
+
+<Cards>
+  <Card title="Comments and activity" href="/docs/guide/comments-and-activity" description="Reply, quote and @mention people on a task." />
+  <Card title="My tasks" href="/docs/guide/my-tasks" description="Every task assigned to you, as a board or list." />
+  <Card title="Envision on your phone" href="/docs/guide/mobile" description="The tab bar, sheets and search on a phone." />
+</Cards>

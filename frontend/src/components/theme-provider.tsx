@@ -22,6 +22,12 @@ type ThemeProviderState = {
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
 const THEME_VALUES: Theme[] = ["dark", "light", "system"]
+// --background in index.css; the same colors as the theme-color tags in
+// index.html, which color the browser and installed app's bar.
+const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: "#ffffff",
+  dark: "#09090b",
+}
 
 const ThemeProviderContext = React.createContext<
   ThemeProviderState | undefined
@@ -113,6 +119,15 @@ export function ThemeProvider({
 
     if (restoreTransitions) {
       restoreTransitions()
+    }
+
+    // index.html has one theme-color per system scheme. Both follow the
+    // applied theme, so a theme picked in the app also colors the bar.
+    const themeColor = THEME_COLORS[resolvedTheme]
+    for (const meta of document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    )) {
+      meta.content = themeColor
     }
   }, [resolvedTheme, disableTransitionOnChange])
 

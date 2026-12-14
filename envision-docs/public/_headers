@@ -1,0 +1,4 @@
+# Merged by Nitro into .output/public/_headers (Cloudflare Workers static assets).
+# The prerendered search index has no file extension, so give it a content type.
+/api/search
+  content-type: application/json; charset=utf-8

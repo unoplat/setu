@@ -25,6 +25,14 @@ export interface ActivityEntry {
   owner: string
   /** ISO datetime with its offset. */
   creation: string
+  /** ISO datetime of the last edit on a comment. */
+  modified?: string
+  /** Whether a comment was edited after it was posted. */
+  edited?: boolean
+  /** Whether the signed-in user may edit this comment in Envision. */
+  can_edit?: boolean
+  /** Whether the signed-in user may delete this comment in Envision. */
+  can_delete?: boolean
   /**
    * A comment's HTML (sanitised by Frappe when it was saved), an event's
    * plain text, or the labels a change touched. Absent on "created".
@@ -46,6 +54,11 @@ export interface ActivityGitHub {
   author_login: string | null
   /** The comment on GitHub, once it exists there. */
   url: string | null
+  /**
+   * GitHub's copy uses formatting Envision can't keep, so it may only be
+   * edited there while the Task still syncs (setu.github.convert.blocks_edit).
+   */
+  edit_on_github?: boolean
 }
 
 /**

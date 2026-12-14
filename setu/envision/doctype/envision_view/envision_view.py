@@ -15,7 +15,7 @@ from setu.access import has_envision_access
 # and they alone may filter by project, since a project's board shows one.
 
 # The Task fields a view can filter on, each holding the values it accepts.
-FILTER_FIELDS = ("milestone", "priority", "assignee", "tag", "project")
+FILTER_FIELDS = ("milestone", "priority", "type", "assignee", "tag", "project")
 
 
 class EnvisionView(Document):

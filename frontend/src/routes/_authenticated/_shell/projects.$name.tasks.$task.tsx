@@ -4,11 +4,16 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { type PublishTarget } from "@/components/github/publish-dialog"
+import { type StopSyncTarget } from "@/components/github/stop-sync-dialog"
 import { useGitHubTagConfirm } from "@/components/github/use-github-tag-confirm"
 import { ProjectHeader } from "@/components/project-header"
 import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
-import { prepareTask, taskValues } from "@/components/tasks/form"
+import {
+  prepareTask,
+  taskValues,
+  type TaskValues,
+} from "@/components/tasks/form"
 import { TaskActions } from "@/components/tasks/task-actions"
 import {
   TaskActivityLog,
@@ -18,11 +23,17 @@ import {
 import { TaskGitHubPanel } from "@/components/tasks/task-github"
 import { SubtasksSection } from "@/components/tasks/subtasks-section"
 import { TaskForm } from "@/components/tasks/task-form"
-import { useAutosaveForm } from "@/lib/autosave"
+import { refusedReason, toastRefusal, useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
-import { hasGitHubTag, taskGitHubKey, useTaskGitHub } from "@/lib/github"
+import {
+  hasSyncTag,
+  isActiveLink,
+  syncTagUnavailable,
+  taskGitHubKey,
+  useTaskGitHub,
+} from "@/lib/github"
 import { useMarkRecordRead } from "@/lib/inbox"
 import { milestoneProgressFilter } from "@/lib/milestones"
 import {
@@ -47,6 +58,25 @@ export const Route = createFileRoute(
 )({
   component: TaskPage,
 })
+
+/** The fields typed into: a refused one keeps the text. */
+const TASK_TYPED: (keyof TaskValues)[] = ["subject", "description"]
+
+/** The fields as the page names them, for the toast a refusal shows. */
+const TASK_LABELS: Record<keyof TaskValues, string> = {
+  subject: "Title",
+  description: "Description",
+  start_date: "Start date",
+  due_date: "Due date",
+  status: "Status",
+  priority: "Priority",
+  type: "Type",
+  assignees: "Assignees",
+  milestone: "Milestone",
+  module: "Module",
+  tags: "Tags",
+  parent_task: "Parent",
+}
 
 function TaskPage() {
   const { name, task: taskName } = Route.useParams()
@@ -123,9 +153,17 @@ function TaskScreen({
     // Saving the description stores and prunes its images, so it waits for
     // its Save button.
     manual: ["description"],
+    typed: TASK_TYPED,
+    onRefused: toastRefusal(TASK_LABELS, TASK_TYPED),
     prepare: prepareTask,
     save: async (changes) => {
-      const response = await update.call({ name: task.name, ...changes })
+      // The form's `type` is update_task's `task_type`, which shadows no builtin.
+      const { type, ...rest } = changes
+      const response = await update.call({
+        name: task.name,
+        ...rest,
+        ...(type !== undefined && { task_type: type }),
+      })
       await replaceTask(response.message)
       // The Board shows every property; a milestone's progress follows its
       // Tasks' Statuses; the timeline logs the change; a new tag joins the
@@ -157,7 +195,7 @@ function TaskScreen({
   const publicImagesOnly = Boolean(
     task.requires_public_images ||
     github.data?.message.requires_public_images ||
-    hasGitHubTag(liveTags) ||
+    hasSyncTag(liveTags) ||
     liveParentGitHub.data?.message.requires_public_images
   )
 
@@ -179,8 +217,25 @@ function TaskScreen({
       subtasks: projectTasks ? descendantsOf(projectTasks, task.name).size : 0,
     }
   }, [github.data, projectTasks, task.name, task.status])
-  const { confirmTags, dialog: publishDialog } =
-    useGitHubTagConfirm(publishTarget)
+  // Removing the last sync label from a linked Task unlinks it and its
+  // Subtasks for good (components/github/stop-sync-dialog), so it asks first.
+  const stopSyncTarget = React.useMemo<StopSyncTarget | null>(() => {
+    const link = github.data?.message.link
+    if (!link || !isActiveLink(link.state)) return null
+    return {
+      issueNumber: link.issue_number,
+      subtasks: projectTasks ? descendantsOf(projectTasks, task.name).size : 0,
+    }
+  }, [github.data, projectTasks, task.name])
+  const { confirmTags, dialog: publishDialog } = useGitHubTagConfirm(
+    publishTarget,
+    { stopSync: stopSyncTarget }
+  )
+  const githubView = github.data?.message
+  const tagUnavailableReason = React.useCallback(
+    (tag: string) => syncTagUnavailable(tag, githubView),
+    [githubView]
+  )
 
   // Every Task this page opens has a Board column, Cancelled included
   // (setu.api.task.task_doc refuses templates), so it is edited as any other.
@@ -246,9 +301,12 @@ function TaskScreen({
             project={project}
             listeners={autosave.listeners}
             confirmTags={confirmTags}
+            tagUnavailableReason={tagUnavailableReason}
             descriptionSave={{
               dirty: autosave.manualPending,
-              error: autosave.manualPending ? autosave.failure : null,
+              error: autosave.manualPending
+                ? (autosave.fieldErrors.description ?? null)
+                : null,
               onSave: autosave.saveAll,
               onDiscard: autosave.discard,
             }}
@@ -258,6 +316,7 @@ function TaskScreen({
                 ? (choice) => autosave.resolveConflicts(choice, ["description"])
                 : null
             }
+            fieldErrors={autosave.fieldErrors}
             indicator={
               <SaveIndicator
                 status={autosave.status}
@@ -287,7 +346,9 @@ function TaskScreen({
       <UnsavedEditsDialog
         leaving={autosave.leaving}
         record={task.subject}
-        reason={autosave.error}
+        reason={
+          autosave.error ?? refusedReason(autosave.fieldErrors, TASK_TYPED)
+        }
         saving={autosave.status === "saving"}
         conflict={autosave.status === "conflict"}
         description={autosave.manualPending}

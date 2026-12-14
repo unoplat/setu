@@ -21,6 +21,9 @@
   "issue_node_id",
   "issue_number",
   "issue_url",
+  "section_inbound",
+  "inbound_lossy",
+  "inbound_dropped",
   "section_timing",
   "create_requested_at",
   "last_synced_at"
@@ -129,6 +132,26 @@
    "read_only": 1
   },
   {
+   "fieldname": "section_inbound",
+   "fieldtype": "Section Break",
+   "label": "Last copy from GitHub"
+  },
+  {
+   "default": "0",
+   "description": "Set when GitHub's last Issue body uses formatting Envision can't keep (setu.github.convert.blocks_edit). Envision then refuses edits: they would change it on GitHub.",
+   "fieldname": "inbound_lossy",
+   "fieldtype": "Check",
+   "label": "Edit On GitHub Only",
+   "read_only": 1
+  },
+  {
+   "description": "What the last conversion from GitHub could not carry, as setu.github.convert loss codes, one per line.",
+   "fieldname": "inbound_dropped",
+   "fieldtype": "Small Text",
+   "label": "Not Carried From GitHub",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_timing",
    "fieldtype": "Section Break",
    "label": "Timing"
@@ -150,7 +173,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 11:40:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision GitHub Issue Sync",

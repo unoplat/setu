@@ -3,6 +3,7 @@ import { FlagIcon, LayoutGridIcon, SquareCheckIcon } from "lucide-react"
 
 import { linkIconElement } from "@/lib/links"
 import type { ExcerptPart, RecordType, SearchResult } from "@/lib/search"
+import { TASK_TYPE_CLASS, TASK_TYPE_ICON, taskTypeOf } from "@/lib/tasks"
 
 // What the ⌘K dialog and phone Search draw alike.
 
@@ -12,8 +13,18 @@ const RECORD_ICONS: Record<Exclude<RecordType, "link">, React.ReactNode> = {
   milestone: <FlagIcon />,
 }
 
-/** A result's kind as an icon; a link wears its type's. */
+/**
+ * A result's kind as an icon; a link wears its type's, and a Task its Task
+ * type's (Story, Task or Bug), sized by the row like the others.
+ */
 export function RecordIcon({ result }: { result: SearchResult }) {
+  if (result.type === "task") {
+    const type = taskTypeOf(result.task_type)
+    const Icon = TASK_TYPE_ICON[type]
+    return (
+      <Icon aria-label={type} role="img" className={TASK_TYPE_CLASS[type]} />
+    )
+  }
   return (
     <>
       {result.type === "link"

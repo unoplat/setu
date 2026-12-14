@@ -63,7 +63,7 @@ export function NavMain({ items }: { items: readonly NavItem[] }) {
               </SidebarMenuButton>
               {/* The hint takes the slot while it is revealed; otherwise the
                   badge, if the item has one. */}
-              <SidebarMenuBadge hidden={!revealHints && !item.badge}>
+              <SidebarMenuBadge className="px-0" hidden={!revealHints && !item.badge}>
                 {revealHints ? (
                   <HotkeyHint command={item.command} />
                 ) : (

@@ -22,7 +22,7 @@ turn-on, because sync being off stored nothing from GitHub:
 2. Every Issue, open or closed, labelled or not, takes one branch: skipped, merged
    field by field into its link's Task, re-linked by marker, or, if it is open, imported
    as a new Task. A closed Issue with no link is not imported, and a closed ancestor
-   skips the whole branch below it. The ``github`` tag gates only Envision → GitHub.
+   skips the whole branch below it. An imported Task gets the ``origin-github`` label.
 3. Waiting pushes and creates are enqueued, and the backlog publishes.
 
 The route row is the job's state. It looks again after every commit, so turning sync
@@ -591,6 +591,9 @@ def relink(route: dict, issue: IssueData, marker: str) -> None:
 		}
 	)
 	if name:
+		# Every active link's Task carries a sync label (setu.github.links).
+		if not links.has_sync_tag(task._user_tags):
+			links.add_sync_tag(marker, links.GITHUB_TAG)
 		inbound.queue_imported_parent(route["repository"], name, issue)
 		inbound.queue_imported_comments(route["repository"], name, issue)
 

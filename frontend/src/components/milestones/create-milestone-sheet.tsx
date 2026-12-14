@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { CreateSheetContent } from "@/components/app-ui/editor-panel"
 import { Sheet } from "@/components/ui/sheet"
 import { bindingKey, getBinding, useCommand, useScope } from "@/lib/commands"
-import { frappeErrorMessage } from "@/lib/frappe-error"
+import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
 import { useFrappePost } from "@/lib/frappe-query"
 import type { Milestone } from "@/lib/milestones"
 
@@ -200,7 +200,16 @@ export function CreateMilestoneSheet({
           project={project}
           projectName={projectName}
           expanded={expanded}
-          error={error ? frappeErrorMessage(error) : null}
+          error={
+            error && frappeExceptionType(error) !== "InvalidDates"
+              ? frappeErrorMessage(error)
+              : null
+          }
+          datesError={
+            error && frappeExceptionType(error) === "InvalidDates"
+              ? frappeErrorMessage(error)
+              : null
+          }
           onExpand={expand}
           onCollapse={collapse}
         />

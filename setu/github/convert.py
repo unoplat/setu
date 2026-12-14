@@ -1,22 +1,27 @@
-"""GitHub Issue body (Markdown) ↔ Envision Task description (editor HTML).
+"""GitHub Markdown ↔ Envision Task HTML, for Task descriptions and Task comments.
 
-docs/github-description-fidelity.md is the contract. In short:
+Only Tasks sync with GitHub, and the Task editor offers only what GitHub renders
+(frontend/src/components/create-project/description-extensions.ts,
+``githubExtensions``), so this is the one converter for Issue bodies and Issue
+comments. docs/github-description-fidelity.md is the contract. In short:
 
-- ``markdown_to_html`` renders an Issue body the way GitHub shows it in an
-  Issue (CommonMark plus tables, strikethrough and task lists; a newline is a
-  line break) into the markup Envision's description editor writes
-  (frontend/src/components/create-project/description-extensions.ts), then
-  through Frappe's sanitizer. Raw HTML is shown as text: only ``<br>`` and
-  ``<img>`` are rebuilt, from checked attributes. HTML comments, which GitHub
-  hides, are dropped.
-- ``html_to_markdown`` has markdownify write the editor's markup as Markdown.
-  Before that it reports formatting Markdown cannot hold and takes out
-  addresses GitHub readers cannot open; after, it renders the Markdown back
-  and compares the two, so anything markdownify escapes or nests differently
-  is reported as a conversion diagnostic.
+- ``markdown_to_html`` renders Markdown the way GitHub shows it in an Issue
+  (CommonMark plus tables, strikethrough, task lists, alerts, footnotes and
+  math; a newline is a line break) into the markup the Task editor writes, then
+  through Frappe's sanitizer. Raw HTML is rebuilt from an allowlist of the tags
+  and attributes the editor holds (details, summary, ins, mark, sub, sup, kbd,
+  br, img, …); tags GitHub would strip are dropped, and the rest is reported.
+  HTML comments, which GitHub hides, are dropped and reported.
+- ``html_to_markdown`` has markdownify write the editor's markup as GitHub
+  Markdown, with raw HTML for what Markdown has no syntax for (``<ins>``,
+  ``<mark>``, ``<kbd>``, ``<details>``, sized images). Before that it reports
+  formatting GitHub cannot show and takes out addresses GitHub readers cannot
+  open; after, it renders the Markdown back and compares the two, so anything
+  markdownify escapes or nests differently is reported as a conversion
+  diagnostic.
 - Both report what they could not carry as ``dropped`` codes. ``lossy`` is set
-  when one of them changes what a reader sees. Sync uses the best-effort
-  conversion automatically, without a manual description choice.
+  when one of them changes what a reader sees. ``blocks_edit`` says whether an
+  inbound copy must only be edited on GitHub.
 - ``issue_body`` adds the integration marker and says whether the body differs
   from GitHub's at all.
 
@@ -27,39 +32,38 @@ GitHub, and inbound images keep GitHub's address instead of being downloaded.
 
 import hashlib
 import re
-from html import escape
+from collections.abc import Sequence
+from html import escape, unescape
 from typing import Literal, TypedDict
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from bs4.element import PageElement, PreformattedString
 from frappe.utils import sanitize_html
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
-from markdownify import ASTERISK, ATX, BACKSLASH, MarkdownConverter
+from markdown_it.utils import EnvType, OptionsDict
+from markdownify import ASTERISK, ATX, BACKSLASH, MarkdownConverter, abstract_inline_conversion
+from mdit_py_plugins.dollarmath import dollarmath_plugin
+from mdit_py_plugins.footnote import footnote_plugin
 
 LossCode = Literal[
 	# Envision → GitHub: formatting Markdown has no syntax for.
-	"underline",
-	"subscript",
-	"superscript",
-	"highlight",
 	"text_color",
 	"font",
 	"alignment",
 	"indent",
 	"line_height",
 	"text_direction",
-	"details",
 	"columns",
 	"table_header",
 	"table_span",
 	"table_cell_blocks",
 	"table_column_width",
-	"image_size",
 	"image_transform",
 	"task_list",
 	"mixed_list",
+	"alert",
 	"unsupported_element",
 	"roundtrip_mismatch",
 	"body_too_long",
@@ -69,16 +73,14 @@ LossCode = Literal[
 	# Either direction: addresses neither side can show.
 	"unsupported_url",
 	"inline_data_image",
+	# Either direction: text GitHub would show as math.
+	"math",
 	# GitHub → Envision.
 	"raw_html",
 	"html_comment",
-	"footnote",
-	"alert",
-	"math",
-	"heading_level",
-	"task_item_blocks",
+	"picture",
+	"summary_formatting",
 	"mixed_task_list",
-	"table_alignment",
 	"linked_image",
 	"sanitizer_removed",
 ]
@@ -112,32 +114,55 @@ MAX_BODY_LENGTH = 65536
 HIDDEN_LOSSES: frozenset[LossCode] = frozenset({"html_comment"})
 
 # GitHub shows a newline inside an Issue paragraph as a line break. Raw HTML is
-# parsed only so _neutralize_html can tell it from text; it is never rendered
-# as written.
-_markdown = MarkdownIt("commonmark", options_update={"html": True, "breaks": True}).enable(
-	["table", "strikethrough"]
+# never rendered as written: _rebuild_html keeps only allowlisted tags.
+_markdown = (
+	MarkdownIt(
+		"commonmark",
+		options_update={
+			"html": True,
+			"breaks": True,
+			"alerts": True,
+			"strikethrough_single_tilde": True,
+		},
+	)
+	.enable(["table", "strikethrough"])
+	.use(footnote_plugin, inline=False)
+	# GitHub's dollar math: "$5 and $10" is not math, and no blank lines in $$.
+	.use(
+		dollarmath_plugin,
+		allow_labels=False,
+		allow_space=False,
+		allow_digits=False,
+		allow_blank_lines=False,
+	)
 )
 
 # The marker's value is a Task name. ERPNext's default, TASK-.YYYY.-.#####, fits.
 _MARKER = re.compile(r"[ \t]*<!-- envision:([A-Za-z0-9_-]{8,64}) -->[ \t]*")
 _MARKER_VALUE = re.compile(r"[A-Za-z0-9_-]{8,64}")
-_RAW_SAFE = re.compile(r"<!--[\s\S]*?-->|<br\s*/?>|<img\b[^<>]*>", re.IGNORECASE)
-_HTML_TAG = re.compile(r"<[A-Za-z/!?]")
+# One raw HTML tag or comment, as markdown-it hands it over.
+_RAW_TAG = re.compile(
+	r"<!--[\s\S]*?-->|<(/?)([A-Za-z][A-Za-z0-9-]*)((?:[^<>\"']|\"[^\"]*\"|'[^']*')*)>",
+)
 _TASK_MARKER = re.compile(r"\[([ xX])\](?:[ \t]+|$)")
-_ALERT = re.compile(r"\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]", re.IGNORECASE)
-_FOOTNOTE = re.compile(r"\[\^[^\]\s]+\]")
-_FOOTNOTE_DEFINITION = re.compile(r"^ {0,3}\[\^[^\]\s]+\]:", re.MULTILINE)
-# GitHub's inline and block math. A lone "$5" or "$5 and $10" is not math.
+_ALERT_TYPES = frozenset({"note", "tip", "important", "warning", "caution"})
+# A footnote label GitHub reads as one: no spaces or brackets.
+# Text GitHub would read as inline or block math. A lone "$5" or "$5 and $10" is not.
 _MATH = re.compile(r"\$\$|(?<![\\$\w])\$(?=[^\s$])[^$\n]+?(?<=[^\s$\\])\$(?![\w$])")
+_FOOTNOTE_LABEL = re.compile(r"[^\s\[\]^]{1,64}")
+# encodeURIComponent's unescaped characters: the Katex node's attribute format.
+_URI_COMPONENT_SAFE = "-_.!~*'()"
 _WIDTH = re.compile(r"\d{1,5}%?")
+_HEIGHT = re.compile(r"\d{1,5}")
 _LANGUAGE = re.compile(r"[\w+#.-]{1,40}")
 _WHITESPACE = re.compile(r"\s+")
 _EDGES = re.compile(r"(\s*)(.*?)(\s*)", re.DOTALL)
 _SPACES = re.compile(r" {2,}")
 _BREAK_SPACES = re.compile(r" *\n *")
-# Line breaks and images in _canonical_inline: atoms, never merged or marked.
+# Line breaks and atoms (images, math, footnote references) in
+# _canonical_inline: never merged or marked.
 _BREAK = frozenset({"\x00br"})
-_IMAGE = frozenset({"\x00img"})
+_ATOM = frozenset({"\x00atom"})
 
 _HEADINGS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
 _BLOCK_TAGS = frozenset(
@@ -180,8 +205,9 @@ _VOID_TAGS = frozenset({"area", "br", "col", "hr", "img", "input", "wbr"})
 _PLAIN_LANGUAGES = frozenset({"plaintext", "plain", "text", "txt"})
 _BACKTICK_RUN = re.compile(r"`+")
 _DEFAULT_ALIGNMENTS = frozenset({"", "left", "start"})
-# What markdownify writes as GitHub Markdown, as the editor uses it. Labels
-# and inputs are a task item's checkbox, reported with its list.
+# What markdownify writes as GitHub Markdown (or GitHub's raw HTML), as the
+# editor uses it. Labels and inputs are a task item's checkbox. Desk's <u> is
+# written as <ins>, GitHub's underline.
 _SUPPORTED_TAGS = frozenset(
 	{
 		"a",
@@ -194,18 +220,27 @@ _SUPPORTED_TAGS = frozenset(
 		"del",
 		"div",
 		"em",
+		"details",
 		"hr",
 		"i",
 		"img",
 		"input",
+		"ins",
+		"kbd",
 		"label",
 		"li",
+		"mark",
 		"ol",
 		"p",
 		"pre",
 		"s",
+		"section",
 		"span",
+		"strike",
 		"strong",
+		"sub",
+		"summary",
+		"sup",
 		"table",
 		"tbody",
 		"td",
@@ -217,15 +252,6 @@ _SUPPORTED_TAGS = frozenset(
 		*_HEADINGS,
 	}
 )
-# Editor formatting Markdown has no syntax for; markdownify keeps the text.
-_TAG_LOSSES: dict[str, LossCode] = {
-	"details": "details",
-	"summary": "details",
-	"mark": "highlight",
-	"sub": "subscript",
-	"sup": "superscript",
-	"u": "underline",
-}
 _STYLED_BLOCKS = frozenset({"blockquote", "div", "li", "p", "td", "th", *_HEADINGS})
 _CLOSED_BY_BREAK = frozenset({"p", "li", "td", "th", *_HEADINGS})
 
@@ -305,6 +331,38 @@ def issue_body(
 	return {"body": body, "changed": changed, "lossy": _lossy(dropped), "dropped": dropped}
 
 
+# What an inbound copy cannot keep, so editing it in Envision would change it
+# on GitHub: edit it there instead.
+EDIT_BLOCKING_LOSSES: frozenset[LossCode] = frozenset(
+	{
+		"raw_html",
+		"html_comment",
+		"picture",
+		"summary_formatting",
+		"mixed_task_list",
+		"linked_image",
+		"unsupported_url",
+		"inline_data_image",
+		"sanitizer_removed",
+	}
+)
+
+
+def blocks_edit(dropped: Sequence[str] | None) -> bool:
+	"""Whether a copy converted from GitHub with these ``dropped`` codes must only
+	be edited on GitHub."""
+	return any(code in EDIT_BLOCKING_LOSSES for code in dropped or ())
+
+
+def inbound_loss(result: HtmlResult) -> dict[str, int | str | None]:
+	"""A sync row's record of GitHub's last copy (``inbound_lossy``,
+	``inbound_dropped``): whether Envision may edit it."""
+	return {
+		"inbound_lossy": int(blocks_edit(result["dropped"])),
+		"inbound_dropped": "\n".join(result["dropped"]) or None,
+	}
+
+
 def normalize_markdown(markdown: str | None) -> str:
 	"""An Issue body for comparison: no marker, LF endings, no trailing spaces."""
 	lines = strip_marker(_unify_newlines(markdown or "")).split("\n")
@@ -325,6 +383,14 @@ def normalize_html(html: str | None) -> str:
 
 def digest(text: str) -> str:
 	return hashlib.sha256(text.encode()).hexdigest()
+
+
+COMMENT_DISALLOWED_TAGS = ["form", "input", "button"]
+
+
+def sanitize_comment_html(html: str | None) -> str:
+	"""Match Frappe's Comment.validate sanitization."""
+	return sanitize_html(html or "", always_sanitize=True, disallowed_tags=COMMENT_DISALLOWED_TAGS)
 
 
 def html_digest(html: str | None) -> str:
@@ -360,10 +426,7 @@ def _render(markdown: str, dropped: list[LossCode]) -> str:
 	if not source.strip():
 		return ""
 	tokens = _markdown.parse(source)
-	if _FOOTNOTE_DEFINITION.search(source):
-		_flag(dropped, "footnote")
-	_note_extensions(tokens, dropped)
-	_neutralize_html(tokens, dropped)
+	_rebuild_raw_html(tokens, dropped)
 	_mark_task_items(tokens)
 	soup = BeautifulSoup(_markdown.renderer.render(tokens, _markdown.options, {}), "html.parser")
 	_to_editor_markup(soup, dropped)
@@ -371,77 +434,218 @@ def _render(markdown: str, dropped: list[LossCode]) -> str:
 	return str(soup).strip()
 
 
-def _note_extensions(tokens: list[Token], dropped: list[LossCode]) -> None:
-	# GitHub features CommonMark reads as plain text: the text survives, but
-	# GitHub shows something else, and escaping it on the way back would
-	# break it there.
-	for index, token in enumerate(tokens):
-		if token.type == "fence" and (token.info.split() or [""])[0].lower() == "math":
-			_flag(dropped, "math")
-		elif (
-			token.type == "blockquote_open"
-			and index + 2 < len(tokens)
-			and tokens[index + 2].type == "inline"
-			and _ALERT.match(tokens[index + 2].content)
-		):
-			_flag(dropped, "alert")
-		elif token.type == "inline" and token.children:
-			text = "".join(child.content if child.type == "text" else "\x00" for child in token.children)
-			if _FOOTNOTE.search(text):
-				_flag(dropped, "footnote")
-			if _MATH.search(text):
-				_flag(dropped, "math")
+# The editor's markup for GitHub's extensions, written by markdown-it's render
+# rules. Math: the package's Katex node keeps its formula URI-encoded under
+# data-rte-text (description-html.ts), and block math is a ```math code block,
+# which GitHub draws too. Footnotes: a reference and a section of definitions
+# (githubExtensions' FootnoteReference, Footnotes and Footnote).
 
 
-def _neutralize_html(tokens: list[Token], dropped: list[LossCode]) -> None:
+def _render_math_inline(self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType) -> str:
+	return _katex_tag(str(tokens[idx].content).strip())
+
+
+def _render_math_block(self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType) -> str:
+	latex = str(tokens[idx].content).strip("\n")
+	return f'<pre><code class="language-math">{escape(latex, quote=False)}</code></pre>\n'
+
+
+def _footnote_label(token: Token) -> str:
+	label = str((token.meta or {}).get("label") or "")
+	if not _FOOTNOTE_LABEL.fullmatch(label):
+		label = str(int((token.meta or {}).get("id", 0)) + 1)
+	return label
+
+
+def _render_footnote_ref(self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType) -> str:
+	label = escape(_footnote_label(tokens[idx]))
+	return f'<sup data-footnote-ref="{label}">{label}</sup>'
+
+
+def _render_footnote_block_open(
+	self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType
+) -> str:
+	return '<section data-footnotes="">\n'
+
+
+def _render_footnote_block_close(
+	self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType
+) -> str:
+	return "</section>\n"
+
+
+def _render_footnote_open(self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType) -> str:
+	return f'<div data-footnote="{escape(_footnote_label(tokens[idx]))}">'
+
+
+def _render_footnote_close(
+	self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType
+) -> str:
+	return "</div>\n"
+
+
+def _render_nothing(self, tokens: Sequence[Token], idx: int, options: OptionsDict, env: EnvType) -> str:
+	return ""
+
+
+for _rule, _function in (
+	("math_inline", _render_math_inline),
+	("math_inline_double", _render_math_inline),
+	("math_block", _render_math_block),
+	("math_block_label", _render_math_block),
+	("footnote_ref", _render_footnote_ref),
+	("footnote_block_open", _render_footnote_block_open),
+	("footnote_block_close", _render_footnote_block_close),
+	("footnote_open", _render_footnote_open),
+	("footnote_close", _render_footnote_close),
+	("footnote_anchor", _render_nothing),
+):
+	_markdown.add_render_rule(_rule, _function)
+
+
+def _katex_tag(latex: str) -> str:
+	return f'<span class="katex" data-rte-text="{escape(quote(latex, safe=_URI_COMPONENT_SAFE))}"></span>'
+
+
+# Raw HTML in a body, rebuilt from GitHub's allowlist as the editor holds it.
+# Each tag is rebuilt on its own (markdown-it hands over one tag at a time
+# inside a paragraph); BeautifulSoup balances them afterwards.
+
+# Tags the Task editor holds, with the attributes kept on each.
+_RAW_EDITOR_TAGS: dict[str, frozenset[str]] = {
+	**{
+		name: frozenset()
+		for name in (
+			"b",
+			"strong",
+			"i",
+			"em",
+			"s",
+			"del",
+			"strike",
+			"code",
+			"pre",
+			"ul",
+			"li",
+			"blockquote",
+			"hr",
+			"br",
+			"table",
+			"thead",
+			"tbody",
+			"tr",
+			"sub",
+			"sup",
+			"ins",
+			"mark",
+			"kbd",
+			"summary",
+			"p",
+			"div",
+			*_HEADINGS,
+		)
+	},
+	"a": frozenset({"href", "title"}),
+	"ol": frozenset({"start"}),
+	"td": frozenset({"align"}),
+	"th": frozenset({"align"}),
+	"details": frozenset({"open"}),
+	"img": frozenset({"src", "alt", "title", "width", "height", "align"}),
+}
+# Read as another editor tag.
+_RAW_RENAMES = {"tt": "code", "samp": "code"}
+# GitHub shows these, and the editor has nothing like them: their text stays,
+# but the copy is lossy.
+_RAW_LOST_TAGS = frozenset({"caption", "dd", "dl", "dt", "q", "rp", "rt", "ruby", "var"})
+# GFM's tagfilter: shown as the text it is.
+_RAW_FILTERED_TAGS = frozenset(
+	{"title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"}
+)
+# Paragraph and image alignment (``<p align="center">``) is lost on blocks.
+_RAW_ALIGNED_BLOCKS = frozenset({"p", "div", *_HEADINGS})
+
+
+def _rebuild_raw_html(tokens: list[Token], dropped: list[LossCode]) -> None:
 	for token in tokens:
 		if token.type == "html_block":
-			token.content = _raw_html(token.content, dropped, block=True)
+			token.content = _raw_html(token.content, dropped)
 		elif token.type == "inline" and token.children:
 			for child in token.children:
 				if child.type == "html_inline":
-					child.content = _raw_html(child.content, dropped, block=False)
+					child.content = _raw_html(child.content, dropped)
 
 
-def _raw_html(raw: str, dropped: list[LossCode], *, block: bool) -> str:
-	# Raw HTML from an Issue body, made safe: comments go, <br> and <img> are
-	# rebuilt from checked attributes, and everything else is shown as the
-	# text it is rather than interpreted.
+def _raw_html(raw: str, dropped: list[LossCode]) -> str:
 	parts: list[str] = []
 	position = 0
-	unsafe = False
-	for match in _RAW_SAFE.finditer(raw):
-		text = raw[position : match.start()]
-		unsafe = unsafe or bool(_HTML_TAG.search(text))
-		parts.append(escape(text, quote=False))
-		parts.append(_safe_tag(match.group(0), dropped))
+	for match in _RAW_TAG.finditer(raw):
+		parts.append(_raw_text(raw[position : match.start()]))
+		parts.append(_raw_tag(match, dropped))
 		position = match.end()
-	tail = raw[position:]
-	unsafe = unsafe or bool(_HTML_TAG.search(tail))
-	parts.append(escape(tail, quote=False))
-	if unsafe:
-		_flag(dropped, "raw_html")
-	html = "".join(parts)
-	if not block:
-		return html
-	html = html.strip()
-	if not html:
-		return ""
-	if unsafe:
-		html = html.replace("\n", "<br>")
-	return f"<p>{html}</p>\n"
+	parts.append(_raw_text(raw[position:]))
+	return "".join(parts)
 
 
-def _safe_tag(raw: str, dropped: list[LossCode]) -> str:
+def _raw_text(text: str) -> str:
+	# Text inside raw HTML is HTML source: its entities mean what they say.
+	return escape(unescape(text), quote=False)
+
+
+def _raw_tag(match: re.Match[str], dropped: list[LossCode]) -> str:
+	raw = match.group(0)
 	if raw.startswith("<!--"):
+		# Hidden on GitHub; the editor has nowhere to keep one, so an edit here
+		# would delete it there (blocks_edit).
 		_flag(dropped, "html_comment")
 		return ""
-	if raw[:3].lower() == "<br":
-		return "<br>"
-	image = BeautifulSoup(raw, "html.parser").find("img")
-	if not isinstance(image, Tag):
-		_flag(dropped, "raw_html")
+	closing, name = bool(match.group(1)), match.group(2).lower()
+	name = _RAW_RENAMES.get(name, name)
+	if name in _RAW_FILTERED_TAGS:
 		return escape(raw, quote=False)
+	if name in ("picture",):
+		_flag(dropped, "picture")
+		return ""
+	if name in _RAW_LOST_TAGS:
+		_flag(dropped, "raw_html")
+		return ""
+	allowed = _RAW_EDITOR_TAGS.get(name)
+	if allowed is None:
+		# GitHub strips tags outside its allowlist (<u>, <font>) and shows
+		# others as their text (<span>, <small>, <abbr>), as this does.
+		return ""
+	if closing:
+		return "" if name in _VOID_TAGS else f"</{name}>"
+	parsed = BeautifulSoup(f"<{name}{match.group(3)}>", "html.parser").find(name)
+	attributes: dict[str, str] = {}
+	if isinstance(parsed, Tag):
+		if name in _RAW_ALIGNED_BLOCKS and _attr(parsed, "align").strip().lower() not in _DEFAULT_ALIGNMENTS:
+			_flag(dropped, "raw_html")
+		if name in ("td", "th") and (
+			_attr(parsed, "colspan").strip() not in ("", "1")
+			or _attr(parsed, "rowspan").strip() not in ("", "1")
+		):
+			_flag(dropped, "raw_html")
+		if name == "img":
+			return _raw_image(parsed, dropped)
+		for attribute in sorted(allowed):
+			if not parsed.has_attr(attribute):
+				continue
+			value = _attr(parsed, attribute).strip()
+			if attribute in ("align",):
+				value = value.lower()
+				if value not in ("left", "center", "right"):
+					continue
+			elif attribute == "start" and not value.isdigit():
+				continue
+			attributes[attribute] = value
+	values = "".join(
+		f' {attribute}="{escape(value)}"' if value or attribute != "open" else " open"
+		for attribute, value in attributes.items()
+	)
+	return f"<{name}{values}>"
+
+
+def _raw_image(image: Tag, dropped: list[LossCode]) -> str:
 	source = _attr(image, "src").strip()
 	scheme = _scheme(source)
 	if scheme not in ("http", "https"):
@@ -451,6 +655,9 @@ def _safe_tag(raw: str, dropped: list[LossCode]) -> str:
 	width = _attr(image, "width").strip()
 	if _WIDTH.fullmatch(width):
 		attributes["width"] = width
+	height = _attr(image, "height").strip()
+	if _HEIGHT.fullmatch(height):
+		attributes["height"] = height
 	align = _attr(image, "align").strip().lower()
 	if align in ("left", "right"):
 		attributes["align"] = align
@@ -462,7 +669,8 @@ def _safe_tag(raw: str, dropped: list[LossCode]) -> str:
 
 def _mark_task_items(tokens: list[Token]) -> None:
 	# GitHub task list items: "[ ] " or "[x] " opening a list item's first
-	# paragraph. The marker leaves the text; _to_editor_list reads the mark.
+	# paragraph, in any list. The marker leaves the text; _to_editor_list reads
+	# the mark.
 	for index in range(2, len(tokens)):
 		token = tokens[index]
 		if (
@@ -482,11 +690,19 @@ def _mark_task_items(tokens: list[Token]) -> None:
 
 
 def _to_editor_markup(soup: BeautifulSoup, dropped: list[LossCode]) -> None:
-	# All six heading levels survive unchanged; table cell alignment does not.
+	# Column alignment is the cell's align attribute, as GitHub writes it.
 	for cell in soup.find_all(["th", "td"]):
 		if isinstance(cell, Tag) and cell.has_attr("style"):
+			align = _style(cell).get("text-align", "")
 			del cell["style"]
-			_flag(dropped, "table_alignment")
+			if align in ("left", "center", "right"):
+				cell["align"] = align
+	for alert in soup.select("div.markdown-alert"):
+		if isinstance(alert, Tag):
+			_to_editor_alert(soup, alert)
+	for details in soup.find_all("details"):
+		if isinstance(details, Tag):
+			_to_editor_details(soup, details, dropped)
 	for link in soup.find_all("a"):
 		if isinstance(link, Tag):
 			_to_editor_link(link, dropped)
@@ -501,8 +717,70 @@ def _to_editor_markup(soup: BeautifulSoup, dropped: list[LossCode]) -> None:
 			_to_editor_list(soup, listing, dropped)
 
 
+def _to_editor_alert(soup: BeautifulSoup, alert: Tag) -> None:
+	# markdown-it's alert (<div class="markdown-alert markdown-alert-note">
+	# with a title paragraph) as the editor's blockquote with data-alert.
+	kind = next(
+		(
+			name.removeprefix("markdown-alert-")
+			for name in _classes(alert)
+			if name.removeprefix("markdown-alert-") in _ALERT_TYPES
+		),
+		"note",
+	)
+	title = alert.find("p", class_="markdown-alert-title", recursive=False)
+	if isinstance(title, Tag):
+		title.decompose()
+	alert.name = "blockquote"
+	if isinstance(alert.parent, BeautifulSoup):
+		alert.attrs = {"data-alert": kind}
+	else:
+		# GitHub draws an alert only at the top level; a nested one is a quote
+		# showing its marker as text.
+		alert.attrs = {}
+		first = next((child for child in alert.children if isinstance(child, Tag)), None)
+		if isinstance(first, Tag) and first.name == "p":
+			first.insert(0, NavigableString("\n"))
+			first.insert(0, soup.new_tag("br"))
+			first.insert(0, NavigableString(f"[!{kind.upper()}]"))
+		else:
+			marker = soup.new_tag("p")
+			marker.string = f"[!{kind.upper()}]"
+			alert.insert(0, marker)
+	# The editor's blockquote holds at least one block.
+	if not any(isinstance(child, Tag) or not _blank(child) for child in alert.children):
+		alert.append(soup.new_tag("p"))
+
+
+def _to_editor_details(soup: BeautifulSoup, details: Tag, dropped: list[LossCode]) -> None:
+	# The editor's Details node: a <summary> of plain text, then a
+	# <div data-type="detailsContent"> of blocks.
+	summary = details.find("summary", recursive=False)
+	content = soup.new_tag("div", attrs={"data-type": "detailsContent"})
+	for child in list(details.children):
+		if child is summary:
+			continue
+		content.append(child.extract())
+	if not isinstance(summary, Tag):
+		summary = soup.new_tag("summary")
+		summary.string = "Details"
+	elif summary.find(True) is not None:
+		_flag(dropped, "summary_formatting")
+		text = _WHITESPACE.sub(" ", summary.get_text()).strip()
+		summary.clear()
+		summary.string = text
+	if not any(isinstance(child, Tag) or not _blank(child) for child in content.children):
+		content.append(soup.new_tag("p"))
+	open_ = details.has_attr("open")
+	details.clear()
+	details.attrs = {"open": ""} if open_ else {}
+	details.append(summary)
+	details.append(content)
+
+
 def _to_editor_link(link: Tag, dropped: list[LossCode]) -> None:
-	# Addresses relative to the repository mean nothing on this site.
+	# Addresses relative to the repository mean nothing on this site. A
+	# footnote's own anchors are not links here.
 	address = _attr(link, "href").strip()
 	if _scheme(address) not in ("http", "https", "mailto"):
 		_flag(dropped, "unsupported_url")
@@ -523,6 +801,15 @@ def _strip_final_newline(code: Tag) -> None:
 		strings[-1].replace_with(NavigableString(str(strings[-1])[:-1]))
 
 
+# Where an image on its own is a block image rather than one in a line of text.
+_IMAGE_BLOCK_PARENTS = frozenset({"[document]", "blockquote", "details", "section"})
+
+
+def _block_div(tag: Tag) -> bool:
+	# A collapsed section's body and a footnote hold blocks, as the document does.
+	return tag.name == "div" and (tag.get("data-type") == "detailsContent" or tag.has_attr("data-footnote"))
+
+
 def _to_editor_image(soup: BeautifulSoup, image: Tag, dropped: list[LossCode]) -> None:
 	# The editor's two image nodes (Image-DK6hTABa.js in reactjs-tiptap-editor):
 	# a block image is <div class="image"><img></div>, an inline one
@@ -538,6 +825,9 @@ def _to_editor_image(soup: BeautifulSoup, image: Tag, dropped: list[LossCode]) -
 	width = _attr(image, "width")
 	if _WIDTH.fullmatch(width):
 		attributes["width"] = width
+	height = _attr(image, "height")
+	if _HEIGHT.fullmatch(height):
+		attributes["height"] = height
 	align = _attr(image, "align").lower()
 	if align in ("left", "right"):
 		attributes["align"] = align
@@ -553,24 +843,31 @@ def _to_editor_image(soup: BeautifulSoup, image: Tag, dropped: list[LossCode]) -
 		parent.replace_with(wrapper)
 		wrapper.append(image)
 		return
+	if isinstance(parent, Tag) and (parent.name in _IMAGE_BLOCK_PARENTS or _block_div(parent)):
+		image.wrap(soup.new_tag("div", attrs={"class": "image"}))
+		return
 	image["data-rte-inline"] = "true"
 	image.wrap(soup.new_tag("span", attrs={"class": "image"}))
 
 
 def _to_editor_list(soup: BeautifulSoup, listing: Tag, dropped: list[LossCode]) -> None:
-	# The editor's task lists hold only task items, and only bullets.
+	# The editor's task lists hold only task items, bulleted or numbered
+	# (githubExtensions' TaskList ``ordered``); a task item may hold any blocks.
 	items = [child for child in listing.children if isinstance(child, Tag) and child.name == "li"]
 	tasks = [item for item in items if item.has_attr("data-task")]
 	if not tasks:
 		return
-	if listing.name == "ol" or len(tasks) < len(items):
+	if len(tasks) < len(items):
 		_flag(dropped, "mixed_task_list")
 		for item in tasks:
 			_restore_task_text(item)
 		return
-	listing.attrs = {"class": "task-list", "data-type": "taskList"}
+	attributes = {"class": "task-list", "data-type": "taskList"}
+	if listing.name == "ol" and _attr(listing, "start") not in ("", "1"):
+		attributes["start"] = _attr(listing, "start")
+	listing.attrs = attributes
 	for item in items:
-		_to_editor_task_item(soup, item, dropped)
+		_to_editor_task_item(soup, item)
 
 
 def _restore_task_text(item: Tag) -> None:
@@ -581,10 +878,10 @@ def _restore_task_text(item: Tag) -> None:
 	target.insert(0, NavigableString(prefix))
 
 
-def _to_editor_task_item(soup: BeautifulSoup, item: Tag, dropped: list[LossCode]) -> None:
-	# TipTap's TaskItem: <li data-type="taskItem" data-checked> holding a
-	# checkbox label and a <div> of paragraphs. This editor does not nest
-	# task items (content "paragraph+"), so other blocks are reported.
+def _to_editor_task_item(soup: BeautifulSoup, item: Tag) -> None:
+	# TipTap's TaskItem (nested): <li data-type="taskItem" data-checked>
+	# holding a checkbox label and a <div> of a paragraph then any blocks. The
+	# state lives on data-checked: Frappe strips a comment's <input>.
 	checked = _attr(item, "data-task") == "true"
 	content = soup.new_tag("div")
 	paragraph: Tag | None = None
@@ -592,8 +889,6 @@ def _to_editor_task_item(soup: BeautifulSoup, item: Tag, dropped: list[LossCode]
 		child.extract()
 		if isinstance(child, Tag) and child.name in _BLOCK_TAGS:
 			paragraph = None
-			if child.name != "p":
-				_flag(dropped, "task_item_blocks")
 			content.append(child)
 		elif paragraph is not None:
 			paragraph.append(child)
@@ -604,6 +899,9 @@ def _to_editor_task_item(soup: BeautifulSoup, item: Tag, dropped: list[LossCode]
 	first = next((child for child in content.children if isinstance(child, Tag)), None)
 	if first is None or first.name != "p":
 		content.insert(0, soup.new_tag("p"))
+	else:
+		# A tight item's text ends with the newline before its nested list.
+		_strip_trailing_whitespace(first)
 	item.attrs = {
 		"class": "task-list-item",
 		"data-checked": "true" if checked else "false",
@@ -619,8 +917,20 @@ def _to_editor_task_item(soup: BeautifulSoup, item: Tag, dropped: list[LossCode]
 	item.append(content)
 
 
+def _strip_trailing_whitespace(paragraph: Tag) -> None:
+	last = paragraph.contents[-1] if paragraph.contents else None
+	if isinstance(last, NavigableString) and not isinstance(last, PreformattedString):
+		stripped = str(last).rstrip()
+		if stripped:
+			last.replace_with(NavigableString(stripped))
+		else:
+			last.extract()
+
+
 def _drop_layout_whitespace(soup: BeautifulSoup) -> None:
-	# The renderer's newlines between blocks; the editor ignores them.
+	# The renderer's newlines between blocks; the editor ignores them. Merge
+	# adjacent strings first (a removed alert title leaves two).
+	soup.smooth()
 	for text in list(soup.find_all(string=True)):
 		if (
 			not isinstance(text, NavigableString)
@@ -649,16 +959,16 @@ def _prepare(soup: BeautifulSoup, site_host: str | None, dropped: list[LossCode]
 		if not isinstance(tag, Tag):
 			continue
 		name = tag.name
-		loss = _TAG_LOSSES.get(name)
-		if loss:
-			_flag(dropped, loss)
-		elif name not in _SUPPORTED_TAGS:
+		if name == "u":
+			# Desk's underline: GitHub's is <ins>.
+			tag.name = name = "ins"
+		if name not in _SUPPORTED_TAGS:
 			_flag(dropped, "unsupported_element")
 		# An image's wrapper is centred by default; its size and float are
 		# checked on the image.
 		if name in _STYLED_BLOCKS and "image" not in _classes(tag):
 			_check_block_style(tag, dropped)
-		if name == "span":
+		if name in ("span", "mark"):
 			_check_inline_style(tag, dropped)
 		elif name == "div":
 			_check_div(tag, dropped)
@@ -666,11 +976,18 @@ def _prepare(soup: BeautifulSoup, site_host: str | None, dropped: list[LossCode]
 			_prepare_list(tag, dropped)
 		elif name == "table":
 			_check_table(tag, dropped)
+		elif name == "blockquote" and _alert_kind(tag):
+			# GitHub draws an alert only at the top level.
+			if any(isinstance(parent, Tag) and parent.name != "[document]" for parent in tag.parents):
+				_flag(dropped, "alert")
 		elif name == "a":
 			_prepare_link(tag, site_host, dropped)
 		elif name == "img":
 			_prepare_image(tag, site_host, dropped)
-	_check_math(soup, dropped)
+	# markdownify writes <kbd> as code; GitHub's <kbd> holds Markdown.
+	for key in soup.find_all("kbd"):
+		if isinstance(key, Tag):
+			key.name = "x-kbd"
 
 
 def _check_block_style(tag: Tag, dropped: list[LossCode]) -> None:
@@ -694,7 +1011,9 @@ def _check_block_style(tag: Tag, dropped: list[LossCode]) -> None:
 
 def _check_inline_style(span: Tag, dropped: list[LossCode]) -> None:
 	style = _style(span)
-	if any(name in style for name in ("color", "background-color", "background")):
+	if any(name in style for name in ("color", "background-color", "background")) or (
+		span.name == "mark" and _attr(span, "data-color")
+	):
 		_flag(dropped, "text_color")
 	if any(name in style for name in ("font-family", "font-size")):
 		_flag(dropped, "font")
@@ -712,12 +1031,12 @@ def _check_div(div: Tag, dropped: list[LossCode]) -> None:
 
 
 def _prepare_list(listing: Tag, dropped: list[LossCode]) -> None:
-	# markdownify writes no task list checkboxes. Desk's Quill writes every
-	# list as <ol>, marking each item; one holding only bullets becomes <ul>.
-	kind = _list_kind(listing)
-	if kind == "task":
-		_flag(dropped, "task_list")
+	# The editor's task lists are written as GitHub's ([ ] / [x]). Desk's
+	# Quill writes every list as <ol>, marking each item; one holding only
+	# bullets becomes <ul>, and its checklists are not carried.
+	if _attr(listing, "data-type") == "taskList":
 		return
+	kind = _list_kind(listing)
 	items = [child for child in listing.children if isinstance(child, Tag) and child.name == "li"]
 	marks = {_attr(item, "data-list") for item in items} - {""}
 	if {"checked", "unchecked"} & marks:
@@ -762,11 +1081,6 @@ def _prepare_link(link: Tag, site_host: str | None, dropped: list[LossCode]) -> 
 def _prepare_image(image: Tag, site_host: str | None, dropped: list[LossCode]) -> None:
 	if "true" in (_attr(image, "data-rte-flipx"), _attr(image, "data-rte-flipy")):
 		_flag(dropped, "image_transform")
-	# Markdown images have no size or float.
-	width = _attr(image, "width").strip()
-	align = _attr(image, "align").strip().lower()
-	if _WIDTH.fullmatch(width) or align in ("left", "right"):
-		_flag(dropped, "image_size")
 	address = _attr(image, "src").strip()
 	if not address or not _publishable(address, site_host, dropped, image=True):
 		image.replace_with(NavigableString(_attr(image, "alt")))
@@ -816,25 +1130,18 @@ def _drop_closing_breaks(soup: BeautifulSoup) -> None:
 			line_break.decompose()
 
 
-def _check_math(soup: BeautifulSoup, dropped: list[LossCode]) -> None:
-	# markdownify does not escape "$", and GitHub would show $…$ as math.
-	for text in soup.find_all(string=True):
-		if (
-			isinstance(text, NavigableString)
-			and not isinstance(text, PreformattedString)
-			and text.find_parent(["code", "pre"]) is None
-			and _MATH.search(str(text))
-		):
-			_flag(dropped, "math")
-			return
-
-
 class _Converter(MarkdownConverter):
-	"""markdownify, with a code fence longer than any backtick run in its code.
+	"""markdownify, writing the Task editor's GitHub nodes as GitHub writes them.
 
-	markdownify always fences with three backticks, so a line of ``` inside the
-	code would end the block early on GitHub. CommonMark closes a fence only on
-	a run at least as long as the one that opened it.
+	- A code fence is longer than any backtick run in its code: markdownify
+	  always fences with three backticks, so a line of ``` inside the code
+	  would end the block early on GitHub.
+	- Task items are ``[ ]``/``[x]`` items, alerts ``> [!NOTE]``, math
+	  ``$…$``, footnotes ``[^label]`` and their definitions.
+	- What Markdown has no syntax for is GitHub's raw HTML: ``<ins>``,
+	  ``<mark>``, ``<sub>``, ``<sup>``, ``<kbd>``, ``<details>`` and a sized or
+	  floated ``<img>``.
+	- Table columns keep their alignment (``:---:``).
 	"""
 
 	def convert_pre(self, el, text, parent_tags):
@@ -847,6 +1154,113 @@ class _Converter(MarkdownConverter):
 		opening, _, rest = markdown.partition("```")
 		body, _, closing = rest.rpartition("```")
 		return f"{opening}{fence}{body}{fence}{closing}"
+
+	def escape(self, text, parent_tags):
+		# markdownify does not escape "$"; GitHub would show $…$ as math.
+		text = super().escape(text, parent_tags)
+		if text and _MATH.search(text):
+			text = text.replace("$", "\\$")
+		return text
+
+	convert_ins = abstract_inline_conversion(lambda self: "<ins>")
+	convert_mark = abstract_inline_conversion(lambda self: "<mark>")
+	convert_sub = abstract_inline_conversion(lambda self: "<sub>")
+	convert_x_kbd = abstract_inline_conversion(lambda self: "<kbd>")
+	_convert_sup = abstract_inline_conversion(lambda self: "<sup>")
+
+	def convert_sup(self, el, text, parent_tags):
+		label = _attr(el, "data-footnote-ref")
+		if label:
+			return f"[^{label}]"
+		return self._convert_sup(el, text, parent_tags)
+
+	def convert_span(self, el, text, parent_tags):
+		if "katex" in _classes(el):
+			latex = _katex_latex(el).strip()
+			return f"${latex}$" if latex else ""
+		return text
+
+	def convert_li(self, el, text, parent_tags):
+		if _attr(el, "data-type") == "taskItem":
+			check = "[x]" if _attr(el, "data-checked") == "true" else "[ ]"
+			text = f"{check} {(text or '').strip()}"
+		return super().convert_li(el, text, parent_tags)
+
+	def convert_blockquote(self, el, text, parent_tags):
+		kind = _alert_kind(el)
+		# Only a top-level alert is one on GitHub (_prepare reports the rest).
+		if kind and not set(parent_tags) - {"[document]"}:
+			text = f"[!{kind.upper()}]\n\n{(text or '').strip()}"
+		return super().convert_blockquote(el, text, parent_tags)
+
+	def convert_summary(self, el, text, parent_tags):
+		# Written by convert_details, as plain text.
+		return ""
+
+	def convert_details(self, el, text, parent_tags):
+		summary = el.find("summary", recursive=False)
+		title = _WHITESPACE.sub(" ", summary.get_text()).strip() if isinstance(summary, Tag) else ""
+		opening = "<details open>" if el.has_attr("open") else "<details>"
+		body = (text or "").strip()
+		parts = [opening, f"<summary>{escape(title, quote=False)}</summary>"]
+		return "\n\n" + "\n".join(parts) + "\n\n" + (body + "\n\n" if body else "") + "</details>\n\n"
+
+	def convert_div(self, el, text, parent_tags):
+		label = _attr(el, "data-footnote")
+		if label and "_inline" not in parent_tags:
+			lines = (text or "").strip().split("\n")
+			rest = "\n".join(f"    {line}" if line else "" for line in lines[1:])
+			return f"\n\n[^{label}]: {lines[0]}" + (f"\n{rest}" if rest else "") + "\n\n"
+		return super().convert_div(el, text, parent_tags)
+
+	def convert_img(self, el, text, parent_tags):
+		sized = {
+			name: value
+			for name, value in (
+				("width", _attr(el, "width").strip()),
+				("height", _attr(el, "height").strip()),
+				("align", _attr(el, "align").strip().lower()),
+			)
+			if (name == "width" and _WIDTH.fullmatch(value))
+			or (name == "height" and _HEIGHT.fullmatch(value))
+			or (name == "align" and value in ("left", "right"))
+		}
+		if not sized:
+			return super().convert_img(el, text, parent_tags)
+		attributes = {"src": _attr(el, "src"), "alt": _attr(el, "alt")}
+		title = _attr(el, "title")
+		if title:
+			attributes["title"] = title
+		return _image_tag({**attributes, **sized})
+
+	def convert_tr(self, el, text, parent_tags):
+		markdown = super().convert_tr(el, text, parent_tags)
+		cells = [cell for cell in el.children if isinstance(cell, Tag) and cell.name in ("th", "td")]
+		aligns = [_cell_align(cell) for cell in cells]
+		# markdownify writes the delimiter row under the header row.
+		plain = "| " + " | ".join(["---"] * len(cells)) + " |"
+		if not any(aligns) or plain not in markdown:
+			return markdown
+		delimiter = "| " + " | ".join(_ALIGN_DELIMITERS[align] for align in aligns) + " |"
+		return markdown.replace(plain, delimiter, 1)
+
+
+_ALIGN_DELIMITERS = {"": "---", "left": ":---", "center": ":---:", "right": "---:"}
+
+
+def _cell_align(cell: Tag) -> str:
+	align = _attr(cell, "align").strip().lower()
+	return align if align in ("left", "center", "right") else ""
+
+
+def _alert_kind(tag: Tag) -> str:
+	kind = _attr(tag, "data-alert").strip().lower()
+	return kind if kind in _ALERT_TYPES else ""
+
+
+def _katex_latex(span: Tag) -> str:
+	# The package's Katex node keeps its formula URI-encoded.
+	return unquote(_attr(span, "data-rte-text") or _attr(span, "text"))
 
 
 def _fence_language(pre: Tag) -> str:
@@ -908,7 +1322,11 @@ def _canonical_html(html: str) -> list[str]:
 	# What a reader sees, in supported structure: the editor's wrappers
 	# (task item labels, list item paragraphs, image wrappers) and
 	# whitespace are not part of it.
-	return _canonical_blocks(BeautifulSoup(html, "html.parser"))
+	# GitHub lists footnote definitions at the end, wherever they were written.
+	blocks = _canonical_blocks(BeautifulSoup(html, "html.parser"))
+	return [block for block in blocks if not block.startswith("footnote[")] + [
+		block for block in blocks if block.startswith("footnote[")
+	]
 
 
 def _canonical_blocks(parent: Tag) -> list[str]:
@@ -933,7 +1351,7 @@ def _canonical_paragraph(nodes: list[PageElement], blocks: list[str]) -> None:
 
 def _canonical_block(tag: Tag) -> list[str]:
 	name = tag.name
-	if name in ("p", "summary") or (name == "div" and "image" in _classes(tag)):
+	if name == "p" or (name == "div" and "image" in _classes(tag)):
 		text = _canonical_inline(list(tag.children))
 		return ["p:" + text] if text else []
 	if name in _HEADINGS:
@@ -949,10 +1367,16 @@ def _canonical_block(tag: Tag) -> list[str]:
 			check = ("[x]" if _task_checked(item) else "[ ]") if kind == "task" else ""
 			inner = _canonical_blocks(container if isinstance(container, Tag) else item)
 			items.append(f"{check}({';'.join(inner)})")
-		label = f"ordered{_list_start(tag)}" if kind == "ordered" else kind
-		return [f"{label}({','.join(items)})"]
+		label = f"ordered{_list_start(tag)}" if tag.name == "ol" else "bullet"
+		return [f"{label}{kind if kind == 'task' else ''}({','.join(items)})"]
 	if name == "blockquote":
-		return [f"quote({';'.join(_canonical_blocks(tag))})"]
+		return [f"quote{_alert_kind(tag)}({';'.join(_canonical_blocks(tag))})"]
+	if name == "details":
+		return [f"details{'+' if tag.has_attr('open') else ''}({';'.join(_canonical_blocks(tag))})"]
+	if name == "summary":
+		return ["summary:" + _WHITESPACE.sub(" ", tag.get_text()).strip()]
+	if name == "div" and _attr(tag, "data-footnote"):
+		return [f"footnote[{_attr(tag, 'data-footnote')}]({';'.join(_canonical_blocks(tag))})"]
 	if name == "pre":
 		code = tag.find("code")
 		source = code if isinstance(code, Tag) else tag
@@ -966,7 +1390,8 @@ def _canonical_block(tag: Tag) -> list[str]:
 			if not (isinstance(row, Tag) and row.find_parent("table") is tag):
 				continue
 			cells = [
-				f"{cell.name}:" + "\n".join(block.removeprefix("p:") for block in _canonical_blocks(cell))
+				f"{cell.name}{_cell_align(cell)}:"
+				+ "\n".join(block.removeprefix("p:") for block in _canonical_blocks(cell))
 				for cell in row.children
 				if isinstance(cell, Tag) and cell.name in ("th", "td")
 			]
@@ -983,7 +1408,7 @@ def _canonical_inline(nodes: list[PageElement]) -> str:
 		_canonical_runs(node, frozenset(), runs)
 	merged: list[tuple[frozenset[str], str]] = []
 	for marks, text in runs:
-		if marks in (_BREAK, _IMAGE):
+		if marks in (_BREAK, _ATOM):
 			merged.append((marks, text))
 			continue
 		text = _WHITESPACE.sub(" ", text)
@@ -995,7 +1420,7 @@ def _canonical_inline(nodes: list[PageElement]) -> str:
 	for marks, text in merged:
 		if marks == _BREAK:
 			parts.append("\n")
-		elif marks == _IMAGE:
+		elif marks == _ATOM:
 			parts.append(f"\x00{text}\x00")
 		elif not marks:
 			parts.append(text)
@@ -1027,17 +1452,24 @@ def _canonical_runs(node: PageElement, marks: frozenset[str], runs: list[tuple[f
 		align = _attr(node, "align").lower()
 		runs.append(
 			(
-				_IMAGE,
+				_ATOM,
 				"|".join(
 					(
 						unquote(_attr(node, "src").strip()),
 						_WHITESPACE.sub(" ", _attr(node, "alt")).strip(),
 						_attr(node, "width") if _WIDTH.fullmatch(_attr(node, "width")) else "",
+						_attr(node, "height") if _HEIGHT.fullmatch(_attr(node, "height")) else "",
 						align if align in ("left", "right") else "",
 					)
 				),
 			)
 		)
+		return
+	if name == "span" and "katex" in _classes(node):
+		runs.append((_ATOM, "math|" + _katex_latex(node).strip()))
+		return
+	if name == "sup" and _attr(node, "data-footnote-ref"):
+		runs.append((_ATOM, "footnote|" + _attr(node, "data-footnote-ref")))
 		return
 	if name == "input":
 		return
@@ -1050,6 +1482,12 @@ def _canonical_runs(node: PageElement, marks: frozenset[str], runs: list[tuple[f
 		marks = marks | {"i"}
 	elif name in ("s", "del", "strike"):
 		marks = marks | {"s"}
+	elif name in ("ins", "u"):
+		marks = marks | {"ins"}
+	elif name in ("mark", "sub", "sup", "kbd"):
+		marks = marks | {name}
+	elif name == "x-kbd":
+		marks = marks | {"kbd"}
 	elif name == "a":
 		address = _attr(node, "href").strip()
 		# A link showing its own address reads as that address, which

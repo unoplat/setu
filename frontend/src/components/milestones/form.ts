@@ -36,8 +36,16 @@ export const createMilestoneFormOptions = formOptions({
 
 // Declared `string | undefined` rather than inferred, so a server message can
 // later be written into the same error map without a type clash.
+/** A milestone is a Task, whose subject is a 140-character field. */
+const MILESTONE_TITLE_MAX_LENGTH = 140
+
 export function validateMilestoneTitle(value: string): string | undefined {
-  return value.trim() ? undefined : "Give the milestone a title."
+  const title = value.trim()
+  if (!title) return "Give the milestone a title."
+  if (title.length > MILESTONE_TITLE_MAX_LENGTH) {
+    return `Title can be at most ${MILESTONE_TITLE_MAX_LENGTH} characters.`
+  }
+  return undefined
 }
 
 export function validateDueDate(value: string): string | undefined {

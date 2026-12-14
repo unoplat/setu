@@ -1,0 +1,99 @@
+---
+title: Finding your way around
+description: The sidebar, Home, project sections, search, dark mode, and switching between Envision and Frappe Desk.
+icon: Compass
+---
+
+Envision is a full-screen app navigated via the left sidebar and search.
+
+## The sidebar
+
+Top to bottom:
+
+- **Envision**: logo; opens the first page (Home, or **Projects** on v0.10.0).
+- **Search**: opens search (<Kbd>Ctrl</Kbd> + <Kbd>K</Kbd>, or <Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac).
+- **My tasks**: tasks assigned to you across projects; lists your saved views while open.
+- **My todos** <Since />: private todo lists, with open count.
+- **Inbox**: assignments and mentions, with unread count.
+- **Settings**: app settings, including keyboard shortcuts.
+- **Projects**: projects you can open; administrators also see **+** to create one.
+- **Submit feedback** <Since />: send bugs or ideas to Unoplat Support once [set up](/docs/admin/feedback-setup) (users who can configure it also see it beforehand as a setup shortcut).
+- **Your name**: opens the user menu.
+
+Collapse the sidebar to icons with the top sidebar button or <Kbd>Ctrl</Kbd> + <Kbd>B</Kbd> (<Kbd>⌘</Kbd> + <Kbd>B</Kbd> on Mac).
+
+<Callout title="A project is missing from the sidebar">
+The sidebar lists up to 50 **Open**, Envision-enabled projects you can access (**On hold**, **Completed**, and **Cancelled** projects are hidden). Ask an **Envision Administrator** to add you or verify it's [enabled for Envision](/docs/admin/enabling-projects).
+</Callout>
+
+### Go to a page with the keyboard
+
+Hold <Kbd>G</Kbd> to preview sidebar shortcuts. Press <Kbd>G</Kbd>, then:
+
+| Then press | To go to |
+| --- | --- |
+| <Kbd>P</Kbd> | Home, or **Projects** on v0.10.0 (command: **Go to Projects**) |
+| <Kbd>T</Kbd> | My tasks |
+| <Kbd>D</Kbd> | My todos |
+| <Kbd>I</Kbd> | Inbox |
+| <Kbd>S</Kbd> | Settings |
+
+Customize these in **Settings** → **Keyboard shortcuts** ([Keyboard shortcuts](/docs/keyboard-shortcuts)).
+
+## Home <Since dev />
+
+Development builds open on **Home**, showing **Inbox** and **My todos** cards, **Needs you** (overdue, due-soon, review, and blocked tasks by project), and **Milestones due** ([Home](/docs/guide/home)).
+
+On v0.10.0, the first page is **Projects**, listing projects you can open.
+
+## Project sections
+
+Select a project to open its board and list its sections:
+
+| Section | What's there |
+| --- | --- |
+| **Tasks** | The board ([The board](/docs/guide/board)). |
+| **Milestones** | Dated checkpoints with progress ([Milestones](/docs/guide/milestones)). |
+| **Modules** | Product areas forming board rows ([Modules](/docs/guide/modules)). |
+| **Links** | Project docs, designs, dashboards, and resources ([Project links](/docs/guide/links)). |
+| **Settings** | Name, description, members, and GitHub repository. |
+
+Saved project views appear below under **Views**.
+
+Select the arrow beside another project to view its sections without leaving the page. <Since dev />
+
+## The user menu
+
+Select your name at the bottom of the sidebar (your role, **Administrator** or **Member**, appears underneath):
+
+- **Settings**: app settings.
+- **What's new** <Since dev />: release notes and update status. An avatar dot flags unread notes; an **Update** label flags a newer version ([Update Envision](/docs/admin/updates)).
+- **Switch to Desk** <Since />: opens Frappe Desk.
+- **Log out**.
+
+Development builds also show the running Envision version at the bottom. <Since dev />
+
+<Screenshot
+  src="/screenshots/getting-started/profile-menu-switch-to-desk.webp"
+  alt="Envision with the profile menu open from the Administrator button at the bottom of the sidebar, showing Settings, Switch to Desk and Log out."
+  caption="The menu on v0.10.0. Development builds also show What's new and the version."
+/>
+
+To return from Desk, select the **Envision** tile on `/desk` or go to `/envision`.
+
+## Dark mode
+
+Follows your device theme by default. Press <Kbd>D</Kbd> or run **Toggle dark mode** in search to switch; remembered per browser.
+
+## On a phone
+
+A bottom tab bar replaces the sidebar with **Projects**, **My tasks**, **Todos**, **Inbox**, and **Search** (**Home** and **My todos** for the first and third tabs on development builds <Since dev />). Use the top menu button to open the sidebar and reach projects ([Envision on your phone](/docs/guide/mobile)).
+
+## Related
+
+<Cards>
+  <Card title="Search and commands" href="/docs/guide/search" description="Find anything and run commands." />
+  <Card title="Keyboard shortcuts" href="/docs/keyboard-shortcuts" description="Every shortcut in one place." />
+  <Card title="Settings" href="/docs/guide/settings" description="Administrators, GitHub, Feedback and shortcuts." />
+  <Card title="Envision on your phone" href="/docs/guide/mobile" description="The tab bar and phone layouts." />
+</Cards>

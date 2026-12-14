@@ -1,0 +1,97 @@
+---
+title: Search and commands
+description: Find tasks, modules, milestones, links and projects, and run commands, from one search box.
+icon: Search
+---
+
+Search across all your projects and run commands from one palette.
+
+## Open search
+
+Press <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> (<Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac), select **Search** in the sidebar, or tap the **Search** bottom tab on a phone. Press the shortcut again or <Kbd>Esc</Kbd> to close.
+
+<Screenshot
+  src="/screenshots/guide/search-palette.webp"
+  alt="Search palette open over a blurred page: search field 'Search tasks, modules, milestones, links & actions…', a Projects group, Navigation with Go to Projects, My tasks, Inbox and Settings and their shortcuts, and New project (N)."
+  caption="Search opens with your projects and commands. (Capture predates Go to My todos and Submit feedback.)"
+/>
+
+## Find something
+
+Type to search, navigate with <Kbd>↑</Kbd> / <Kbd>↓</Kbd>, and press <Kbd>Enter</Kbd> to open.
+
+Results group by kind—**Tasks**, **Modules**, **Milestones**, **Links**, then **Projects** and commands—each showing its project. Projects or commands starting with your query appear first.
+
+<Screenshot
+  src="/screenshots/guide/search-grouped-results.webp"
+  alt="Search with the query 'backend' showing results grouped under Tasks and Modules, each with its project name on the right."
+  caption="Results group by kind and show their project."
+/>
+
+### What search looks in
+
+| Kind | Matches on |
+| --- | --- |
+| Tasks and milestones | Title and description |
+| Modules | Name and description |
+| Links | Name, description, link type, and host name (e.g., `youtube.com`), not the rest of the URL |
+| Projects | Project name |
+| Commands | Command name and description |
+
+Description matches show an excerpt with matched words in bold.
+
+<Screenshot
+  src="/screenshots/guide/search-matched-excerpts.webp"
+  alt="Search with the query 'integrate' listing five tasks across three projects, each with a description excerpt where 'integrate' is bold."
+  caption="Description matches highlight the matched words."
+/>
+
+### Good to know
+
+- **2-character minimum**: tasks, modules, milestones, and links require at least 2 characters; projects and commands match from the first letter.
+- **Permissions apply**: results include only projects you're a member of (Envision Administrators see all projects).
+- **Typo tolerance**: if nothing matches, Envision tries a corrected spelling and shows **Showing results for "…"**.
+- **30-result cap**: add another word if you don't see what you need.
+- **Todos excluded**: [My todos](/docs/guide/my-todos) are private and never searched.
+
+<Screenshot
+  src="/screenshots/guide/search-link-result.webp"
+  alt="Search with the query 'Building Unoplat' showing a Links result: a video link with its host youtube.com and its project."
+  caption="Links are searchable too."
+/>
+
+## Run a command
+
+Type part of a command name and press <Kbd>Enter</Kbd>, or pick one when the box is empty. Each command shows its shortcut, including custom ones.
+
+| Command | What it does |
+| --- | --- |
+| **Go to Projects** | Opens Home (**Projects** on v0.10.0). |
+| **Go to My tasks** | Opens [My tasks](/docs/guide/my-tasks). |
+| **Go to My todos** <Since /> | Opens [My todos](/docs/guide/my-todos). |
+| **Go to Inbox** | Opens [Inbox](/docs/guide/inbox). |
+| **Go to Settings** | Opens [Settings](/docs/guide/settings). |
+| **New project** | Opens the new-project dialog (Envision Administrators only). |
+| **Toggle dark mode** | Switches between light and dark. |
+| **Submit feedback** <Since /> | Opens the feedback form (shown once connected, and always to people who can set it up). |
+| **What’s new** <Since dev /> | Shows recent releases and whether an update is available. |
+
+See [Keyboard shortcuts](/docs/keyboard-shortcuts) for the full list.
+
+## If search says it's getting ready
+
+Envision builds a search index after install or update. While indexing, search shows **Search is getting ready. Try again in a minute.** Projects and commands still work.
+
+If you see **Search isn't available right now. Try again.**, retry shortly or tell your administrator.
+
+## On a phone
+
+Search opens full screen. Tap **Cancel** or press Back to return to your previous page. After opening a result, Back returns to the page before searching, not back to search. See [Envision on your phone](/docs/guide/mobile).
+
+## Related
+
+<Cards>
+  <Card title="Keyboard shortcuts" href="/docs/keyboard-shortcuts" description="Every default shortcut and where it works." />
+  <Card title="Links" href="/docs/guide/links" description="Collect a project's docs, code and dashboards." />
+  <Card title="Envision on your phone" href="/docs/guide/mobile" description="The tab bar, sheets and search on a phone." />
+</Cards>

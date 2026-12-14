@@ -66,6 +66,7 @@ export function StatusSelect({
   onBlur,
   variant = "field",
   creating = false,
+  unavailable,
 }: {
   id: string
   value: BoardStatus
@@ -74,6 +75,11 @@ export function StatusSelect({
   variant?: Variant
   /** Create Task: leave out Cancelled, which no Task is created in. */
   creating?: boolean
+  /**
+   * Statuses the Task can't move to yet, each with why ("3 open subtasks"):
+   * listed, but disabled, with the reason beside them.
+   */
+  unavailable?: Partial<Record<BoardStatus, string>>
 }) {
   const inline = variant === "inline"
   const items = creating ? CREATE_STATUS_ITEMS : STATUS_ITEMS
@@ -107,12 +113,25 @@ export function StatusSelect({
         </SelectValue>
       </PickerSelectTrigger>
       <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            <StatusDot color={item.color && `var(${item.color})`} />
-            {item.label}
-          </SelectItem>
-        ))}
+        {items.map((item) => {
+          const reason =
+            item.value === value ? undefined : unavailable?.[item.value]
+          return (
+            <SelectItem
+              key={item.value}
+              value={item.value}
+              disabled={Boolean(reason)}
+            >
+              <StatusDot color={item.color && `var(${item.color})`} />
+              {item.label}
+              {reason ? (
+                <span className="ms-2 text-xs font-normal text-muted-foreground">
+                  {reason}
+                </span>
+              ) : null}
+            </SelectItem>
+          )
+        })}
       </SelectContent>
     </Select>
   )

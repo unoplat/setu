@@ -53,7 +53,7 @@ from bs4 import BeautifulSoup
 from bs4.element import NavigableString
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import get_datetime, get_fullname, now_datetime, sanitize_html
+from frappe.utils import get_datetime, get_fullname, now_datetime
 
 from setu.github import (
 	bot,
@@ -145,6 +145,34 @@ def is_task_comment(doc: Document) -> bool:
 	return doc.comment_type == "Comment" and doc.reference_doctype == "Task" and bool(doc.reference_name)
 
 
+def is_github_origin_comment(comment_name: str | None) -> bool:
+	if not comment_name or not frappe.db.table_exists(store.COMMENT_SYNC):
+		return False
+	return bool(frappe.db.exists(store.COMMENT_SYNC, {"comment": comment_name, "origin": "GitHub"}))
+
+
+def guard_github_comment_edit(doc: Document, method: str | None = None) -> None:
+	"""Comments imported from GitHub are read-only outside inbound GitHub sync."""
+	if bot.inbound() or doc.is_new() or not is_task_comment(doc) or not doc.has_value_changed("content"):
+		return
+	if is_github_origin_comment(doc.name):
+		frappe.throw(
+			_("Comments from GitHub can only be edited or deleted on GitHub."),
+			frappe.PermissionError,
+		)
+
+
+def guard_github_comment_delete(doc: Document, method: str | None = None) -> None:
+	"""Comments imported from GitHub cannot be deleted outside inbound GitHub sync."""
+	if bot.inbound() or frappe.flags.in_uninstall or not is_task_comment(doc):
+		return
+	if is_github_origin_comment(doc.name):
+		frappe.throw(
+			_("Comments from GitHub can only be edited or deleted on GitHub."),
+			frappe.PermissionError,
+		)
+
+
 def on_comment_insert(doc: Document, method: str | None = None) -> None:
 	# A comment from GitHub is not sent back.
 	if bot.inbound() or not is_task_comment(doc):
@@ -157,14 +185,21 @@ def on_comment_update(doc: Document, method: str | None = None) -> None:
 		return
 	if doc.get_doc_before_save() is None or not doc.has_value_changed("content"):
 		return
-	links.guarded(record_comment, doc.reference_name, doc.name, delta.PUSH)
+	links.guarded(record_existing_comment, doc.reference_name, doc.name, delta.PUSH)
 
 
 def on_comment_trash(doc: Document, method: str | None = None) -> None:
-	"""A comment deleted from GitHub has already lost its row, so it is not sent back."""
-	if bot.inbound() or not is_task_comment(doc):
+	"""Record a synced comment's deletion in the user's transaction.
+
+	Not guarded (like ``links.on_task_trash``): failing to record the delete rolls the
+	Comment deletion back instead of leaving an orphaned copy on GitHub. A comment
+	deleted from GitHub has already lost its row, so it is not sent back.
+	"""
+	if bot.inbound() or frappe.flags.in_uninstall or not is_task_comment(doc):
 		return
-	links.guarded(record_comment, doc.reference_name, doc.name, delta.DELETE)
+	if not frappe.db.table_exists(store.ISSUE_SYNC) or not frappe.db.table_exists(store.COMMENT_SYNC):
+		return
+	record_existing_comment(str(doc.get("reference_name")), str(doc.name), delta.DELETE)
 
 
 def record_comment(task_name: str, comment_name: str, action: str) -> None:
@@ -173,6 +208,24 @@ def record_comment(task_name: str, comment_name: str, action: str) -> None:
 	link = links.link_for_task(task_name)
 	if link:
 		links.record_entries(link.name, task_name, link.project, {delta.comment_key(comment_name): action})
+
+
+def record_existing_comment(task_name: str, comment_name: str, action: str) -> None:
+	"""Record an edit or delete only for an Envision comment already tracked for GitHub.
+
+	Comments written before the Task was published stay in Envision; comments imported
+	from GitHub are never modified or deleted from Envision.
+	"""
+	link = links.link_for_task(task_name)
+	if not link:
+		return
+	mapping = mapping_for_comment(comment_name)
+	if mapping:
+		if mapping.origin == "GitHub":
+			return
+	elif delta.comment_key(comment_name) not in links.pending_keys(link.name):
+		return
+	links.record_entries(link.name, task_name, link.project, {delta.comment_key(comment_name): action})
 
 
 # Envision → GitHub (setu.github.outbound.push_key).
@@ -236,6 +289,11 @@ def edit_remote(found: links.Target, mapping: frappe._dict, comment: frappe._dic
 	except GitHubError as exc:
 		if exc.status not in MISSING_STATUSES:
 			raise
+		return
+	# GitHub now holds Envision's copy, which Envision can edit again.
+	frappe.db.set_value(
+		store.COMMENT_SYNC, mapping.name, {"inbound_lossy": 0, "inbound_dropped": None}, update_modified=False
+	)
 
 
 def ensure_created(
@@ -247,6 +305,12 @@ def ensure_created(
 		remote = find_created(link, found, mapping.create_marker)
 		if remote:
 			record_created(mapping.name, remote)
+			mapping.github_comment_id = remote["id"]
+			mapping.github_url = remote["html_url"]
+			if convert.normalize_markdown(remote["body"]) != convert.normalize_markdown(
+				comment_body(comment, mapping)
+			):
+				edit_remote(found, mapping, comment)
 			return
 		if now_datetime() - started < RESEND_AFTER:
 			raise GitHubError(
@@ -337,21 +401,17 @@ def delete_remote(link: frappe._dict, found: links.Target, comment_name: str) ->
 
 
 def comment_body(comment: frappe._dict, mapping: frappe._dict) -> str:
-	"""The GitHub body for a comment. A comment written on GitHub gets its text back
-	as it is; one written in Envision gets its author, its quote and its marker."""
+	"""The GitHub body for an Envision comment: its author, its quote, its text and its marker."""
 	text = markdown_for(comment.content)
-	if mapping.origin == "GitHub":
-		body = text
-	else:
-		parts = [attribution(comment)]
-		quote = quote_markdown(comment.name)
-		if quote:
-			parts.append(quote)
-		parts.append(REPLY_START)
-		if text:
-			parts.append(text)
-		parts.append(f"<!-- envision-comment:{mapping.create_marker} -->")
-		body = "\n\n".join(parts)
+	parts = [attribution(comment)]
+	quote = quote_markdown(comment.name)
+	if quote:
+		parts.append(quote)
+	parts.append(REPLY_START)
+	if text:
+		parts.append(text)
+	parts.append(f"<!-- envision-comment:{mapping.create_marker} -->")
+	body = "\n\n".join(parts)
 	if len(body) > MAX_BODY_LENGTH:
 		raise GitHubError(_("This comment is too long for GitHub. Shorten it to sync it."))
 	return body
@@ -423,9 +483,9 @@ def reply_markdown(body: str, origin: str) -> str:
 	return text.strip()
 
 
-def content_html(body: str, origin: str) -> str:
-	html = convert.markdown_to_html(reply_markdown(body, origin))["html"]
-	return html or "<p></p>"
+def content_html(body: str, origin: str) -> convert.HtmlResult:
+	result = convert.markdown_to_html(reply_markdown(body, origin))
+	return {**result, "html": result["html"] or "<p></p>"}
 
 
 def written_by_app(remote: CommentData, login: str | None) -> bool:
@@ -546,6 +606,7 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 	"""The normal Comment insert as the integration user, dated when it was written on
 	GitHub so history reads in order. Its author is the row's ``author_login``."""
 	login = remote["author_login"]
+	converted = content_html(remote["body"], "GitHub")
 	with bot.as_bot():
 		comment = frappe.get_doc(
 			{
@@ -555,14 +616,20 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 				"reference_name": link.task,
 				"comment_email": bot.BOT_USER,
 				"comment_by": f"@{login}" if login else _("GitHub"),
-				"content": content_html(remote["body"], "GitHub"),
+				"content": converted["html"],
 			}
 		)
 		comment.insert(ignore_permissions=True)
 	created = clock.parse(remote["created_at"])
+	updated = clock.parse(remote["updated_at"])
 	if created:
+		created_local = clock.to_site(created)
+		modified_local = clock.to_site(updated) if updated and updated > created else created_local
 		frappe.db.set_value(
-			"Comment", comment.name, "creation", clock.to_site(created), update_modified=False
+			"Comment",
+			comment.name,
+			{"creation": created_local, "modified": modified_local},
+			update_modified=False,
 		)
 	name = store.insert_unique(
 		{
@@ -573,6 +640,7 @@ def insert_local(link: frappe._dict, remote: CommentData) -> None:
 			"github_comment_id": remote["id"],
 			"github_url": remote["html_url"],
 			"author_login": login or None,
+			**convert.inbound_loss(converted),
 		}
 	)
 	if not name:
@@ -583,13 +651,24 @@ def update_local(mapping: frappe._dict, remote: CommentData) -> None:
 	"""GitHub's current text, through the normal save. An unchanged one writes nothing."""
 	if not frappe.db.exists("Comment", mapping.comment):
 		return
-	html = content_html(remote["body"], mapping.origin)
+	converted = content_html(remote["body"], mapping.origin)
+	html = converted["html"]
+	sanitized = convert.sanitize_comment_html(html)
+	frappe.db.set_value(
+		store.COMMENT_SYNC, mapping.name, convert.inbound_loss(converted), update_modified=False
+	)
 	with bot.as_bot():
 		comment = frappe.get_doc("Comment", mapping.comment)
-		if convert.html_digest(comment.content) == convert.html_digest(sanitize_html(html)):
+		if convert.html_digest(comment.content) == convert.html_digest(sanitized):
 			return
 		comment.content = html
 		comment.save(ignore_permissions=True)
+	updated = clock.parse(remote["updated_at"])
+	if updated:
+		updated_local = clock.to_site(updated)
+		created_local = get_datetime(comment.creation)
+		if created_local and updated_local > created_local:
+			frappe.db.set_value("Comment", comment.name, "modified", updated_local, update_modified=False)
 
 
 def delete_local(link: frappe._dict, comment_id: str) -> None:

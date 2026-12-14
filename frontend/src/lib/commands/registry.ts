@@ -161,6 +161,16 @@ export const COMMANDS = {
     inPalette: true,
     keywords: ["report", "bug", "idea", "suggestion", "support"],
   },
+  "whatsNew.open": {
+    title: "What’s new",
+    description:
+      "See recent Envision releases and whether an update is available.",
+    group: "General",
+    scope: "global",
+    defaultBinding: null,
+    inPalette: true,
+    keywords: ["release", "notes", "changelog", "version", "update"],
+  },
   "feedback.toggleEditor": {
     title: "Expand or collapse feedback editor",
     description:

@@ -8,7 +8,7 @@ from frappe.utils import cint, sbool, strip_html
 
 from setu.access import envision_endpoint
 from setu.api.task import clean_tags
-from setu.api.timeline import comment_on, document_activity, timestamp
+from setu.api.timeline import comment_on, delete_comment, document_activity, edit_comment, timestamp
 
 MESSAGE_FIELDS = [
 	"name",
@@ -117,6 +117,18 @@ def get_message_activity(name: str) -> dict:
 @envision_endpoint("user")
 def add_message_comment(name: str, content: str, reply_to: str | None = None) -> dict:
 	return comment_on(message_doc(name), content, reply_to)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def update_message_comment(name: str, comment: str, content: str) -> dict:
+	return edit_comment(message_doc(name), comment, content)
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def delete_message_comment(name: str, comment: str) -> dict:
+	return delete_comment(message_doc(name), comment)
 
 
 @frappe.whitelist(methods=["POST"])

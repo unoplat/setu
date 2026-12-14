@@ -13,7 +13,10 @@ Endpoints (API version 2022-11-28):
   ``direction``, ``labels``, ``creator``, ``per_page``, ``page``)
 - ``GET /repos/{owner}/{repo}/labels/{name}``, ``POST /repos/{owner}/{repo}/labels``
   and ``POST /repos/{owner}/{repo}/issues/{number}/labels`` (which adds to the
-  Issue's labels): the label every Issue published from Envision carries.
+  Issue's labels): the label every Issue published from Envision carries, and
+  ``bug`` on a Bug Task's Issue.
+- ``DELETE /repos/{owner}/{repo}/issues/{number}/labels/{name}``: takes ``bug`` off
+  an Issue whose Task is no longer a Bug, leaving its other labels.
 - ``GET/POST /repos/{owner}/{repo}/issues/{number}/sub_issues`` and
   ``DELETE /repos/{owner}/{repo}/issues/{number}/sub_issue``: the body names
   the child by its Issue **id**, not its number.
@@ -56,6 +59,11 @@ PAGE_SIZE = 100
 ENVISION_LABEL = "envision-erpnext"
 ENVISION_LABEL_COLOR = "d4c5f9"
 ENVISION_LABEL_DESCRIPTION = "Published from Envision (ERPNext)"
+# A Bug Task carries GitHub's default ``bug`` label (setu.github.outbound.push_type);
+# either that label or GitHub's own ``Bug`` Issue type makes an imported Task a Bug.
+BUG_LABEL = "bug"
+BUG_LABEL_COLOR = "d73a4a"
+BUG_LABEL_DESCRIPTION = "Something isn't working"
 DELETE_ISSUE = """
 mutation DeleteIssue($issueId: ID!) {
   deleteIssue(input: {issueId: $issueId}) {
@@ -108,6 +116,12 @@ class IssueData(TypedDict):
 	# Whether GitHub said: ``parent_issue_url`` is optional, and only null means no parent.
 	parent_known: bool
 	comment_count: int
+	# The Issue's labels named ``bug`` in any case, as GitHub spells them.
+	bug_labels: list[str]
+	# GitHub's Issue type is named Bug (only sent where the repository has Issue types).
+	bug_type: bool
+	# Either of the two: the Task is a Bug.
+	is_bug: bool
 
 
 class ParentData(TypedDict):
@@ -279,14 +293,21 @@ def list_issues(
 	return {"issues": [issue_data(item) for item in result], "more": len(result) >= PAGE_SIZE}
 
 
-def ensure_label(installation_id: str, full_name: str) -> None:
-	"""Create the Envision label in the repository unless it is there. GitHub
-	does not document what an Issue create does with a missing label."""
+def ensure_label(
+	installation_id: str,
+	full_name: str,
+	name: str = ENVISION_LABEL,
+	color: str = ENVISION_LABEL_COLOR,
+	description: str = ENVISION_LABEL_DESCRIPTION,
+) -> None:
+	"""Create a label (the Envision one by default) in the repository unless it is
+	there. GitHub does not document what an Issue create does with a missing label.
+	GitHub matches label names without case, so an existing ``Bug`` counts."""
 	owner, repo = repository_parts(full_name)
 	github = client.installation_client(installation_id)
 	try:
 		client.installation_call(
-			installation_id, github.rest(client.API_VERSION).issues.get_label, owner, repo, ENVISION_LABEL
+			installation_id, github.rest(client.API_VERSION).issues.get_label, owner, repo, name
 		)
 		return
 	except GitHubError as exc:
@@ -298,15 +319,44 @@ def ensure_label(installation_id: str, full_name: str) -> None:
 			github.rest(client.API_VERSION).issues.create_label,
 			owner,
 			repo,
-			data={
-				"name": ENVISION_LABEL,
-				"color": ENVISION_LABEL_COLOR,
-				"description": ENVISION_LABEL_DESCRIPTION,
-			},
+			data={"name": name, "color": color, "description": description},
 		)
 	except GitHubError as exc:
 		# Created meanwhile by another worker.
 		if exc.status != 422:
+			raise
+
+
+def add_label(installation_id: str, full_name: str, number: int, name: str) -> None:
+	"""Add one label to the Issue, keeping the labels it has."""
+	owner, repo = repository_parts(full_name)
+	github = client.installation_client(installation_id)
+	client.installation_write(
+		installation_id,
+		github.rest(client.API_VERSION).issues.add_labels,
+		owner,
+		repo,
+		number,
+		data={"labels": [name]},
+	)
+
+
+def remove_label(installation_id: str, full_name: str, number: int, name: str) -> None:
+	"""Take one label off the Issue, keeping the others. Already off is done: GitHub
+	replies 404 for a label the Issue does not have."""
+	owner, repo = repository_parts(full_name)
+	github = client.installation_client(installation_id)
+	try:
+		client.installation_write(
+			installation_id,
+			github.rest(client.API_VERSION).issues.remove_label,
+			owner,
+			repo,
+			number,
+			name,
+		)
+	except GitHubError as exc:
+		if exc.status != 404:
 			raise
 
 
@@ -479,4 +529,26 @@ def issue_data(issue: Issue) -> IssueData:
 		"parent_number": int(parent.group(2)) if parent else None,
 		"parent_known": issue.parent_issue_url is None or parent is not None,
 		"comment_count": issue.comments,
+		**bug_marks(issue),
 	}
+
+
+class BugMarks(TypedDict):
+	bug_labels: list[str]
+	bug_type: bool
+	is_bug: bool
+
+
+def bug_marks(issue: Issue) -> BugMarks:
+	"""What says the Issue is a bug: a ``bug`` label, whatever its case, or GitHub's
+	Issue type named Bug."""
+	labels = []
+	for label in issue.labels:
+		name = label if isinstance(label, str) else label.name
+		if isinstance(name, str) and name.strip().casefold() == BUG_LABEL:
+			labels.append(name)
+	issue_type = issue.type
+	bug_type = (
+		issue_type is not UNSET and issue_type is not None and issue_type.name.strip().casefold() == BUG_LABEL
+	)
+	return {"bug_labels": labels, "bug_type": bug_type, "is_bug": bool(labels) or bug_type}

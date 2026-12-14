@@ -1,0 +1,84 @@
+---
+title: Customize shortcuts
+description: Give any command new keys, a sequence or no shortcut at all, and reset your changes.
+icon: SlidersHorizontal
+---
+
+Change any command's keys, assign a shortcut to an unassigned command (such as **Submit feedback**), or clear shortcuts in **Settings** → **Keyboard shortcuts**.
+
+## Open the shortcut list
+
+Go to **Settings** → **Keyboard shortcuts**, or press <Kbd>G</Kbd> then <Kbd>S</Kbd>.
+
+Commands are grouped as in the [shortcut reference](/docs/keyboard-shortcuts). Each row shows its description, where it works (for example, *Task comment box*) if not everywhere, and its keys or **Not set**.
+
+## Change a shortcut
+
+<Steps>
+<Step>
+### Start recording
+
+Select the shortcut button next to the command. It shows **Press keys…** and pauses other shortcuts while recording.
+</Step>
+<Step>
+### Press the new keys
+
+- **Single key:** e.g. <Kbd>E</Kbd>
+- **Combination:** e.g. <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>E</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Shift</Kbd> + <Kbd>E</Kbd> on Mac)
+- **Sequence:** keys pressed one after another, e.g. <Kbd>G</Kbd> then <Kbd>H</Kbd>
+</Step>
+<Step>
+### Save it
+
+Press <Kbd>Enter</Kbd>, or pause for ~1.5 seconds. The shortcut takes effect right away.
+</Step>
+</Steps>
+
+While recording:
+
+- <Kbd>Esc</Kbd> or clicking the button again cancels and keeps the old shortcut.
+- <Kbd>Backspace</Kbd> deletes the last key, or clears the shortcut to **Not set** if nothing is recorded yet.
+
+<Callout title="Single keys don't fire while you type">
+Single keys and <Kbd>Shift</Kbd> or <Kbd>Alt</Kbd> combinations are ignored in text fields. Include <Kbd>Ctrl</Kbd> (<Kbd>⌘</Kbd> on Mac) to work while typing.
+</Callout>
+
+## Remove a shortcut
+
+Start recording, then press <Kbd>Backspace</Kbd> first. The command shows **Not set**, though it remains available in the search palette if listed there.
+
+## When the keys are already taken
+
+If another command in the same scope (or everywhere) uses those keys, Envision warns you (for example, *"Ctrl+K is already used by Search."*) and offers three choices:
+
+| Choice | What happens |
+| --- | --- |
+| **Cancel** | Keeps both shortcuts. |
+| **Keep both** | Assigns the keys to both; pressing them runs both when active together. |
+| **Replace** | Assigns the keys here and sets the other command to **Not set**. |
+
+- **Prefix clashes:** A single key clashes with sequences starting with it (e.g., <Kbd>G</Kbd> clashes with <Kbd>G</Kbd> sequences because <Kbd>G</Kbd> fires first).
+- **Separate scopes:** Commands never active together share keys without warning (e.g., <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> across create dialogs).
+- **Unchecked overlap:** Envision doesn't check a page's shortcuts against its comment box, subtask rows, or quick-add row, even when active together. Avoid duplicating those keys.
+
+## Reset shortcuts
+
+- **One shortcut:** Select the circular arrow next to a changed shortcut.
+- **All shortcuts:** Select **Reset all** at the top of the tab (shown after any change).
+
+## Where your shortcuts are saved
+
+Shortcuts save per browser, not in your account:
+
+- Other browsers, computers, and the installed phone app keep their own shortcuts.
+- Other tabs in the same browser update immediately.
+- Clearing site data resets shortcuts; logging out does not.
+- If storage is blocked, changes last until reload or tab close; in a private window, until you close it.
+
+## Related
+
+<Cards>
+  <Card title="Keyboard shortcuts" href="/docs/keyboard-shortcuts" description="Every default shortcut and where it works." />
+  <Card title="Settings" href="/docs/guide/settings" description="Every Settings tab and who sees it." />
+  <Card title="Search and commands" href="/docs/guide/search" description="Run any command from Ctrl K." />
+</Cards>

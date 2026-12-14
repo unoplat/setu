@@ -48,6 +48,8 @@ export const LinkForm = withForm({
     descriptionConflict: null as ((choice: ConflictChoice) => void) | null,
     /** How the edits are doing, shown beside the link's chip. */
     indicator: null as React.ReactNode,
+    /** Per field, why the server refused its last edit. */
+    fieldErrors: {} as Partial<Record<string, string>>,
     expanded: false,
     onExpand: () => {},
     onCollapse: () => {},
@@ -67,6 +69,7 @@ export const LinkForm = withForm({
     descriptionRevision,
     descriptionConflict,
     indicator,
+    fieldErrors,
     expanded,
     onExpand,
     onCollapse,
@@ -85,7 +88,11 @@ export const LinkForm = withForm({
           <>
             <RailGroup label="Properties">
               <dl className="flex flex-col">
-                <Property label="Type" htmlFor="link-type">
+                <Property
+                  label="Type"
+                  htmlFor="link-type"
+                  error={fieldErrors.link_type}
+                >
                   <form.Field name="link_type" listeners={listeners.picked}>
                     {(field) => (
                       <LinkTypeProperty
@@ -102,7 +109,11 @@ export const LinkForm = withForm({
                   <PersonValue person={link.added_by} emptyLabel="Unknown" />
                 </Property>
                 <AddedProperty creation={link.creation} />
-                <Property label="Project" htmlFor="link-project">
+                <Property
+                  label="Project"
+                  htmlFor="link-project"
+                  error={fieldErrors.project}
+                >
                   <form.Field name="project" listeners={listeners.picked}>
                     {(field) => (
                       <ProjectCombobox
@@ -159,7 +170,9 @@ export const LinkForm = withForm({
                   value={field.state.value}
                   onChange={field.handleChange}
                   onBlur={field.handleBlur}
-                  error={visibleError(field.state.meta)}
+                  error={
+                    visibleError(field.state.meta) ?? fieldErrors.link_name
+                  }
                 />
               )}
             </form.Field>
@@ -171,7 +184,8 @@ export const LinkForm = withForm({
             validators={{ onChange: ({ value }) => validateUrl(value) }}
           >
             {(field) => {
-              const fieldError = visibleError(field.state.meta)
+              const fieldError =
+                visibleError(field.state.meta) ?? fieldErrors.url
               return (
                 <AddressBlock
                   linkName={linkName.trim() || link.link_name}

@@ -5,6 +5,7 @@ import {
   FolderIcon,
   ListFilterIcon,
   LockIcon,
+  ShapesIcon,
   TagIcon,
   UserIcon,
 } from "lucide-react"
@@ -42,8 +43,9 @@ import {
   type TaskFilterField,
   type TaskFilters,
 } from "@/lib/task-filters"
-import { TASK_PRIORITIES } from "@/lib/tasks"
+import { TASK_PRIORITIES, TASK_TYPES } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
+import { TaskTypeIcon } from "@/components/tasks/task-type"
 
 // Paper: CV 01 — Filter the board. The "Filter" button and the filter chips
 // are ReUI Filters (@reui/filters, shadcn registry), a chip row driven by a
@@ -51,7 +53,7 @@ import { cn } from "@/lib/utils"
 // values a Task may have, so every field offers the one operator "is any of"
 // and its chip reads "Priority  Urgent, High".
 //
-// Paper: My Tasks 06. My tasks offers Project, Milestone, Priority and Tag:
+// Paper: My Tasks 06. My tasks offers Project, Milestone, Priority, Type and Tag:
 // its milestones come from every Project, so one that shares its name with
 // another's says which Project it is on.
 
@@ -192,6 +194,17 @@ export function TaskFilterBar({
           <ArrowUpIcon />,
           // Highest first, as people pick what needs attention.
           TASK_PRIORITIES.toReversed().map((p) => ({ value: p, label: p }))
+        ),
+      type: () =>
+        field(
+          "type",
+          "Type",
+          <ShapesIcon />,
+          TASK_TYPES.map((type) => ({
+            value: type,
+            label: type,
+            icon: <TaskTypeIcon type={type} decorative />,
+          }))
         ),
       assignee: () =>
         field(

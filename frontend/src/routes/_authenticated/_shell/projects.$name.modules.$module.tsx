@@ -3,7 +3,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Navigate, createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import { moduleValues, prepareModule } from "@/components/modules/form"
+import {
+  moduleValues,
+  prepareModule,
+  type ModuleValues,
+} from "@/components/modules/form"
 import { ModuleActions } from "@/components/modules/module-actions"
 import {
   ModuleActivityLog,
@@ -14,7 +18,7 @@ import { ModuleForm } from "@/components/modules/module-form"
 import { ProjectHeader } from "@/components/project-header"
 import { SaveIndicator, UnsavedEditsDialog } from "@/components/record-detail"
 import { RecordPlaceholder } from "@/components/record-placeholder"
-import { useAutosaveForm } from "@/lib/autosave"
+import { refusedReason, toastRefusal, useAutosaveForm } from "@/lib/autosave"
 import { useCommand, useScope, useScopeStack } from "@/lib/commands"
 import { frappeErrorMessage, isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc, useFrappePost, useInvalidate } from "@/lib/frappe-query"
@@ -37,6 +41,17 @@ export const Route = createFileRoute(
 )({
   component: ModulePage,
 })
+
+/** The fields typed into: a refused one keeps the text. */
+const MODULE_TYPED: (keyof ModuleValues)[] = ["module_name", "description"]
+
+/** The fields as the page names them, for the toast a refusal shows. */
+const MODULE_LABELS: Record<keyof ModuleValues, string> = {
+  module_name: "Name",
+  description: "Description",
+  lead: "Lead",
+  project: "Project",
+}
 
 function ModulePage() {
   const { name, module: moduleName } = Route.useParams()
@@ -123,6 +138,8 @@ function ModuleScreen({
     // Saving the description stores and prunes its images, so it waits for
     // its Save button.
     manual: ["description"],
+    typed: MODULE_TYPED,
+    onRefused: toastRefusal(MODULE_LABELS, MODULE_TYPED),
     prepare: prepareModule,
     save: async (changes) => {
       const response = await update.call({ name: module.name, ...changes })
@@ -187,7 +204,9 @@ function ModuleScreen({
             listeners={autosave.listeners}
             descriptionSave={{
               dirty: autosave.manualPending,
-              error: autosave.manualPending ? autosave.failure : null,
+              error: autosave.manualPending
+                ? (autosave.fieldErrors.description ?? null)
+                : null,
               onSave: autosave.saveAll,
               onDiscard: autosave.discard,
             }}
@@ -197,6 +216,7 @@ function ModuleScreen({
                 ? (choice) => autosave.resolveConflicts(choice, ["description"])
                 : null
             }
+            fieldErrors={autosave.fieldErrors}
             indicator={
               <SaveIndicator
                 status={autosave.status}
@@ -225,7 +245,9 @@ function ModuleScreen({
       <UnsavedEditsDialog
         leaving={autosave.leaving}
         record={module.module_name}
-        reason={autosave.error}
+        reason={
+          autosave.error ?? refusedReason(autosave.fieldErrors, MODULE_TYPED)
+        }
         saving={autosave.status === "saving"}
         conflict={autosave.status === "conflict"}
         description={autosave.manualPending}

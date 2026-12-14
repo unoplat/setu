@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/tooltip"
 import { formatBinding, hotkey } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
+import { isSyncTag } from "@/lib/github"
 import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
 import {
   TAGS_KEY,
@@ -59,11 +60,18 @@ export function TagsCombobox({
   onChange,
   onBlur,
   variant = "field",
+  unavailableReason,
 }: {
   id: string
   value: string[]
   onChange: (value: string[]) => void
   onBlur?: () => void
+  /**
+   * Why a tag can't be picked here, or null when it can: the GitHub sync
+   * labels on a Task that can't be linked again. A picked tag can always be
+   * unpicked.
+   */
+  unavailableReason?: (tag: string) => string | null
   /**
    * "field": the full-width outlined field of Create Task (03). "inline": a
    * property's quiet value on the Task page (09).
@@ -98,10 +106,16 @@ export function TagsCombobox({
   const isNew = typed !== "" && matches.length === 0
   const items = isNew ? [...known, typed] : known
 
-  // Only a tag the site has can be deleted; a new one is just unpicked.
+  // Only a tag the site has can be deleted; a new one is just unpicked. The
+  // GitHub sync labels never are: the server refuses (links.guard_sync_tag_change).
   const canDelete = data?.message.can_delete ?? false
   const deletable = (tag: string | undefined): tag is string =>
-    canDelete && tag !== undefined && (saved ?? []).includes(tag)
+    canDelete &&
+    tag !== undefined &&
+    !isSyncTag(tag) &&
+    (saved ?? []).includes(tag)
+  const blocked = (tag: string): string | null =>
+    value.includes(tag) ? null : (unavailableReason?.(tag) ?? null)
 
   // Back from the confirm, the search box has the keyboard again.
   React.useEffect(() => {
@@ -236,7 +250,16 @@ export function TagsCombobox({
         )}
         <ComboboxList className={confirming !== null ? "hidden" : undefined}>
           {(tag: string) =>
-            isNew && tag === typed ? (
+            blocked(tag) ? (
+              <ComboboxItem key={tag} value={tag} disabled>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{tag}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {blocked(tag)}
+                  </span>
+                </span>
+              </ComboboxItem>
+            ) : isNew && tag === typed ? (
               <ComboboxItem key={tag} value={tag} className="pe-2">
                 <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-sidebar-primary/20 text-sidebar-primary">
                   <PlusIcon className="size-3" strokeWidth={2.4} />

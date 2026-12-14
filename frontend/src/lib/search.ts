@@ -24,6 +24,8 @@ export interface SearchResult {
   title: string
   project: string
   project_name: string | null
+  /** A Task's type (Story, Task or Bug); absent for any other kind. */
+  task_type?: string | null
   /** ERPNext's Task status; null for a module, milestone or link. */
   status: string | null
   /** A link's host or type match reports as "description". */

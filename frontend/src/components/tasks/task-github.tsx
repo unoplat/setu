@@ -180,8 +180,9 @@ export function TaskGitHubPanel({
           ))}
           {isActiveLink(link.state) ? (
             <p className="text-xs leading-4.5 text-muted-foreground">
-              New subtasks publish too. Removing the github tag doesn't stop
-              sync.
+              New subtasks publish too. Removing its{" "}
+              {link.origin === "GitHub" ? "origin-github" : "github"} tag stops
+              sync for it and its subtasks for good; the issue stays on GitHub.
             </p>
           ) : null}
         </div>

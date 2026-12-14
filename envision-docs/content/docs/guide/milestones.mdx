@@ -1,0 +1,96 @@
+---
+title: Milestones
+description: Set checkpoints with due dates, link tasks to them, and watch progress update itself.
+icon: Flag
+---
+
+A milestone is a dated checkpoint (like a beta build or launch) with an owner. Progress updates automatically from its linked tasks—never by hand.
+
+Each milestone is an ERPNext Task with **Is Milestone** ticked, so it stays visible in Desk, the Gantt chart, and ERPNext reports, while staying off the board.
+
+## The Milestones page
+
+Select a project in the sidebar, then **Milestones**. Rows show title, dates, assignee, and progress, soonest due first.
+
+<Screenshot
+  src="/screenshots/guide/milestones-list.webp"
+  alt="Milestones page for a project: one row with dates, assignee and progress Not started; filter chips and a New milestone button."
+  caption="Checkpoints with dates, owner and progress."
+/>
+
+Filter by **Title**, **Assignee**, **Progress**, or **Due date** (includes shortcuts like **This week** and **Next 30 days**).
+
+On development builds, upcoming milestones also show on [Home](/docs/guide/home#milestones-due). <Since dev />
+
+## Create a milestone
+
+<Steps>
+<Step>
+### Open Create milestone
+
+On **Milestones**, select **New milestone** (or **Create milestone** if none exist).
+</Step>
+<Step>
+### Fill it in
+
+**Milestone title** and **Due date** are required. Optional: **Description**, **Start date**, and **Assignee** (must have project access).
+</Step>
+<Step>
+### Create it
+
+Select **Create milestone** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+</Step>
+</Steps>
+
+## Link tasks to a milestone
+
+A task counts toward at most one milestone. Link one by:
+
+- Picking **Milestone** on the task page.
+- Selecting **Add task** under **Linked tasks** on the milestone page.
+
+New subtasks inherit their parent's milestone and can be changed anytime.
+
+## How progress works
+
+Progress is the share of linked tasks marked **Done**:
+
+- **Cancelled tasks don't count** (neither done nor remaining).
+- Status updates automatically and can't be set manually: **Not started** (0%), **In progress** (above 0%), **Done** (100%).
+- A milestone with no linked tasks stays **Not started**.
+- Counts only linked tasks you can see.
+
+<Screenshot
+  src="/screenshots/guide/milestone-detail-progress.webp"
+  alt="Milestone page with a bulleted description, a Linked tasks table of 3 tasks, and the Properties rail showing Progress 0 of 3 tasks done and 'Status updates itself as linked tasks move to Done.'"
+  caption="Progress updates itself as linked tasks reach Done."
+/>
+
+## The milestone page
+
+Select a milestone to open it. **Left**: title, description, **Linked tasks**, and comments. **Right**: **Status**, **Assignee**, dates, **Project**, progress, and **Activity**.
+
+On development builds, edit a linked task's **Status**, **Priority**, **Assignee**, or **Due** inline in **Linked tasks**. <Since dev />
+
+Title, assignee, and dates auto-save; descriptions require **Save** ([Writing descriptions](/docs/guide/editor)). Use **⋯** → **Copy link** in the header to copy the URL.
+
+## Delete a milestone
+
+<Requires role="Envision Administrator" />
+
+1. On the milestone page, select **⋯** → **Delete milestone…**.
+2. Check the linked task count in the confirmation.
+3. Select **Delete milestone**.
+
+The milestone, its description, and its comments are deleted for everyone. Linked tasks stay with no milestone.
+
+<Callout type="warn">Deleting a milestone can't be undone.</Callout>
+
+## Related
+
+<Cards>
+  <Card title="Home" href="/docs/guide/home" description="See the milestones that are due soonest." />
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Link a task, and cancel work that won't happen." />
+  <Card title="Modules" href="/docs/guide/modules" description="Lasting product areas, without dates." />
+  <Card title="The board" href="/docs/guide/board" description="Move tasks to Done and watch progress grow." />
+</Cards>
