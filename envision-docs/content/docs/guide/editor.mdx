@@ -1,0 +1,138 @@
+---
+title: Writing descriptions
+description: Format descriptions with slash commands, and add images, Excalidraw drawings and Mermaid diagrams.
+icon: PenLine
+---
+
+Projects, tasks, milestones, modules, links, and comments share the same rich-text editor. Type <Kbd>/</Kbd> to insert lists, tables, images, drawings, and diagrams from the keyboard.
+
+## Insert a block with /
+
+Type <Kbd>/</Kbd> anywhere to open the menu, keep typing to filter (e.g. `/code`, `/h2`), and press <Kbd>Enter</Kbd> to insert.
+
+<Screenshot
+  src="/screenshots/guide/editor-slash-menu.webp"
+  alt="Description editor with the / menu open: Numbered list, Check list, Code block, Quote, then an Insert group with Image, Excalidraw drawing, Table, Columns, Mermaid diagram and Collapsible section."
+  caption="The / menu in a module, milestone or link description, where Columns is offered."
+/>
+
+- **Format**: **Paragraph**, **Heading 1**–**Heading 6**, **Bullet list**, **Numbered list**, **Check list**, **Code block**, **Quote**.
+- **Insert**: **Image**, **Excalidraw drawing**, **Table**, **Columns**, **Mermaid diagram**, **Collapsible section**, **Divider**.
+
+### In task descriptions and comments <Since dev />
+
+From 0.10.0-dev.11, task descriptions and comments only offer GitHub-compatible formatting so they sync cleanly with GitHub Issues. **Columns** is removed, and **Insert** adds:
+
+- **Note alert**, **Tip alert**, **Important alert**, **Warning alert**, and **Caution alert**
+- **Inline formula** and **Formula block** (TeX)
+- **Footnote**
+
+A task description synced from GitHub with unsupported formatting opens read-only: **Edit this on GitHub; it uses formatting Envision can't keep**.
+
+## Add an image
+
+<Steps>
+<Step>
+### Open Insert image
+
+Type `/image`, or select the image button in the expanded editor toolbar.
+</Step>
+<Step>
+### Add the picture
+
+On **Upload**, drop, paste, or pick a PNG, JPG, GIF, or WebP file (up to 5 MB). On **Link**, paste an **Image address** and select **Insert**.
+</Step>
+<Step>
+### Choose who can see it
+
+Images default to public (**Anyone with the link can view**) so they work outside Envision (e.g. GitHub). Enable **Private** to restrict uploaded images to people who can open the record.
+</Step>
+<Step>
+### Describe it
+
+Optionally add **Alt text** for screen readers.
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/guide/editor-insert-image-dialog.webp"
+  alt="Insert image dialog with Upload and Link tabs, a drop zone (PNG, JPG, GIF or WebP up to 5 MB), an 'Anyone with the link can view' Private switch and an optional Alt text field."
+  caption="Upload or link an image, and choose public or private."
+/>
+
+<Callout title="Images are stored when you save">
+Images aren't uploaded while you write—they're saved as record attachments when you save the description or post the comment. Discarding drops them; removed images are deleted a few hours after the save.
+</Callout>
+
+<Screenshot
+  src="/screenshots/guide/editor-image-saved.webp"
+  alt="Task description with a bar chart image inline below a bullet list; Activity shows 'Changed Task Description' and the uploaded image."
+  caption="Saved images are stored as attachments of the record."
+/>
+
+### Images on GitHub tasks
+
+GitHub only renders public images. On GitHub-synced tasks (and their subtasks), the **Private** switch is removed and the dialog notes: **Images on GitHub tasks and subtasks must be public to ensure 2-way sync with GitHub.**
+
+Adding the `github` tag—or moving a task under a tagged parent—makes existing private images in that task, its subtasks, and their comments public.
+
+## Draw with Excalidraw
+
+1. Type `/excalidraw`, or select **Insert Excalidraw drawing** in the expanded toolbar, to open **New Excalidraw drawing** full screen.
+2. Draw, and pick **Anyone with the link** or **Private**.
+3. Select **Insert drawing**.
+
+<Screenshot
+  src="/screenshots/guide/editor-excalidraw-dialog.webp"
+  alt="Full-screen 'New Excalidraw drawing' dialog with a hand-drawn Client → API → DB diagram, the Excalidraw toolbar, a visibility switch, Cancel and Insert drawing."
+  caption="Draw in Excalidraw without leaving the task."
+/>
+
+To edit later, select the drawing → **Edit drawing** → **Update drawing**. Use the toolbar below a selected drawing to resize or align it.
+
+<Screenshot
+  src="/screenshots/guide/editor-excalidraw-edit.webp"
+  alt="An inline drawing selected in the description, with an 'Edit drawing' button above it and a size and alignment toolbar below."
+  caption="Select a drawing to edit, resize or align it."
+/>
+
+Like images, drawings are stored when you save the description.
+
+## Add a Mermaid diagram
+
+Type `/mermaid` to insert a sample block and replace it with [Mermaid](https://mermaid.js.org) syntax. The preview updates as you type (or shows an error if invalid).
+
+<Screenshot
+  src="/screenshots/guide/editor-mermaid-code.webp"
+  alt="A mermaid code block (graph LR Todo → In Progress → Review → Done) with the live diagram preview below."
+  caption="Write Mermaid in a code block for a live preview."
+/>
+
+Diagrams save as `mermaid` code blocks, so GitHub renders them and both sides stay editable.
+
+<Screenshot
+  src="/screenshots/guide/editor-mermaid-rendered.webp"
+  alt="Saved description showing the mermaid code block and the rendered flowchart beneath it."
+  caption="Saved Mermaid blocks show both code and diagram."
+/>
+
+## Write in the full-height editor
+
+Select **Expand** next to **Description**, or press <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+The expanded view adds a toolbar for undo/redo, search and replace, text styles, links, images, drawings, and tables. Exit with <Kbd>Esc</Kbd>, **Collapse**, or **Done** (when nothing is unsaved)—edits carry back.
+
+Save from here with **Save** or <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+<Callout title="Two shortcuts share Ctrl + Shift + Enter">
+Inside a new subtask row, <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> opens **Create subtask** instead of expanding the description. Change either in [keyboard shortcuts](/docs/keyboard-shortcuts/customize).
+</Callout>
+
+## Related
+
+<Cards>
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Where descriptions are saved, and subtasks are added." />
+  <Card title="Comments and activity" href="/docs/guide/comments-and-activity" description="The same editor, for discussion." />
+  <Card title="How GitHub sync works" href="/docs/github/how-sync-works" description="What carries over to GitHub Issues." />
+  <Card title="Keyboard shortcuts" href="/docs/keyboard-shortcuts" description="Every shortcut, and how to change them." />
+</Cards>

@@ -1,0 +1,85 @@
+---
+title: Modules
+description: Split a project into lasting product areas, each with a lead, a description and its own tasks.
+icon: Boxes
+---
+
+A module is a lasting product area (like Payments, Onboarding, or API) with an optional lead and description. Each module becomes a row on the [board](/docs/guide/board). Modules have no status or dates—use [milestones](/docs/guide/milestones) for dated checkpoints.
+
+Select a project in the sidebar, then **Modules**, to see each module's name, **Summary**, and **Lead** (filterable by module or lead).
+
+## Create a module
+
+<Steps>
+<Step>
+### Open Create module
+
+On **Modules**, select **New module** (or **Create module** if none exist).
+</Step>
+<Step>
+### Name it
+
+Enter a **Module name**—unique within the project, case-insensitive.
+</Step>
+<Step>
+### Add the details
+
+Optionally add a **Module description** and a **Lead** (must have access to the project).
+</Step>
+<Step>
+### Create it
+
+Select **Create module** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+</Step>
+</Steps>
+
+The module immediately gets its own row on the board.
+
+## The module page
+
+Select a module to open it.
+
+<Screenshot
+  src="/screenshots/guide/module-detail.webp"
+  alt="Module 'Billing' page: description with a rendered mermaid flow, a Tasks table with 4 tasks, and the Properties rail with Lead, Project and Progress 0 of 4 tasks done."
+  caption="A module page lists its tasks and tracks progress."
+/>
+
+- **Tasks**: Filterable table of tasks filed under this module. Select **Add task** to create one pre-filed here. On development builds, edit **Status**, **Priority**, **Assignee**, or **Due** inline. <Since dev />
+- **Properties**: **Lead**, **Project**, and a Done progress bar (Cancelled tasks don't count).
+- Comments appear below tasks; **Activity** is at the bottom of the rail.
+
+**Lead** and **Project** auto-save; descriptions require **Save** ([Writing descriptions](/docs/guide/editor)).
+
+## File tasks under a module
+
+A task belongs to at most one module. Assign it by:
+
+- Dragging the card into the module's row on the board.
+- Picking **Module** on the task page.
+- Selecting **Add task** on the module page.
+
+## Move a module to another project
+
+Change **Project** on the module page. Envision checks that the name isn't already taken in the target project.
+
+## Delete a module
+
+<Requires role="Envision Administrator" />
+
+1. On the module page, select **⋯** → **Delete module…**.
+2. Check the task count in the confirmation.
+3. Select **Delete module**.
+
+The module, its description, and its comments are deleted for everyone. Its tasks stay under **No module** on the board.
+
+<Callout type="warn">Deleting a module can't be undone.</Callout>
+
+## Related
+
+<Cards>
+  <Card title="The board" href="/docs/guide/board" description="Modules are the board's rows." />
+  <Card title="Milestones" href="/docs/guide/milestones" description="Checkpoints with due dates." />
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Set a task's module and other properties." />
+  <Card title="Writing descriptions" href="/docs/guide/editor" description="Describe what belongs in a module." />
+</Cards>

@@ -1,0 +1,14 @@
+node_modules
+
+.DS_Store
+.cache
+.output
+.nitro
+.wrangler
+.dev.vars
+.env
+.env.*
+/dist/
+/build/
+.tanstack
+.source

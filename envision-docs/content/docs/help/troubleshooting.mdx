@@ -1,0 +1,165 @@
+---
+title: Troubleshooting
+description: Find what you're seeing, learn why it happens, and fix it.
+icon: Wrench
+---
+
+Match what you see on screen to its cause and fix. Still stuck? [Send feedback](/docs/community/feedback).
+
+## Access
+
+### "You don't have access to Envision" <Since />
+
+**Why:** Only **Envision User** or **Envision Administrator** accounts can open Envision. Website (portal) users and disabled accounts cannot.
+
+**Fix:** Ask an administrator to tick **Envision User** or **Envision Administrator** in Frappe Desk (**User** → **Roles & Permissions**), then reload. Select **Go to apps** to leave. See [Access and roles](/docs/admin/access-and-roles).
+
+<Callout title="Administrators after an upgrade">
+Upgrading to a version with Envision roles auto-grants **Envision Administrator** only to enabled **System Manager** users. Everyone else needs a role assigned.
+</Callout>
+
+### "Couldn't verify your access"
+
+**Why:** Envision couldn't reach your site to verify your role (dropped connection or server error).
+
+**Fix:** Check your connection and select **Try again**. If it persists, ask your administrator to verify the site is running.
+
+### "Project not available" <Since />
+
+<Screenshot
+  src="/screenshots/help/project-not-available.webp"
+  alt="'Project not available' screen with a lock icon: 'This project doesn't exist, or you haven't been added to it. Ask an Envision Administrator to add you from the project's Settings → Members.' and a Go to my projects button."
+  caption="Shown when opening a link to a project you aren't a member of."
+/>
+
+**Why:** The project was deleted, or you aren't a member (Envision Users only see projects they belong to).
+
+**Fix:** Ask an Envision Administrator to add you in the project's **Settings** → **Members**. Select **Go to my projects** to go back. See [Project members](/docs/admin/project-members).
+
+### "No projects yet"
+
+**Why:** Envision Users haven't been added to any project; Envision Administrators have no projects managed in Envision.
+
+**Fix:** Envision Users: ask an Envision Administrator to add you. Administrators: select **Create project** or enable **Managed in Envision** on existing ERPNext projects. See [Enable existing projects](/docs/admin/enabling-projects).
+
+### "Project access required"
+
+**Why:** You can open Envision, but your roles don't allow reading ERPNext Projects.
+
+**Fix:** Ask an administrator to check your Envision role in Frappe Desk.
+
+## Search
+
+### "Search is getting ready. Try again in a minute."
+
+**Why:** The search index builds in the background after install or site migration.
+
+**Fix:** Wait a minute. Leaving search open polls every few seconds until ready. If it persists, ask an administrator to check background workers.
+
+### A task I just changed doesn't show up in search
+
+**Why:** Search starts at two characters, and indexing takes a moment after saving.
+
+**Fix:** Type at least two characters, then reopen search (<Kbd>Ctrl</Kbd> + <Kbd>K</Kbd>, or <Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac). See [Search](/docs/guide/search).
+
+## Tasks
+
+### A task moved back to Todo and says Overdue
+
+**Why:** ERPNext's daily job marks open past-due tasks *Overdue*, which Envision displays in **Todo**.
+
+- **v0.10.0 and earlier:** Only **Blocked** tasks are protected; **In Progress** and **Review** tasks jump back to **Todo** as Overdue.
+- **Development builds from 0.10.0-dev.13:** **In Progress**, **Review**, and **Blocked** tasks stay in their column (only Todo tasks become Overdue), while still showing as overdue on the card and task page.
+
+**Fix:** Drag the task back or push out its due date. Update to a build with the fix to prevent it.
+
+### I can't add a subtask
+
+**Why:** Cancelled tasks can't hold subtasks, and Done tasks can't hold open subtasks. Tasks created in ERPNext before enabling the project for Envision also fail with *… can't hold subtasks.*
+
+**Fix:** Reopen the parent task first. For pre-existing ERPNext tasks, open the task in Frappe Desk, tick **Is Group**, save, then add the subtask in Envision.
+
+### I can't mark a task Done
+
+**Why:** Every subtask must be Done or Cancelled first.
+
+**Fix:** Complete or cancel all open subtasks (Envision shows how many remain).
+
+## GitHub sync
+
+For Envision Administrators managing GitHub sync. Full setup: [Connect the GitHub App](/docs/github/connect-github-app).
+
+### "Set this site's host_name to its public HTTPS base URL (without /envision) first."
+
+**Why:** Envision reads `host_name` from `site_config.json` for GitHub App setup and webhooks. It must be an `https://` origin with no path.
+
+**Fix:** Set `host_name`:
+
+```bash
+bench --site <your-site> set-config host_name https://erp.example.com
+```
+
+Use `https://erp.example.com` (not `http://…` or `/envision`), then reload **Settings** → **GitHub**.
+
+### No webhooks arrive, or the app is missing events
+
+**What you see:** **Settings** → **GitHub** shows **No verified webhook received yet** or missing events.
+
+**Why:** GitHub can't reach your site, or the app isn't subscribed to required events.
+
+**Fix:**
+
+1. Confirm the site is publicly reachable at `host_name`.
+2. In the GitHub App's **Permissions & events**, subscribe to the listed events, then select **Refresh** in Envision.
+3. Send a webhook ping from GitHub and confirm **Last verified webhook** updates.
+
+### Sync stopped after the site moved or was restored
+
+**What you see:** **Settings** → **GitHub** (and project sync) reports **The site's public address changed.** or **This site looks like a copy of the site that connected GitHub.**
+
+**Why:** Envision pauses sync when the URL changes or a database is restored elsewhere so two sites can't edit the same Issues.
+
+**Fix:** On the owning site, follow **Settings** → **GitHub** to update the GitHub App's Setup URL and confirm. Leave test/staging copies paused ([Site moves and recovery](/docs/github/site-moves-and-recovery)).
+
+### A project's sync shows an error or "Retry now"
+
+**Why:** Sync couldn't reach GitHub (revoked access, archived repo, Issues disabled, or suspended installation). See the last error in the project's GitHub settings.
+
+**Fix:** Fix the issue on GitHub, then select **Retry now** in the project's **Settings** → **GitHub**. Envision also auto-retries with backoff up to one hour ([How sync works](/docs/github/how-sync-works)).
+
+### Images are missing from the GitHub Issue
+
+**Why:** GitHub can't load private images; only alt text syncs.
+
+**Fix:** Synced tasks require public images. Tagging a task `github` makes existing private images public and blocks new private uploads. If still missing, verify `host_name` is your public URL, then re-save the description.
+
+## The app
+
+### There's no option to install Envision as an app
+
+Development builds from `0.10.0-dev.15` only (not yet in a stable release).
+
+**Why:** Installation requires `https://`, and Safari on iPhone/iPad.
+
+**Fix:** Use `https://`. On iPhone or iPad, open Safari: **Share** → **Add to Home Screen**. See [Install as an app](/docs/pwa) and [Install troubleshooting](/docs/pwa/troubleshooting).
+
+### Things look out of date after I come back to the app
+
+**Why:** Mobile browsers (especially installed iPhone apps) pause background pages, dropping live updates for comments, Inbox, and membership.
+
+**Fix:** From `0.10.0-dev.15`, Envision reconnects and catches up automatically. On earlier versions, or if still stale, reload.
+
+### My shortcuts or theme reset on another device
+
+**Why:** Shortcuts and light/dark mode are saved per browser, not in your account.
+
+**Fix:** Reconfigure them in that browser. See [Customize shortcuts](/docs/keyboard-shortcuts/customize).
+
+## Related
+
+<Cards>
+  <Card title="FAQ" href="/docs/help/faq" description="Quick answers about Envision." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Roles, and what each one can do." />
+  <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="Bring GitHub sync back after a move or restore." />
+  <Card title="Send feedback" href="/docs/community/feedback" description="Report a problem that isn't listed here." />
+</Cards>

@@ -1,0 +1,128 @@
+---
+title: Project links
+description: Keep the docs, designs, dashboards and chat channels a project uses in one place.
+icon: Link
+---
+
+**Links** collects a project's external tools—docs, code, designs, dashboards, videos, and chat channels—in one place for everyone on the project.
+
+Select a project in the sidebar, then **Links**.
+
+<Screenshot
+  src="/screenshots/guide/links-board.webp"
+  alt="Links page with four typed cards (Docs, Code, Video, Design) and a dashed 'Add a link' tile."
+  caption="Project docs, code, videos and designs in one place."
+/>
+
+Each card shows its type icon, name, description snippet, type, and host. Envision never fetches the URL, so there are no previews or favicons.
+
+## Add a link
+
+<Steps>
+<Step>
+### Open Add link
+
+Select **Add link** (at the top, or center if empty) or the dashed **Add a link** card.
+</Step>
+<Step>
+### Enter the address and name
+
+Paste the **Web address** (`http` and `https` only; missing `https://` is added automatically) and enter a **Name**.
+</Step>
+<Step>
+### Pick a type
+
+Envision guesses **Type** from the host (e.g. `github.com` → **Code**) and shows what it matched. Pick another or create one.
+</Step>
+<Step>
+### Add it
+
+Optionally add a **Description**, then select **Add link** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/guide/links-add-dialog.webp"
+  alt="Add link dialog with Web address, Name, optional Description, and Type chips Docs, Video, Observability, Chat, Design, Code, Link and + New type."
+  caption="Add a link with a name, description and type."
+/>
+
+## Link types
+
+Envision includes seven types:
+
+| Type | Examples |
+| --- | --- |
+| **Docs** | Notion, Confluence, GitBook, Google Docs |
+| **Video** | Loom, YouTube, Vimeo |
+| **Observability** | Grafana, Datadog, Sentry, New Relic |
+| **Chat** | Slack, Discord, Teams |
+| **Design** | Figma |
+| **Code** | GitHub, GitLab, Bitbucket |
+| **Link** | Anything else |
+
+### Create your own type
+
+1. In **Add link** or a link page's **Type** picker, select **New type**.
+2. Enter a **Type name** and pick one of the twelve icons.
+3. Select **Create type**.
+
+The new type is selected automatically. Types are shared across every project, and names must be unique.
+
+<Screenshot
+  src="/screenshots/guide/links-new-type.webp"
+  alt="Add link dialog with the New type panel open: Type name 'Runbook', a row of 12 icon choices, 'Every project can use it.', Cancel and Create type."
+  caption="Create a custom link type with a name and icon."
+/>
+
+## Open and copy links
+
+- Select **↗** on a card to open the URL in a new tab.
+- Select anywhere else on the card to open the link's Envision page.
+- Select **⋯** for **Open in new tab**, **Copy address**, and (for Envision Administrators) **Delete link…**.
+
+<Screenshot
+  src="/screenshots/guide/links-card-menu.webp"
+  alt="A link card's ⋯ menu open with Open in new tab, Copy address and Delete link…."
+  caption="Open, copy or delete from the card menu."
+/>
+
+## The link page
+
+Shows **Address** (with **Copy** and **Open**), description, comments, **Type**, **Added by**, date added, and **Project**.
+
+<Screenshot
+  src="/screenshots/guide/link-detail.webp"
+  alt="Link page 'Stripe API reference': address with Copy and an Open button, a description with an inline drawing, Comments, and Properties (Type, Added by, Added, Project)."
+  caption="A link's address, description and comments."
+/>
+
+Name, address, type, and project auto-save (change **Project** to move the link). Descriptions require **Save** ([Writing descriptions](/docs/guide/editor)).
+
+## Find a link
+
+Search links via <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> (<Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac) by name, description, type, or host (e.g. `figma.com`).
+
+<Callout title="Search never reads the full address">
+Only the host is indexed—never the path or query string, which may contain tokens. Words appearing only in the path won't match.
+</Callout>
+
+See [Search](/docs/guide/search) for more.
+
+## Delete a link
+
+<Requires role="Envision Administrator" />
+
+1. Select **⋯** on the card or link page → **Delete link…**.
+2. Select **Delete link**.
+
+Removes the link from Envision for everyone on the project. The external page itself isn't affected.
+
+## Related
+
+<Cards>
+  <Card title="Search" href="/docs/guide/search" description="Find links, tasks, modules and milestones." />
+  <Card title="Comments and activity" href="/docs/guide/comments-and-activity" description="Discuss a link with your team." />
+  <Card title="Modules" href="/docs/guide/modules" description="The lasting parts of a project." />
+  <Card title="Writing descriptions" href="/docs/guide/editor" description="Describe what a link is for." />
+</Cards>

@@ -1,0 +1,73 @@
+---
+title: My tasks
+description: See every task assigned to you, across all your projects, as a board or a list.
+icon: ListChecks
+---
+
+**My tasks** gathers every task assigned to you across every project you can open. Open it from **My tasks** in the sidebar, or press <Kbd>G</Kbd> then <Kbd>T</Kbd>.
+
+## What's on My tasks
+
+- Every task (including subtasks) assigned to you in any Envision project you can open, including closed projects.
+- Done tasks remain listed.
+- Cancelling a task clears its assignees, so cancelled tasks leave My tasks.
+- The **Assignee · Me** filter is locked—you can't display someone else's tasks here.
+
+<Screenshot
+  src="/screenshots/guide/my-tasks-board.webp"
+  alt="My tasks board: toolbar with All my tasks, a locked 'Assignee · Me' chip and Filter; status columns Todo, In Progress, Review and Blocked; cards grouped under one project row."
+  caption="My tasks groups everything assigned to you by project. (Capture predates the Board/List switch.)"
+/>
+
+## Switch between board and list <Since dev />
+
+On development builds from 0.10.0-dev.13, switch between **Board** and **List** at the top right. Envision remembers your choice on this device.
+
+### Board
+
+Uses the same status columns as a project board (**Todo**, **In Progress**, **Review**, **Blocked**, **Done**, **Cancelled**), with one row per project instead of per module.
+
+- **Change status**: drag a card to another column. A confirmation toast offers **Undo**.
+- **Same project only**: dropping a card on another project's row snaps it back.
+- **Open a task**: select its card.
+- **Collapse rows**: fold a project row to its name and count. Projects with all tasks filtered out collapse automatically.
+- **No task creation**: there are no **+** buttons—create tasks on the project's board ([The board](/docs/guide/board)).
+
+### List
+
+Shows the same tasks and filters as rows with status icon, title, ID, milestone, and due date ("Today", "Tomorrow", a date, or days late). Done tasks are struck through.
+
+Use **Group** next to the switch to choose grouping:
+
+- **Group: Project** (default): one section per project, with overdue and due-today counts.
+- **Group: Due date**: **Overdue**, **Due today**, **This week** (next 7 days), **Later**, **No due date**, and **Done**. Empty sections are hidden.
+
+Within each section, open tasks come first (soonest due first) and Done tasks last. Select a section header to fold it, or use **Collapse all** and **Expand all** when there's more than one section.
+
+## Filter My tasks
+
+Select **Filter** in the toolbar and pick one or more values for **Project**, **Milestone**, **Priority**, or **Tag**. Filters apply to both board and list.
+
+Select **Reset** to clear filters, or **Save view** to keep them ([Saved views](/docs/guide/saved-views)).
+
+## On a phone
+
+Open My tasks from the **My tasks** bottom tab. The board shows one status at a time—tap a status at the top to switch.
+
+Open the **View & filter** sheet (filter button, top right) for filters, the **Board**/**List** switch, and **Group**. Tap the **My tasks** tab again, or the top title, to switch saved views. See [Envision on your phone](/docs/guide/mobile).
+
+<Screenshot
+  src="/screenshots/guide/mobile-my-tasks.webp"
+  alt="Phone My tasks with In Progress selected: a project group with two tasks assigned to Administrator."
+  caption="My tasks on a phone shows one status at a time."
+  device="phone"
+/>
+
+## Related
+
+<Cards>
+  <Card title="Saved views" href="/docs/guide/saved-views" description="Save filters on My tasks and come back in one click." />
+  <Card title="My todos" href="/docs/guide/my-todos" description="Keep private todos that aren't project tasks." />
+  <Card title="The board" href="/docs/guide/board" description="Plan a project's work by module and status." />
+  <Card title="Inbox" href="/docs/guide/inbox" description="See who assigned you work or mentioned you." />
+</Cards>

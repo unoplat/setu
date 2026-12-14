@@ -1,0 +1,93 @@
+---
+title: Set up in-app feedback
+description: Connect your site to Unoplat Support once, so everyone can send bugs and ideas with Submit feedback.
+icon: MessageSquare
+---
+
+**Submit feedback** sends bugs, ideas, and questions straight to Unoplat Support. Connect your site once by verifying a reply email.
+
+## Connect your site <Since />
+
+<Requires role="Envision Administrator" />
+
+<Steps>
+<Step>
+### Open Feedback settings
+
+Go to **Settings** → **Feedback** (or **Submit feedback** in the sidebar → **Open Feedback settings**).
+
+<Screenshot
+  src="/screenshots/admin/feedback-connect-dialog.webp"
+  alt="Submit feedback dialog before setup: 'Connect this site to Unoplat Support once so everyone in Envision can send feedback directly from the app', with Close and Open Feedback settings buttons."
+  caption="Before setup, Submit feedback directs admins to Feedback settings."
+/>
+</Step>
+<Step>
+### Enter the email for replies
+
+Under **Connect to Unoplat Support**, enter **Admin email for replies** → **Send verification code**.
+
+Use your work or IT email—not your customer support inbox. Unoplat Support replies here.
+
+<Screenshot
+  src="/screenshots/admin/feedback-setup-email.webp"
+  alt="Settings → Feedback, step 1 of 2: Connect to Unoplat Support with an empty Admin email for replies field and a Send verification code button."
+  caption="Step 1: enter the reply email and send a verification code."
+/>
+</Step>
+<Step>
+### Enter the code
+
+Enter the 6-digit code (expires in 15 minutes) under **6-digit code** → **Verify & connect**.
+
+Didn't get it? Check spam, select **Resend code** (after 30 seconds), or **Use a different email**.
+
+<Screenshot
+  src="/screenshots/admin/feedback-setup-code.webp"
+  alt="Settings → Feedback, step 2 of 2: Check your email (Pending) with a 6-digit code entered, Verify & connect, a greyed Resend button and Use a different email."
+  caption="Step 2: enter the 6-digit code and select Verify & connect."
+/>
+</Step>
+</Steps>
+
+The card shows **Connected to Unoplat Support** (**Active**). Everyone can now use **Submit feedback** in the sidebar or search.
+
+<Screenshot
+  src="/screenshots/admin/feedback-connected.webp"
+  alt="Settings → Feedback after setup: 'Connected to Unoplat Support' with an Active badge and a Disconnect button, the admin email, who connected it and when, and 'Everyone signed in to this site'."
+  caption="Once connected, everyone can send feedback; replies go to the admin email."
+/>
+
+## What gets sent
+
+Sends the message, category (**Bug**, **Idea**, **Other**), sender's name and email, site address, and Envision version to Unoplat Support, returning a ticket number. See [Send feedback](/docs/community/feedback).
+
+## Change the reply email
+
+Select **Change email** on the connected card and verify the new address.
+
+<Callout type="warn">
+Sending a code pauses feedback for everyone until the new address is verified.
+</Callout>
+
+## Disconnect
+
+Select **Disconnect** and confirm. Feedback stops and **Submit feedback** hides for Envision Users until reconnected. Existing Unoplat Support tickets aren't affected.
+
+## Copied or restored sites
+
+Copying or restoring to a new site name or database stops feedback on the copy and shows **Reconnect to Unoplat Support** in **Feedback**. Verify an email to connect the copy independently.
+
+## Who can set it up
+
+Requires an Envision role **and** write access to **Envision Feedback Settings**: Envision Administrators, System Managers with an Envision role, or any role granted write access in Role Permissions Manager. A System Manager without an Envision role cannot.
+
+Envision Users see **Submit feedback** only once connected; before then, **Feedback** directs them to an administrator.
+
+## Related
+
+<Cards>
+  <Card title="Send feedback" href="/docs/community/feedback" description="How your team sends feedback." />
+  <Card title="Settings" href="/docs/guide/settings" description="All the Settings tabs." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Who can do what." />
+</Cards>

@@ -1,0 +1,128 @@
+---
+title: Connect the GitHub App
+description: Create your site's own private GitHub App, install it on the repositories Envision may use, and check that webhooks arrive.
+icon: Plug
+---
+
+Envision connects to GitHub through a private GitHub App owned by your site. You create it from **Settings** → **GitHub**; credentials stay on your site. Once installed, each project can connect one accessible repository.
+
+<Requires role="Envision Administrator" />
+
+Other users see "An Envision Administrator can connect GitHub for this site."
+
+## Before you start
+
+You need:
+
+- **A public HTTPS `host_name`** in `site_config.json`, reachable from the internet for GitHub webhooks.
+- **Permission to create a GitHub App** on the owning account (an organization owner/app manager, or your personal account).
+
+### Set `host_name`
+
+Envision builds all GitHub URLs from `host_name`, never the browser's address bar. It must be:
+
+- an `https://` URL,
+- the base address only—no path (not `…/envision`), query string, or `#` fragment,
+- without a username or password.
+
+Trailing slashes are ignored. `https://erp.example.com` works; `http://erp.example.com` and `https://erp.example.com/envision` don't.
+
+Run this from your bench folder, then reload **Settings** → **GitHub**:
+
+```bash
+bench --site <your-site> set-config host_name https://erp.example.com
+```
+
+If `host_name` is missing or invalid, the tab shows "Set this site's host_name to its public HTTPS base URL (without /envision) first." and disables **Create GitHub App**. When valid, it shows **Public site:** and the address.
+
+<Callout type="warn" title="Changing host_name later pauses sync">
+If the site's address changes after app creation, sync pauses until you confirm the new address. See [Site moves and recovery](/docs/github/site-moves-and-recovery).
+</Callout>
+
+## Create and install the app
+
+<Steps>
+<Step>
+### Open Settings → GitHub
+
+Open **Settings** (or press <Kbd>G</Kbd> then <Kbd>S</Kbd>) and select **GitHub**.
+</Step>
+<Step>
+### Choose who owns the app
+
+Under **GitHub App owner**, pick:
+
+- **Organization (recommended)** and enter **Organization login** (from `github.com/<login>`), or
+- **Personal account** (your signed-in GitHub account).
+
+Because the app is private, it installs only on its owning account.
+</Step>
+<Step>
+### Select Create GitHub App
+
+GitHub opens with the app settings prefilled. Check the owner and create the app—no changes needed.
+</Step>
+<Step>
+### Choose repositories
+
+Pick **All repositories** or **Only select repositories**, choose the repositories Envision may access, and install.
+</Step>
+<Step>
+### Back in Envision
+
+GitHub returns you to **Settings** → **GitHub**, showing the app name, **Owner: … · Installed**, and its accessible repositories.
+</Step>
+</Steps>
+
+If an organization owner must approve the installation, Envision shows "GitHub installation is pending confirmation or approval." Once approved, select **Refresh**.
+
+<Screenshot
+  src="/screenshots/github/settings-github-app-installed.webp"
+  alt="Settings → GitHub with the site's GitHub App installed: app name, 'Owner: unoplat · Installed', Manage repository access, Accessible repositories with a search field and a (blurred) repository list, the last verified webhook line and Disconnect GitHub."
+  caption="Settings → GitHub after installation, listing accessible repositories."
+/>
+
+### What the app asks for
+
+- **Permissions:** Read/write for Issues and pull requests; read-only for metadata, contents, checks, statuses, and actions. Current sync uses Issues, sub-issues, and Issue comments; the rest are for planned features.
+- **Webhooks:** `issues`, `sub_issues`, and `issue_comment` (for sync), plus events for planned features.
+
+## Change repository access
+
+1. In **Settings** → **GitHub**, select **Manage repository access** to open the GitHub installation settings.
+2. Update the repository selection and save.
+3. Back in Envision, select **Refresh** next to **Accessible repositories**.
+
+If the app was created but never installed, the button reads **Install on GitHub** and the status says **App created, not installed**.
+
+**Accessible repositories** marks each repository **Private** or **Public**, flags **Archived** or **Issues disabled**, and supports filtering via **Search repositories**. Only non-archived repositories with Issues enabled can sync.
+
+<Callout title="Removing a repository from the app stops its sync">
+If the app loses access to a connected repository, sync stops and project settings show "The GitHub App can no longer access this repository." Nothing is deleted on either side.
+</Callout>
+
+## Check that webhooks arrive
+
+The bottom of the tab shows the last verified webhook (event, action, status such as `Processed` or `Failed`, and timestamp), or "No verified webhook received yet." To test, open the app's webhook deliveries on GitHub and redeliver or send a ping.
+
+Envision warns when GitHub blocks sync:
+
+- **Missing events:** "The app doesn't receive these webhook events: …" (common on apps from older versions). In GitHub app settings → **Permissions & events**, subscribe to the listed events, then select **Refresh** in Envision.
+- **Suspended installation:** "GitHub suspended this installation." Restore access on GitHub, then select **Refresh**.
+
+## Disconnect GitHub
+
+Use this to switch owners or stop using GitHub sync:
+
+1. In **Settings** → **GitHub**, select **Disconnect GitHub**.
+2. Review the confirmation and select **Disconnect**.
+
+This uninstalls the app, deletes site credentials, and removes every project's repository connection (turning sync off). Repositories, Issues, tasks, and existing task-to-Issue links stay intact—reconnecting the same repositories merges both sides. The app registration stays on GitHub; delete it there if no longer needed.
+
+## Related
+
+<Cards>
+  <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and what is shared." />
+  <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Link a project to a repository and turn on sync." />
+  <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="When host_name changes or you restore a copy." />
+</Cards>

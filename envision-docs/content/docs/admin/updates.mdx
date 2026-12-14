@@ -1,0 +1,112 @@
+---
+title: Update Envision
+description: See what's new, know when an update is available, and upgrade your site with bench.
+icon: RefreshCw
+---
+
+Envision displays release notes and update alerts in-app. Upgrades run on the server via bench or Frappe Cloud.
+
+<Callout title="What's new and the update check are in development builds">
+Available in development builds from `0.10.0-dev.11`, not yet in stable releases. On `v0.10.0`, check [GitHub releases](https://github.com/unoplat/setu/releases) and the [release notes](/docs/release-notes).
+</Callout>
+
+## See what's new <Since dev />
+
+Open your user menu (bottom of the sidebar) and select **What's new**, or open it from search.
+
+The dialog shows your installed version (**Installed**), recent changes tagged **New**, **Fix**, or **Faster**, newer releases (**Not on this site yet**), and links to GitHub releases.
+
+<Screenshot
+  src="/screenshots/admin/whats-new-update-available.webp"
+  alt="What's new dialog showing the installed version, a banner saying a newer version is available and telling administrators to update from bench or Frappe Cloud, and release entries tagged New and Fix."
+  caption="What's new shows your version, any newer release, and recent changes."
+/>
+
+Your running version also appears at the bottom of the user menu (e.g., **Envision 0.10.0-dev.16**).
+
+## Know when an update is available <Since dev />
+
+Envision checks GitHub for newer releases. When one is available:
+
+- An **Update** label appears beside **What's new** in the user menu, with a dot on your avatar.
+- **What's new** shows a banner (e.g., *Envision 0.10.1 is available*).
+
+Admins are prompted to update via bench or Frappe Cloud; others are told to ask their administrator. Unread release notes also show the dot until you open **What's new**.
+
+Checks are cached for a few hours. If GitHub is unreachable, bundled release notes still appear and no update is reported.
+
+### Stable and development releases
+
+Envision has two release channels:
+
+- **Stable** (`0.10.0`, `main` branch): recommended for production.
+- **Development builds** (`0.10.0-dev.16`, `develop` branch): preview unreleased features.
+
+Channels stay separate: stable sites check only stable releases; development sites check only development builds (labeled *(development build)*).
+
+Development build notes load only from GitHub and aren't shown if GitHub is unreachable.
+
+<Callout type="warn" title="Envision is in alpha">
+Releases may include breaking changes to data models, APIs, settings, or integrations. Read the [release notes](/docs/release-notes) and back up before updating.
+</Callout>
+
+## Update your site
+
+<Callout title="Upgrading from before v0.10.0?">
+Enabled **System Managers** get **Envision Administrator** automatically. Give everyone else an [Envision role](/docs/admin/access-and-roles). Projects start with no members, so [add each Envision User to their projects](/docs/admin/project-members) or they won't see them.
+</Callout>
+
+<Tabs items={['bench', 'Frappe Cloud']}>
+<Tab value="bench">
+
+<Steps>
+<Step>
+### Back up
+
+```bash
+bench --site <your-site> backup
+```
+</Step>
+<Step>
+### Get the new version
+
+Update Envision only:
+
+```bash
+bench update --apps setu
+```
+
+This pulls code, installs dependencies, builds assets, and migrates sites. Run `bench update` without `--apps` to update all apps.
+
+Your bench stays on its installed branch (`main` for stable, `develop` for development). To switch to stable, run `bench switch-to-branch main setu`, then `bench update --apps setu`.
+</Step>
+<Step>
+### Check it migrated
+
+If you pulled code another way, run:
+
+```bash
+bench --site <your-site> migrate
+```
+</Step>
+</Steps>
+
+</Tab>
+<Tab value="Frappe Cloud">
+
+Deploy the new Envision version to your bench group from the Frappe Cloud dashboard. Migrations run automatically.
+
+</Tab>
+</Tabs>
+
+## What migrate does
+
+Each `bench migrate` re-applies Envision's setup—missing roles, Project/Task permissions, custom fields, **Blocked** status and Task settings, built-in link types, and the GitHub user—plus one-time version upgrades. Your role edits and intentionally removed permissions are preserved. See [What installing sets up](/docs/admin/installation#what-installing-sets-up).
+
+## Related
+
+<Cards>
+  <Card title="Release notes" href="/docs/release-notes" description="What changed in each stable release." />
+  <Card title="Install Envision" href="/docs/admin/installation" description="Requirements and install commands." />
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Fix problems after an update." />
+</Cards>

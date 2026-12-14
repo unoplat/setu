@@ -1,0 +1,21 @@
+{
+  "title": "Using Envision",
+  "icon": "BookOpen",
+  "pages": [
+    "home",
+    "board",
+    "tasks-and-subtasks",
+    "editor",
+    "modules",
+    "milestones",
+    "my-tasks",
+    "my-todos",
+    "saved-views",
+    "inbox",
+    "comments-and-activity",
+    "links",
+    "search",
+    "settings",
+    "mobile"
+  ]
+}

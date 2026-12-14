@@ -1,0 +1,92 @@
+---
+title: The board
+description: Plan a project's work on a board of modules and statuses, and move tasks by dragging them.
+icon: SquareKanban
+---
+
+The board organizes a project's tasks with statuses as columns and [modules](/docs/guide/modules) as rows.
+
+Open it by selecting a project in the sidebar, then **Tasks**.
+
+<Screenshot
+  src="/screenshots/guide/board-modules-by-status.webp"
+  alt="Envision Demo Tasks board: status columns Todo, In Progress, Review and Blocked across the top, module rows API, Billing and Onboarding down the side, with task cards showing ID, title, priority and module."
+  caption="Each row is a module; each column is a status."
+/>
+
+## Columns and statuses
+
+The board always has six columns mapped to ERPNext Task statuses:
+
+| Column | ERPNext status |
+| --- | --- |
+| **Todo** | Open (and Overdue) |
+| **In Progress** | Working |
+| **Review** | Pending Review |
+| **Blocked** | Blocked (added by Envision) |
+| **Done** | Completed |
+| **Cancelled** | Cancelled |
+
+Scroll right for **Done** and **Cancelled**.
+
+<Screenshot
+  src="/screenshots/guide/board-done-cancelled-columns.webp"
+  alt="The board scrolled right to the Blocked, Done and Cancelled columns; a cancelled card shows a Milestone chip."
+  caption="Scroll right to see Done and Cancelled."
+/>
+
+## Rows and modules
+
+Projects with modules get one row per module, with **No module** first (tasks whose module was deleted in Desk also appear here). Projects without modules show plain columns.
+
+Only top-level tasks appear on the board; subtasks live on their parent task page ([Tasks and subtasks](/docs/guide/tasks-and-subtasks#subtasks)).
+
+## What a card shows
+
+Cards show the task ID, priority, title, milestone, module, tags, start/due dates, and first assignee. Status is omitted since the column shows it. Select a card—or focus it and press <Kbd>Enter</Kbd>—to open it.
+
+### Late tasks
+
+ERPNext's daily job sets late open tasks to Overdue, which Envision places in **Todo**. Behavior depends on your version:
+
+- **v0.10.0**: Late tasks in **In Progress** or **Review** become Overdue and move back to **Todo**, showing **Overdue** in red before their dates. **Blocked** tasks stay Blocked.
+- **Development builds from 0.10.0-dev.13** <Since dev />: Late tasks stay in their column. Only **Todo** tasks receive Overdue status; **In Progress**, **Review**, and **Blocked** keep theirs. Any late card not Done or Cancelled shows **Overdue** in red.
+
+## Add a task
+
+- **By status**: Select **+** in any column header except **Cancelled** (you cancel tasks rather than creating them cancelled).
+- **By module**: Select **+** at the right end of a module row (starts in **Todo** under that module).
+
+Both open **Create task** pre-filled. Enter a title and select **Create task** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). See [Tasks and subtasks](/docs/guide/tasks-and-subtasks#create-a-task) for all fields.
+
+## Move a task
+
+Drag a card to another column (status), another row (module), or both at once.
+
+The card moves immediately with a bottom notification (e.g. **Moved to In Progress · Billing**) and an **Undo** button. If saving fails, it reverts automatically.
+
+<Callout title="Moving to Done can be refused">
+A task with open subtasks can't be marked Done. Finish or cancel its subtasks first.
+</Callout>
+
+## Collapse rows and columns
+
+- **Module rows**: Select the row's name to collapse or expand it.
+- **Columns (projects without modules only)**: Select a column's collapse button, then select the collapsed column to expand it.
+
+Empty rows start collapsed. Collapsed state persists while opening tasks until you reload the page; each saved view stores its own.
+
+## Filter the board
+
+Select **Filter** above the board to narrow by milestone, priority, assignee, or tag. Save filter sets in [Saved views](/docs/guide/saved-views).
+
+Filters only hide cards—adding or moving tasks while filtered still updates the board for everyone.
+
+## Related
+
+<Cards>
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Edit a task, break it down, cancel or delete it." />
+  <Card title="Modules" href="/docs/guide/modules" description="The rows of the board." />
+  <Card title="Saved views" href="/docs/guide/saved-views" description="Keep filtered boards a click away." />
+  <Card title="My tasks" href="/docs/guide/my-tasks" description="The same board for your own tasks, across projects." />
+</Cards>

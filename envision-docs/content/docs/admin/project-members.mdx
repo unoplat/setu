@@ -1,0 +1,88 @@
+---
+title: Project members
+description: Choose who can open each project by adding and removing members in Project settings.
+icon: Users
+---
+
+Only members and Envision Administrators can open a project. Administrators manage membership in project settings; everyone with access can view the member list.
+
+## How membership works <Since />
+
+- **Members**: Envision Users added to the project. They can read, create, and edit everything in it, but can't delete the project, tasks, milestones, modules, or links.
+- **Envision Administrators**: access every project automatically and never appear in member lists (see **Settings** → **Administrators**).
+- New projects start with **no members** (admins only).
+- Only **Envision User** accounts can be added—assign the role in Desk first ([Access and roles](/docs/admin/access-and-roles)).
+
+<Screenshot
+  src="/screenshots/admin/project-members-section.webp"
+  alt="Project settings with the Members section showing one member and an Add member button, above the GitHub section."
+  caption="Project settings → Members lists who can open the project."
+/>
+
+## Add members
+
+<Requires role="Envision Administrator" />
+
+<Steps>
+<Step>
+### Open the project's settings
+
+Select **Settings** under the project in the sidebar.
+</Step>
+<Step>
+### Open the picker
+
+Under **Members**, select **Add member**.
+</Step>
+<Step>
+### Pick people
+
+Search by name or email and select people. They're added immediately while the picker stays open.
+</Step>
+</Steps>
+
+The picker lists only enabled Envision Users not yet on the project. **Everyone who can join is already a member.** means nobody eligible remains—assign **Envision User** in Desk first. New members see the project immediately without reloading.
+
+<Screenshot
+  src="/screenshots/admin/project-members-add-picker.webp"
+  alt="The Add member picker open in Project settings → Members, with a search box and an Envision Users group listing one person."
+  caption="Add member lists enabled Envision Users not yet on the project."
+/>
+
+Each row shows name, email, who added them, and when.
+
+<Screenshot
+  src="/screenshots/admin/project-members-added.webp"
+  alt="Project settings → Members showing three members, each 'Added by Administrator · today' with a ⋯ menu."
+  caption="Each row shows who added the member and when."
+/>
+
+## Remove a member
+
+<Requires role="Envision Administrator" />
+
+1. Open project **Settings** → **Members**.
+2. Select **⋯** on the row → **Remove from project…**.
+3. Check the open task count, then select **Remove member**.
+
+<Callout type="warn" title="Removing someone unassigns them">
+Access ends immediately. They're unassigned from project tasks and milestones and removed as module lead; tasks and comments stay. Reassign open tasks first.
+</Callout>
+
+Re-adding them later doesn't restore past assignments.
+
+## When a member loses their role
+
+Losing **Envision User**, being disabled, or becoming an **Envision Administrator** hides them from the member list while keeping their membership. Reversing the change restores access.
+
+## If you can't manage members
+
+Envision Users see the member list without **Add member** or **⋯**, with a prompt to ask an Envision Administrator.
+
+## Related
+
+<Cards>
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="The two roles and what they allow." />
+  <Card title="Enable projects" href="/docs/admin/enabling-projects" description="Create projects or bring existing ones in." />
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Assign work to members." />
+</Cards>

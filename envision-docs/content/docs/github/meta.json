@@ -1,0 +1,11 @@
+{
+  "title": "GitHub sync",
+  "icon": "GitMerge",
+  "pages": [
+    "overview",
+    "connect-github-app",
+    "connect-a-repository",
+    "how-sync-works",
+    "site-moves-and-recovery"
+  ]
+}

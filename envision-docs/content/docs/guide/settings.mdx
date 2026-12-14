@@ -1,0 +1,83 @@
+---
+title: Settings
+description: What each Settings tab does, who can change it, and where to find a project's own settings.
+icon: Settings
+---
+
+**Settings** in the sidebar holds site-wide settings and your keyboard shortcuts. Each project also has its own **Settings** for its name, members, and GitHub repository.
+
+## Open Settings
+
+Select **Settings** in the sidebar, press <Kbd>G</Kbd> then <Kbd>S</Kbd>, or open it from the menu under your name at the bottom of the sidebar.
+
+Everyone sees all four tabs, but only Envision Administrators can change **GitHub** and **Feedback**.
+
+<Screenshot
+  src="/screenshots/guide/settings-tabs.webp"
+  alt="Top of the Settings page with tabs Administrators, GitHub, Feedback (selected) and Keyboard shortcuts, and the sidebar with My tasks, My todos, Inbox and Settings."
+  caption="Settings tabs: Administrators, GitHub, Feedback, and Keyboard shortcuts."
+/>
+
+| Tab | What it's for | Who can change it |
+| --- | --- | --- |
+| **Administrators** <Since /> | Lists the site's Envision Administrators (default tab). | Read-only (role assigned in Frappe Desk) |
+| **GitHub** | Connects the site's GitHub App and picks accessible repos. | Envision Administrators |
+| **Feedback** <Since /> | Connects to Unoplat Support for in-app feedback. | Envision Administrators |
+| **Keyboard shortcuts** | Changes command shortcuts in this browser. | You, for yourself |
+
+## Administrators <Since />
+
+Read-only list of everyone with the **Envision Administrator** role (name and email; you're marked **(you)** if included).
+
+Envision Administrators can open every project, create projects, and add or remove members—ask someone on this list if you need project access. A System Manager assigns or removes the role in Frappe Desk ([Access and roles](/docs/admin/access-and-roles)).
+
+## GitHub
+
+<Requires role="Envision Administrator" />
+
+Connect the site's GitHub App and choose which repositories it can access; each project then links one repo in its own settings. Non-administrators see *"An Envision Administrator can connect GitHub for this site."*
+
+See [Connect the GitHub App](/docs/github/connect-github-app).
+
+## Feedback <Since />
+
+<Requires role="Envision Administrator" />
+
+Connect once to Unoplat Support so everyone can send bugs and ideas with **Submit feedback**. Others see *"An administrator can connect Envision feedback for this site."*
+
+See [Set up feedback](/docs/admin/feedback-setup).
+
+## Keyboard shortcuts
+
+Change, record, or reset shortcuts for any command in this browser. See [Customize shortcuts](/docs/keyboard-shortcuts/customize) and the [shortcut list](/docs/keyboard-shortcuts).
+
+## Appearance
+
+There's no theme setting on the Settings page. Press <Kbd>D</Kbd> or run **Toggle dark mode** in search. Envision follows your device theme until you switch, then remembers your choice in this browser.
+
+## Project settings
+
+Open a project in the sidebar and select **Settings** under it:
+
+- **General**: **Project name** and **Description**. Select **Save changes** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). Envision prompts if you leave with unsaved changes.
+- **Members** <Since />: who can open the project. Envision Administrators add and remove members; others view the list ([Project members](/docs/admin/project-members)).
+- **GitHub**: the single repository whose Issues sync with project tasks. Envision Administrators connect it and turn sync on ([Connect a repository](/docs/github/connect-a-repository)).
+- **Danger zone**: **Delete project**. Shown only to people who can delete it. Only an Envision Administrator can delete a project, and only when it has no tasks.
+
+## Your account menu
+
+Select your name at the bottom of the sidebar for:
+
+- **Settings**
+- **What’s new** <Since dev />: recent releases and whether an update is available ([Updates](/docs/admin/updates)).
+- **Switch to Desk** <Since />: opens Frappe Desk (shown only to Desk users).
+- **Log out**
+
+## Related
+
+<Cards>
+  <Card title="Customize shortcuts" href="/docs/keyboard-shortcuts/customize" description="Record new keys and reset shortcuts." />
+  <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Envision User, Envision Administrator and what each can do." />
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Set up the site's GitHub App." />
+  <Card title="Set up feedback" href="/docs/admin/feedback-setup" description="Let everyone send feedback from the app." />
+</Cards>

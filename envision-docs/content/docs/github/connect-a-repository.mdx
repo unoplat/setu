@@ -1,0 +1,129 @@
+---
+title: Connect a repository
+description: Link a project to one GitHub repository, review what is shared, and turn sync on or off.
+icon: GitBranch
+---
+
+Each project syncs with at most one repository. Connecting and turning on sync are separate steps, so nothing syncs until you review what is shared.
+
+<Requires role="Envision Administrator" />
+
+You also need write access to the project. Anyone who can read the project sees its **GitHub** section and status, but only administrators can change it.
+
+First install the site's GitHub App on the repository. See [Connect the GitHub App](/docs/github/connect-github-app).
+
+## Connect a repository
+
+<Steps>
+<Step>
+### Open the project's settings
+
+Open the project from the sidebar, select **Settings**, and scroll to **GitHub**.
+</Step>
+<Step>
+### Choose a repository
+
+Under **Repository**, select **Choose a repository**, search by `owner/name`, and pick one. Each entry shows whether it is private or public.
+</Step>
+<Step>
+### Select Connect repository
+
+Envision confirms: "Repository connected. Sync stays off until you turn it on."
+</Step>
+</Steps>
+
+Only accessible, non-archived repositories with Issues enabled and not connected to another project appear. If the list shows "No repository is available.", grant access to more repositories in **Settings** → **GitHub**.
+
+## Turn on sync
+
+<Steps>
+<Step>
+### Select Turn on sync…
+
+In the project's **GitHub** section, select **Turn on sync…** to open **Turn on GitHub sync for _project_?**.
+</Step>
+<Step>
+### Read what is shared
+
+Review the repository, its visibility, and what moves in each direction (see [What the dialog says](#what-the-dialog-says)).
+</Step>
+<Step>
+### Check the tasks that will publish
+
+**Already tagged github** lists open project tasks already tagged `github` and their subtask counts. They publish immediately with their subtasks when sync starts. If none exist, it shows "No open tasks in this project are tagged github yet."
+</Step>
+<Step>
+### Select Turn on sync
+
+Accepting starts a background import of the repository's open Issues.
+</Step>
+</Steps>
+
+<Callout title="If the tagged tasks change while you read">
+If someone tags or untags a task while the dialog is open, turning sync on is blocked and the list reloads so you don't publish unseen tasks.
+</Callout>
+
+### What the dialog says
+
+Turning sync on accepts these exact statements:
+
+**Into Envision**
+
+> Every open Issue in this repository, labelled or not, imports now with its comments, and every new Issue imports as it arrives. Closed Issues and pull requests don't import.
+>
+> Issues from this repository, private ones included, become tasks that everyone who can read this project's tasks in Envision can read.
+
+**To GitHub**
+
+> Open tasks tagged github publish with their subtasks, completed ones included: title, description and status, kept in sync both ways. Comments written after a task publishes go to its Issue, and edits and deletes go both ways. A completed tagged task publishes once reopened. Each Issue gets the envision-erpnext label.
+>
+> On GitHub, @mentions notify people and #references link Issues. Private images on synced tasks and subtasks will be made public to ensure 2-way sync with GitHub.
+>
+> Tagged tasks' titles, descriptions and new comments are copied to _owner/repository_, where anyone may be able to read them.
+
+For private repositories, the last sentence ends at the repository name.
+
+Note: despite the wording above, Done tasks already tagged `github` publish immediately as closed Issues when sync turns on; they don't wait to be reopened.
+
+**Deleting**
+
+> Deleting a linked task or Issue permanently deletes the other, with the whole tree under it. Neither can be restored.
+
+If the GitHub App is missing a required webhook event, the dialog blocks turning sync on until it is enabled. See [Check that webhooks arrive](/docs/github/connect-github-app#check-that-webhooks-arrive).
+
+## Check how sync is doing
+
+With sync on, the **GitHub** section shows:
+
+- the repository and whether it is private or public,
+- "Sync is on: every Issue imports as a task, and tasks tagged github publish as Issues. Linked ones stay in sync both ways, and deleting one deletes the other.",
+- **Turned on**: when and by whom,
+- **Tasks**: counts of synced, not on GitHub yet, updates waiting, retrying, deleting, and unlinked tasks,
+- initial import state (for example, "Existing Issues were imported.").
+
+<Screenshot
+  src="/screenshots/github/project-sync-on.webp"
+  alt="Project settings → GitHub for a connected repository with sync on: 'Sync is on: every Issue imports as a task, and tasks tagged github publish as Issues…', Turned on 8 days ago, Tasks 111 synced, Existing Issues were imported, with Turn off sync and Disconnect repository… buttons."
+  caption="Project settings showing the connected repository and synced task count."
+/>
+
+Blockers (such as lost access or an archived repository) appear in red. Select **Retry now** to immediately retry waiting/failed updates or resume a failed initial import.
+
+## Turn off sync
+
+Select **Turn off sync** to pause syncing. Tasks stay linked and changes wait. Turning sync back on re-reads the repository and sends waiting changes.
+
+## Disconnect a repository
+
+1. Select **Disconnect repository…**.
+2. Confirm with **Disconnect**.
+
+Sync stops without deleting anything on either side; tasks stay linked and changes wait. Reconnecting the same repository merges both sides. Turning on sync for a *different* repository removes old links and drops waiting changes (Issues stay on GitHub).
+
+## Related
+
+<Cards>
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Install the site's GitHub App first." />
+  <Card title="How sync works" href="/docs/github/how-sync-works" description="What happens to tasks, Issues and comments." />
+  <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and who can set it up." />
+</Cards>

@@ -1,0 +1,96 @@
+---
+title: Home
+description: See which of your tasks need attention today and which milestones are coming up.
+icon: House
+---
+
+Home is your start screen across every project you can open. It pulls together tasks that need attention, your Inbox, todos, and upcoming milestones.
+
+Return anytime by selecting **Envision** in the sidebar (or **Home** in the tab bar on a phone). Envision Administrators also see **New project** (<Kbd>N</Kbd>) in the header.
+
+<Callout title="Home is in development builds">
+Available from 0.10.0-dev.11, not yet in a stable release. On v0.10.0, Envision opens on **Projects** instead.
+</Callout>
+
+## What's on Home <Since dev />
+
+From top to bottom:
+
+- **Greeting and summary**: project count, blocked or waiting tasks, and the next milestone due.
+- **Inbox and My todos cards**: your newest unread Inbox item and next open todo. Select **Open Inbox** or **Open todos** for the full view.
+- **Needs you**: tasks needing attention now, grouped by project.
+- **Milestones due**: open milestones due soonest, grouped by project (shown to the right of **Needs you** on wide screens).
+
+## Needs you
+
+**Needs you** shows tasks assigned to you that are late, due soon, waiting for review, or blocked. Each task appears once and opens when selected.
+
+| Reason | Shown when |
+| --- | --- |
+| **Overdue** | Open and past due. Shows days late. |
+| **Due soon** | Open and due today or within six days. |
+| **Review** | In Review status. Unread assignments or mentions show who asked and when—this includes unassigned Review tasks until you read the notification. |
+| **Blocked** | In Blocked status. Shows how long it's been blocked. |
+
+Done and Cancelled tasks never appear. If multiple reasons match, priority is: Blocked → Overdue → Review → Due soon.
+
+Projects sort most urgent first. Select a project header to collapse it, or **Collapse all** to collapse every project.
+
+### Show one reason
+
+Select **All**, **Overdue**, **Due soon**, **Review**, or **Blocked** above the list to filter by reason. Each chip shows its count.
+
+When nothing matches, **Needs you** shows **You're all caught up**.
+
+### Show some projects only
+
+If you have access to more than one project, a project filter appears beside **Needs you** and narrows both **Needs you** and **Milestones due**.
+
+<Steps>
+<Step>
+### Open the filter
+
+Select **All projects**.
+</Step>
+<Step>
+### Pick projects
+
+Tick the projects you want, or search in **Find a project…**. Desktop updates immediately; on a phone, tap the bottom button (e.g. **Show 4 things**) to apply.
+</Step>
+<Step>
+### Clear the filter
+
+Open the filter and select **Clear**.
+</Step>
+</Steps>
+
+Selected projects are stored in the URL (`?project=`), so you can bookmark or share a filtered Home.
+
+## Milestones due
+
+Shows up to 20 open milestones with a due date, soonest (and overdue) first. Each row shows the due date, how far away it is, and progress. Select a row to open it.
+
+When filtered to one project, **All milestones** opens that project's Milestones page. This section hides if no open milestone has a due date.
+
+See [Milestones](/docs/guide/milestones) for how progress is counted.
+
+## When Home is empty
+
+What you see on a new site depends on your role:
+
+- **Envision Administrator with no projects**: **No projects yet**, with a **Create project** button.
+- **Envision User not in any project**: **No projects yet**—ask an Envision Administrator to add you via **Settings** → **Members**.
+- **No permission to view projects**: **Project access required**—ask an administrator to check your Envision role in Frappe Desk.
+
+<Callout title="Mostly your assigned tasks">
+**Needs you** pulls from your assigned tasks (same as [My tasks](/docs/guide/my-tasks)) plus Review tasks with an unread request. Unassigned tasks never appear here, however late—check the project board instead.
+</Callout>
+
+## Related
+
+<Cards>
+  <Card title="My tasks" href="/docs/guide/my-tasks" description="Every task assigned to you, as a board or a list." />
+  <Card title="Inbox" href="/docs/guide/inbox" description="Assignments and mentions, grouped by project." />
+  <Card title="My todos" href="/docs/guide/my-todos" description="Personal lists for work outside projects." />
+  <Card title="Milestones" href="/docs/guide/milestones" description="Checkpoints and how their progress is counted." />
+</Cards>
