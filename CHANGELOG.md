@@ -1,5 +1,60 @@
 # Changelog
 
+## [0.11.0](https://github.com/unoplat/setu/compare/v0.10.0...v0.11.0) (2026-12-14)
+
+
+### Features
+
+* **api:** add status_since to list_my_tasks rows ([c71a33b](https://github.com/unoplat/setu/commit/c71a33b07d6c31df85d242299781ea21779a3f89))
+* **comments:** edit and delete synced comments ([1038956](https://github.com/unoplat/setu/commit/10389560a5c351e8dfc499a158a508714d6bb31c))
+* **comments:** edit synced comments and limit Task formatting to GitHub ([a159c3e](https://github.com/unoplat/setu/commit/a159c3ef0b895545c9ff3bdc509ed641614bf823))
+* **home:** group Milestones due by project ([acd1ce2](https://github.com/unoplat/setu/commit/acd1ce2b9baac9a8ddaddebaead0d5a61ac27e04))
+* **home:** group Needs you by project with four reasons ([f960248](https://github.com/unoplat/setu/commit/f960248a9580e783ab51fc618bc586bd7b8d11ed))
+* **home:** group task lists by project ([43a40cb](https://github.com/unoplat/setu/commit/43a40cb94dc194a2c30c31bec6daf26e9ad84c00))
+* **home:** replace project list with a Needs you home screen ([bf43609](https://github.com/unoplat/setu/commit/bf4360997cec5dcf16ed6d7aa7066f47a5a3bbe7))
+* **home:** replace project list with a Needs you home screen ([bedf423](https://github.com/unoplat/setu/commit/bedf42397bd195fea861e0a68a5ca3a853cb37de))
+* **inbox:** group rows by project ([4c6edd4](https://github.com/unoplat/setu/commit/4c6edd4b210333e8dac88c565e379ce0215beedd))
+* **my-tasks:** add list view grouped by project ([54c6725](https://github.com/unoplat/setu/commit/54c6725a8ff59ee70d87d376e22cab2177c66c29))
+* **pwa:** make Envision installable and reconnect on resume ([116d653](https://github.com/unoplat/setu/commit/116d653c84e33fd72404068eefa7c9e968a8d111))
+* **pwa:** make Envision installable and reconnect on resume ([788d8d4](https://github.com/unoplat/setu/commit/788d8d429cefaa3f115b32242459523b05b472aa))
+* **releases:** add What's New dialog and update check ([91c6e06](https://github.com/unoplat/setu/commit/91c6e062a61cf09e9aca1e8df885dc3add03b984))
+* **releases:** add What's New dialog and update check ([087b17f](https://github.com/unoplat/setu/commit/087b17f7d274d3835bdf4bea3bec236486a3d25a))
+* **releases:** keep dev and stable release channels apart in What's new ([37051f8](https://github.com/unoplat/setu/commit/37051f8b33cc89d0964db61fe0546220abe11822))
+* **releases:** limit What's new to newer releases and the last five ([cf874ab](https://github.com/unoplat/setu/commit/cf874abf58a7b2752d24d2d8f101ea84ecef41a4))
+* **tasks:** add Story, Task, and Bug types ([866d9db](https://github.com/unoplat/setu/commit/866d9db16fe1839f13822f6ae2106440aecbdba6))
+* **tasks:** add Story, Task, and Bug types ([70fb307](https://github.com/unoplat/setu/commit/70fb307626c62af470755548bacbb84f9dead803))
+* **tasks:** edit subtask status, priority, assignees and due inline ([d14f4d4](https://github.com/unoplat/setu/commit/d14f4d431667f9fa5cbf29974e043d5e5f53fca3))
+* **tasks:** edit subtask status, priority, assignees and due inline ([7365852](https://github.com/unoplat/setu/commit/7365852ac3d65a647175703db82db8ba11d57c74))
+* **tasks:** edit subtask status, priority, assignees and due inline ([17beeb5](https://github.com/unoplat/setu/commit/17beeb56c9cc1e41e646f190b41c256542db2ef5))
+* **tasks:** limit Task formatting to what GitHub renders ([506fd9b](https://github.com/unoplat/setu/commit/506fd9bbbfc65310228a7e53b6447f790e4ba1f2))
+
+
+### Bug Fixes
+
+* **comments:** patch GitHub comment timestamps, guard Desk edits, and unguard trash sync ([cbc7913](https://github.com/unoplat/setu/commit/cbc7913794da17f3556847e6958dfdfc3d672273))
+* **github:** sync a Task only while it carries a sync label ([d0416f6](https://github.com/unoplat/setu/commit/d0416f61bc89f15ab669212e72aaa5816a577fe7))
+* **github:** sync a Task only while it carries a sync label ([037ba2d](https://github.com/unoplat/setu/commit/037ba2d5127cb4db95dbf969caf50aae5bce6954))
+* **inbox:** navigate mentions to their comments ([483e446](https://github.com/unoplat/setu/commit/483e44632c8c91fefd68f74c60261e9addd80a84))
+* **inbox:** navigate mentions to their comments ([766b0c7](https://github.com/unoplat/setu/commit/766b0c778d3ce700719298e737af9f91ea5feb26))
+* **navigation:** refine sidebar spacing and todo labels ([7aa85c0](https://github.com/unoplat/setu/commit/7aa85c0b4e8c7e8139bdeac74751caf0fff3de05))
+* **navigation:** refine sidebar spacing and todo labels ([39b6c1f](https://github.com/unoplat/setu/commit/39b6c1fecd37fd0d60d78c474316dc4d08ad455d))
+* **releases:** mark bundled CHANGELOG read as safe for semgrep ([931d269](https://github.com/unoplat/setu/commit/931d2690e3b24373f7acf8bb535800028d9bb656))
+* **sidebar:** add chevron to show project sections without leaving page ([e47d945](https://github.com/unoplat/setu/commit/e47d9459ffded0286f7ad9057c41af34ec3d7fc5))
+* **sidebar:** add chevron to show project sections without leaving page ([839ed7f](https://github.com/unoplat/setu/commit/839ed7f8cdd0f3082ebc607c907974d118a69c69))
+* **tasks:** keep In Progress, Review and Blocked tasks in their column past the due date ([a70d2d9](https://github.com/unoplat/setu/commit/a70d2d9c2a0028fe22aa11b938dd8b271a90d440))
+* **tasks:** keep In Progress, Review and Blocked tasks in their column past the due date ([1ceed22](https://github.com/unoplat/setu/commit/1ceed22c1e4c4590372ba8ac1c045a991879030d))
+* **ui:** improve grouped lists and mobile milestone tasks ([#137](https://github.com/unoplat/setu/issues/137)) ([8108003](https://github.com/unoplat/setu/commit/8108003e8166dbf65d7299db3e008023bfff15ac))
+* **ui:** keep save errors short and in one place ([95c1807](https://github.com/unoplat/setu/commit/95c1807965de51282b634246cde9111bbeb1d97f))
+* **ui:** remove 'Properties save automatically' hint ([042a926](https://github.com/unoplat/setu/commit/042a926ef73519aa41623d809155c8edabc2e1d9))
+* **ui:** show refused saves under their field and stop resending them ([f56d6a0](https://github.com/unoplat/setu/commit/f56d6a05af876b7beea3b9402cf3065e183938a4))
+* **ui:** show refused saves under their field and stop resending them ([2dcd283](https://github.com/unoplat/setu/commit/2dcd283aa5a09f688a3d38735040b1e4964c6771))
+
+
+### Documentation
+
+* **envision:** add the Fumadocs site and deploy from main ([4606915](https://github.com/unoplat/setu/commit/4606915c8a725a160165ac9c473a7c9fb536c5b4))
+* **envision:** add the Fumadocs site and deploy from main ([33f6e71](https://github.com/unoplat/setu/commit/33f6e71522ba0b25b924f74dc89359d9384c27ee))
+
 ## [0.10.0](https://github.com/unoplat/setu/compare/v0.9.0...v0.10.0) (2026-12-08)
 
 
