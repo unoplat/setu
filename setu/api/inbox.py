@@ -17,8 +17,7 @@ from setu.api.timeline import people_details, timestamp
 # only. Assigning someone (Frappe's assign_to), removing an assignment and
 # @mentioning someone in a comment each write one; nothing here writes them.
 #
-# - Board Message is left out until it has a page of its own to open.
-# - A Task (milestones included) or a Project counts only on an
+# - Tasks (milestones included), Board Messages and Projects count only on an
 #   Envision-enabled Project; Envision Modules and Links always are.
 # - The scope is applied in SQL, so pages and the counts stay exact.
 # - The list shows every row, but the counts are of records: three unread
@@ -26,7 +25,7 @@ from setu.api.timeline import people_details, timestamp
 # - Opening a record marks its rows read (mark_record_read), as Gameplan's
 #   track_visit does; mark_all_read clears the Inbox, and only the Inbox.
 
-INBOX_DOCTYPES = ("Task", "Project", "Envision Module", "Envision Link")
+INBOX_DOCTYPES = ("Task", "Project", "Envision Module", "Envision Link", "Board Message")
 ALWAYS_ENVISION = ("Envision Module", "Envision Link")
 
 # Rows per page are capped, as a whitelisted method takes any number.
@@ -35,7 +34,7 @@ MAX_PAGE_LENGTH = 100
 # The realtime event other tabs refresh their counts on.
 INBOX_EVENT = "envision_inbox"
 
-InboxRecordKind = Literal["task", "milestone", "module", "link", "project"]
+InboxRecordKind = Literal["task", "milestone", "module", "link", "project", "message"]
 
 # The Inbox's filter chips (Paper: 10c): every row, or one type's.
 InboxFilter = Literal["all", "assigned", "mentions"]
@@ -46,12 +45,14 @@ RECORD_KINDS: dict[str, InboxRecordKind] = {
 	"Envision Module": "module",
 	"Envision Link": "link",
 	"Project": "project",
+	"Board Message": "message",
 }
 
 LOG = DocType("Notification Log")
 TASK = DocType("Task")
 MODULE = DocType("Envision Module")
 LINK = DocType("Envision Link")
+MESSAGE = DocType("Board Message")
 PROJECT = DocType("Project")
 
 
@@ -78,11 +79,11 @@ class InboxItem(TypedDict):
 	read: bool
 	creation: str
 	summary: str
-	# What a mention said, as plain text; None for anything else.
+	# Plain text of a mention or board alert.
 	excerpt: str | None
 	actor: InboxPerson | None
 	record: InboxRecord
-	# The Comment a mention was written in, for the page to scroll to; None
+	# The Comment a mention or reply came from, for the page to scroll to; None
 	# for anything else, or for rows Frappe wrote before it recorded it.
 	comment: str | None
 
@@ -117,6 +118,7 @@ class InboxRow(TypedDict):
 	task_status: str | None
 	module_title: str | None
 	link_title: str | None
+	message_title: str | None
 	project: str | None
 	project_title: str | None
 
@@ -165,6 +167,7 @@ def list_inbox(
 			TASK.status.as_("task_status"),
 			MODULE.module_name.as_("module_title"),
 			LINK.link_name.as_("link_title"),
+			MESSAGE.title.as_("message_title"),
 			PROJECT.name.as_("project"),
 			PROJECT.project_name.as_("project_title"),
 		)
@@ -234,6 +237,8 @@ def mark_record_read(document_type: str, document_name: str) -> InboxCounts:
 	"""
 	if document_type not in INBOX_DOCTYPES:
 		frappe.throw(_("The Inbox has no items on {0}").format(document_type), frappe.ValidationError)
+	if document_type == "Board Message":
+		frappe.get_doc("Board Message", document_name).check_permission("read")
 	user = frappe.session.user
 	filters = {
 		"for_user": user,
@@ -297,6 +302,8 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 		.on((LOG.document_type == "Envision Module") & (MODULE.name == LOG.document_name))
 		.left_join(LINK)
 		.on((LOG.document_type == "Envision Link") & (LINK.name == LOG.document_name))
+		.left_join(MESSAGE)
+		.on((LOG.document_type == "Board Message") & (MESSAGE.name == LOG.document_name))
 		.left_join(PROJECT)
 		.on(
 			PROJECT.name
@@ -304,6 +311,7 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 				TASK.project,
 				MODULE.project,
 				LINK.project,
+				MESSAGE.project,
 				Case().when(LOG.document_type == "Project", LOG.document_name),
 			)
 		)
@@ -343,13 +351,8 @@ def inbox_item(row: InboxRow, people: dict[str, InboxPerson]) -> InboxItem:
 
 
 def inbox_excerpt(row: InboxRow) -> str | None:
-	"""The comment a mention came from, as plain text.
-
-	Only a mention's ``email_content`` is worth showing: it holds the
-	comment's HTML, while an assignment's only repeats the task's subject
-	(and is empty once the assignment is removed).
-	"""
-	if row["type"] != "Mention":
+	"""Mention text or the excerpt saved by a board post/reply alert."""
+	if row["type"] != "Mention" and not (row["type"] == "Alert" and row["document_type"] == "Board Message"):
 		return None
 	return plain_text(row["email_content"]) or None
 
@@ -376,6 +379,7 @@ def inbox_record(row: InboxRow) -> InboxRecord:
 		title = {
 			"module": row["module_title"],
 			"link": row["link_title"],
+			"message": row["message_title"],
 			"project": row["project_title"],
 		}[kind]
 	return {

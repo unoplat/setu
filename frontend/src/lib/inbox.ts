@@ -22,6 +22,7 @@ export type InboxRecordKind =
   | "milestone"
   | "module"
   | "link"
+  | "message"
   | "project"
 
 /** The filter chips: every row, or one type's. */
@@ -63,7 +64,7 @@ export interface InboxItem {
   creation: string
   /** Frappe's own sentence, translated, as plain text. */
   summary: string
-  /** What a mention said, as plain text; null for anything else. */
+  /** Plain text of a mention, message or reply, when available. */
   excerpt: string | null
   actor: InboxPerson | null
   record: InboxRecord
@@ -102,6 +103,7 @@ const RECORD_DOCTYPES: Record<InboxRecordKind, string> = {
   milestone: "Task",
   module: "Envision Module",
   link: "Envision Link",
+  message: "Board Message",
   project: "Project",
 }
 
@@ -318,6 +320,12 @@ export function inboxLink(record: InboxRecord, comment: string | null = null) {
       return linkOptions({
         to: "/projects/$name/modules/$module",
         params: { name, module: record.name },
+        ...hash,
+      })
+    case "message":
+      return linkOptions({
+        to: "/projects/$name/messages/$message",
+        params: { name, message: record.name },
         ...hash,
       })
     case "link":

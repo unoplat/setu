@@ -102,6 +102,7 @@ export interface ActivitySource {
   commentCommand: CommandId
   /** What the "created" line names ("this module"). */
   createdLabel: string
+  privateImagesOnly?: boolean
 }
 
 interface UpdatedComment {
@@ -111,7 +112,13 @@ interface UpdatedComment {
   edited: boolean
 }
 
+export type DiscussionHandle = { focus: () => void; cancelQuote: () => boolean }
+
 type RecordCommentsProps = {
+  discussion?: React.Ref<DiscussionHandle>
+  closed?: boolean
+  unread?: { after: string | null; viewer: string | null }
+  createTask?: (comment: ActivityEntry) => void
   /** The record's name (its id). */
   record: string
   project?: string | null
@@ -140,6 +147,10 @@ export function RecordComments(props: RecordCommentsProps) {
 function RecordCommentsSection({
   record,
   project = null,
+  discussion,
+  closed = false,
+  unread,
+  createTask,
   source,
   publicImagesOnly = false,
   flavour = "full",
@@ -177,6 +188,18 @@ function RecordCommentsSection({
     ? comments.find((entry) => entry.id === reply)
     : undefined
   const editor = React.useRef<CommentEditorHandle>(null)
+  React.useImperativeHandle(
+    discussion,
+    () => ({
+      focus: () => editor.current?.focus(),
+      cancelQuote: () => {
+        if (!replyEntry) return false
+        setReply(null)
+        return true
+      },
+    }),
+    [replyEntry]
+  )
 
   // The comment being edited inline. Drops away if deleted elsewhere, and
   // resets via RecordComments's record key when switching records.
@@ -257,6 +280,23 @@ function RecordCommentsSection({
   const linked = commentFromHash(hash)
   const followed = React.useRef<string | null>(null)
   const loaded = Boolean(activity)
+  const firstNew =
+    unread &&
+    comments.find(
+      (c) =>
+        c.owner !== unread.viewer &&
+        (!unread.after || Date.parse(c.creation) > Date.parse(unread.after))
+    )?.id
+  const divider = React.useRef<HTMLDivElement>(null)
+  const scrolled = React.useRef(false)
+  React.useEffect(() => {
+    if (!firstNew || linked || scrolled.current || !divider.current) return
+    const frame = requestAnimationFrame(() => {
+      divider.current?.scrollIntoView({ block: "center" })
+      scrolled.current = true
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [firstNew, linked])
   React.useEffect(() => {
     if (!linked || !loaded) return
     const key = `${record}:${linked}`
@@ -279,8 +319,14 @@ function RecordCommentsSection({
   return (
     <section className="flex flex-col gap-3 border-t pt-6">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-semibold">Comments</h2>
-        {comments.length ? (
+        <h2 className="text-sm font-semibold">
+          {discussion
+            ? comments.length === 1
+              ? "1 reply"
+              : comments.length + " replies"
+            : "Comments"}
+        </h2>
+        {!discussion && comments.length ? (
           <span className="text-xs text-muted-foreground">
             {comments.length}
           </span>
@@ -300,7 +346,17 @@ function RecordCommentsSection({
         <ol ref={list} className="flex flex-col gap-2">
           {comments.map((entry) => (
             <li key={entry.id}>
+              {entry.id === firstNew && (
+                <div
+                  ref={divider}
+                  className="my-4 flex items-center gap-3 text-xs font-medium text-sidebar-primary before:h-px before:flex-1 before:bg-current/40 after:h-px after:flex-1 after:bg-current/40"
+                >
+                  New
+                </div>
+              )}
               <CommentRow
+                closed={closed}
+                createTask={createTask}
                 record={record}
                 project={project}
                 source={source}
@@ -310,7 +366,7 @@ function RecordCommentsSection({
                   entry.quote ? personOf(entry.quote.owner) : undefined
                 }
                 replying={entry.id === replyEntry?.id}
-                editing={entry.id === editingId}
+                editing={!closed && entry.id === editingId}
                 flashed={entry.id === flashed}
                 publicImagesOnly={publicImagesOnly}
                 flavour={flavour}
@@ -448,33 +504,39 @@ function RecordCommentsSection({
         </AlertDialogContent>
       </AlertDialog>
 
-      <CommentComposer
-        record={record}
-        project={project}
-        source={source}
-        editor={editor}
-        publicImagesOnly={publicImagesOnly}
-        flavour={flavour}
-        replyTo={
-          replyEntry
-            ? {
-                quote: {
-                  id: replyEntry.id,
-                  owner: replyEntry.owner,
-                  creation: replyEntry.creation,
-                  // Its own words only; the quote inside it is not carried over.
-                  content: replyEntry.content ?? "",
-                },
-                person: personOf(replyEntry.owner),
-              }
-            : null
-        }
-        onCancelReply={() => setReply(null)}
-        onPosted={() => {
-          setReply(null)
-          void refresh()
-        }}
-      />
+      {closed ? (
+        <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">
+          Restore this message to reply.
+        </p>
+      ) : (
+        <CommentComposer
+          record={record}
+          project={project}
+          source={source}
+          editor={editor}
+          publicImagesOnly={publicImagesOnly}
+          flavour={flavour}
+          replyTo={
+            replyEntry
+              ? {
+                  quote: {
+                    id: replyEntry.id,
+                    owner: replyEntry.owner,
+                    creation: replyEntry.creation,
+                    // Its own words only; the quote inside it is not carried over.
+                    content: replyEntry.content ?? "",
+                  },
+                  person: personOf(replyEntry.owner),
+                }
+              : null
+          }
+          onCancelReply={() => setReply(null)}
+          onPosted={() => {
+            setReply(null)
+            void refresh()
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -621,7 +683,13 @@ function CommentComposer({
   }
 
   return (
-    <div className="flex items-start gap-3">
+    <div
+      className={cn(
+        "flex items-start gap-3",
+        source.commentScope === "message-comment" &&
+          "max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-background max-md:py-2 max-md:pb-safe-bottom"
+      )}
+    >
       <div className="flex h-11 w-7 shrink-0 items-center justify-center">
         <AssigneeAvatar person={me} />
       </div>
@@ -630,6 +698,7 @@ function CommentComposer({
           <CommentEditor
             key={draft}
             ref={editor}
+            privateImagesOnly={source.privateImagesOnly}
             project={project}
             publicImagesOnly={publicImagesOnly}
             flavour={flavour}
@@ -686,11 +755,15 @@ function CommentComposer({
           ) : null}
           <Button
             type="button"
-            className="h-8 px-3.5 text-compact font-semibold"
+            className="h-8 px-3.5 text-compact font-semibold max-md:h-11"
             disabled={!canPost}
             onClick={() => void submit()}
           >
-            {post.loading ? "Posting…" : "Comment"}
+            {post.loading
+              ? "Posting…"
+              : source.commentScope === "message-comment"
+                ? "Post reply"
+                : "Comment"}
           </Button>
         </div>
       </div>
@@ -760,6 +833,7 @@ function CommentEditBox({
       <React.Suspense fallback={<Skeleton className="h-16 rounded-lg" />}>
         <CommentEditor
           initialContent={entry.content ?? ""}
+          privateImagesOnly={source.privateImagesOnly}
           autoFocus
           label="Edit comment"
           placeholder="Edit comment… Type / for formatting, @ to mention"
@@ -806,6 +880,8 @@ function CommentEditBox({
 }
 
 function CommentRow({
+  closed,
+  createTask,
   record,
   project,
   source,
@@ -825,6 +901,8 @@ function CommentRow({
   onDelete,
   onJump,
 }: {
+  closed: boolean
+  createTask?: (comment: ActivityEntry) => void
   record: string
   project: string | null
   source: ActivitySource
@@ -968,8 +1046,19 @@ function CommentRow({
                   </span>
                 )
               ) : null}
-              <div className="ms-auto flex flex-wrap items-center gap-1">
-                {entry.can_edit ? (
+              <div className="ms-auto flex flex-wrap items-center gap-1 max-md:*:min-h-11">
+                {createTask && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="text-muted-foreground"
+                    onClick={() => createTask(entry)}
+                  >
+                    Create task…
+                  </Button>
+                )}
+                {!closed && entry.can_edit ? (
                   github?.edit_on_github ? (
                     // Disabled buttons get no pointer events, so the tooltip
                     // sits on a focusable wrapper.
@@ -1009,7 +1098,7 @@ function CommentRow({
                     </Button>
                   )
                 ) : null}
-                {entry.can_delete ? (
+                {!closed && entry.can_delete ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -1021,17 +1110,19 @@ function CommentRow({
                     Delete
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  variant={replying ? "outline" : "ghost"}
-                  size="xs"
-                  className={cn(!replying && "text-muted-foreground")}
-                  aria-pressed={replying}
-                  onClick={onReply}
-                >
-                  <CornerDownLeftIcon data-icon="inline-start" />
-                  {replying ? "Replying" : "Reply"}
-                </Button>
+                {!closed && (
+                  <Button
+                    type="button"
+                    variant={replying ? "outline" : "ghost"}
+                    size="xs"
+                    className={cn(!replying && "text-muted-foreground")}
+                    aria-pressed={replying}
+                    onClick={onReply}
+                  >
+                    <CornerDownLeftIcon data-icon="inline-start" />
+                    {replying ? "Replying" : "Reply"}
+                  </Button>
+                )}
               </div>
             </div>
           </>

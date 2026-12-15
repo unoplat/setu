@@ -172,8 +172,18 @@ permission_query_conditions = {
 	"Project": "setu.project_access.get_project_permission_query_conditions",
 	"Task": "setu.project_access.get_task_permission_query_conditions",
 	# Tags and attachments of records in projects the user cannot open.
-	"Tag Link": "setu.project_access.get_tag_link_permission_query_conditions",
-	"File": "setu.project_access.get_file_permission_query_conditions",
+	"Tag Link": [
+		"setu.project_access.get_tag_link_permission_query_conditions",
+		"setu.project_access.get_board_reference_conditions",
+	],
+	"File": [
+		"setu.project_access.get_file_permission_query_conditions",
+		"setu.project_access.get_board_reference_conditions",
+	],
+	"Comment": "setu.project_access.get_board_reference_conditions",
+	"Notification Log": "setu.project_access.get_board_reference_conditions",
+	"Document Follow": "setu.project_access.get_board_reference_conditions",
+	"Envision Board Read": "setu.envision.doctype.envision_board_read.envision_board_read.get_permission_query_conditions",
 	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.get_permission_query_conditions",
 	"Board Message": "setu.envision.doctype.board_message.board_message.get_permission_query_conditions",
 	"Envision Module": "setu.envision.doctype.envision_module.envision_module.get_permission_query_conditions",
@@ -188,6 +198,11 @@ permission_query_conditions = {
 has_permission = {
 	"Project": "setu.project_access.has_project_permission",
 	"Task": "setu.project_access.has_task_permission",
+	"File": "setu.project_access.has_board_reference_permission",
+	"Tag Link": "setu.project_access.has_board_reference_permission",
+	"Notification Log": "setu.project_access.has_board_reference_permission",
+	"Document Follow": "setu.project_access.has_board_reference_permission",
+	"Envision Board Read": "setu.envision.doctype.envision_board_read.envision_board_read.has_permission",
 	"Envision Project Member": "setu.envision.doctype.envision_project_member.envision_project_member.has_permission",
 	"Board Message": "setu.envision.doctype.board_message.board_message.has_permission",
 	"Envision Module": "setu.envision.doctype.envision_module.envision_module.has_permission",
@@ -279,6 +294,8 @@ doc_events = {
 	},
 	"Board Message": {
 		"validate": "setu.project_access.guard_project_move",
+		**_search_index_events,
+		**_inline_image_events,
 	},
 	# Personal todos stay out of the ⌘K search index, but still store and
 	# prune inline images added in the rich text description editor.
@@ -296,6 +313,8 @@ doc_events = {
 	# Task (it was unlinked for good) rolls the add back, then private images on
 	# the Task tree become public, then the github tag publishes it.
 	"Tag Link": {
+		"validate": "setu.project_access.guard_board_tag",
+		"on_trash": "setu.project_access.guard_board_tag",
 		"after_insert": [
 			"setu.github.links.guard_tag_link_insert",
 			"setu.api.media.publish_images_on_github_tag",
@@ -305,7 +324,10 @@ doc_events = {
 	# A deleted user's memberships go with them, so they never block the delete;
 	# a rename moves the Link fields, and the member cache is rebuilt.
 	"User": {
-		"on_trash": "setu.api.member.delete_user_memberships",
+		"on_trash": [
+			"setu.api.member.delete_user_memberships",
+			"setu.envision.doctype.envision_board_read.envision_board_read.delete_user_reads",
+		],
 		"after_rename": [
 			"setu.api.view.rename_user_filters",
 			"setu.api.member.clear_member_cache_on_rename",
@@ -330,29 +352,32 @@ doc_events = {
 	# GitHub has such a twin, so its blob is freed once no File uses its address
 	# (setu.api.media).
 	"File": {
-		"on_trash": "setu.api.media.release_inline_image_blob",
+		"validate": "setu.project_access.guard_board_file",
+		"on_trash": ["setu.project_access.guard_board_file", "setu.api.media.release_inline_image_blob"],
 	},
 	# A reply's quote is copied from the original when it is posted and kept
 	# when the original goes (setu.api.timeline). A comment on a published Task is
 	# sent to its GitHub Issue (setu.github.comments).
 	"Comment": {
-		"before_validate": "setu.api.media.store_comment_images",
+		"before_validate": ["setu.board_activity.validate_reply", "setu.api.media.store_comment_images"],
 		"validate": [
 			"setu.github.comments.guard_github_comment_edit",
 			"setu.api.timeline.validate_quote",
 			"setu.api.timeline.validate_mentions",
 		],
-		"after_insert": "setu.github.comments.on_comment_insert",
+		"after_insert": ["setu.github.comments.on_comment_insert", "setu.board_activity.on_reply_insert"],
 		"on_update": [
 			"setu.github.comments.on_comment_update",
+			"setu.board_activity.index_reply",
 			"setu.api.media.prune_comment_images_on_update",
 		],
 		"on_trash": [
 			"setu.github.comments.guard_github_comment_delete",
+			"setu.board_activity.on_reply_trash",
 			"setu.api.timeline.release_quotes",
 			"setu.github.comments.on_comment_trash",
 		],
-		"after_delete": "setu.api.media.prune_comment_images_on_delete",
+		"after_delete": ["setu.api.media.prune_comment_images_on_delete", "setu.board_activity.index_reply"],
 	},
 }
 
@@ -434,6 +459,7 @@ retry_job_on_done = {"GitHub": "setu.github.links.mark_synced"}
 # Specify custom mixins to extend the standard doctype controller.
 extend_doctype_class = {
 	"Task": "setu.api.task.EnvisionTask",
+	"File": "setu.project_access.EnvisionFile",
 }
 
 # Overriding Methods
@@ -442,6 +468,7 @@ extend_doctype_class = {
 # Frappe's tag removal runs no document hook, so Desk's and REST's removal of a
 # GitHub sync label unlinks the Task here (setu.api.task.remove_tag).
 override_whitelisted_methods = {
+	"frappe.desk.doctype.tag.tag.get_tagged_docs": "setu.api.task.get_tagged_docs",
 	"frappe.desk.doctype.tag.tag.remove_tag": "setu.api.task.remove_tag",
 }
 #

@@ -26,6 +26,8 @@ import { Route as AuthenticatedShellProjectsNameIndexRouteImport } from './route
 import { Route as AuthenticatedShellProjectsNameSettingsRouteImport } from './routes/_authenticated/_shell/projects.$name.settings'
 import { Route as AuthenticatedShellProjectsNameLinksIndexRouteImport } from './routes/_authenticated/_shell/projects.$name.links.index'
 import { Route as AuthenticatedShellProjectsNameLinksLinkRouteImport } from './routes/_authenticated/_shell/projects.$name.links.$link'
+import { Route as AuthenticatedShellProjectsNameMessagesIndexRouteImport } from './routes/_authenticated/_shell/projects.$name.messages.index'
+import { Route as AuthenticatedShellProjectsNameMessagesMessageRouteImport } from './routes/_authenticated/_shell/projects.$name.messages.$message'
 import { Route as AuthenticatedShellProjectsNameMilestonesIndexRouteImport } from './routes/_authenticated/_shell/projects.$name.milestones.index'
 import { Route as AuthenticatedShellProjectsNameMilestonesMilestoneRouteImport } from './routes/_authenticated/_shell/projects.$name.milestones.$milestone'
 import { Route as AuthenticatedShellProjectsNameModulesIndexRouteImport } from './routes/_authenticated/_shell/projects.$name.modules.index'
@@ -127,6 +129,18 @@ const AuthenticatedShellProjectsNameLinksLinkRoute =
     path: '/links/$link',
     getParentRoute: () => AuthenticatedShellProjectsNameRoute,
   } as any)
+const AuthenticatedShellProjectsNameMessagesIndexRoute =
+  AuthenticatedShellProjectsNameMessagesIndexRouteImport.update({
+    id: '/messages/',
+    path: '/messages/',
+    getParentRoute: () => AuthenticatedShellProjectsNameRoute,
+  } as any)
+const AuthenticatedShellProjectsNameMessagesMessageRoute =
+  AuthenticatedShellProjectsNameMessagesMessageRouteImport.update({
+    id: '/messages/$message',
+    path: '/messages/$message',
+    getParentRoute: () => AuthenticatedShellProjectsNameRoute,
+  } as any)
 const AuthenticatedShellProjectsNameMilestonesIndexRoute =
   AuthenticatedShellProjectsNameMilestonesIndexRouteImport.update({
     id: '/milestones/',
@@ -179,11 +193,13 @@ export interface FileRoutesByFullPath {
   '/projects/$name/settings': typeof AuthenticatedShellProjectsNameSettingsRoute
   '/projects/$name/': typeof AuthenticatedShellProjectsNameIndexRoute
   '/projects/$name/links/$link': typeof AuthenticatedShellProjectsNameLinksLinkRoute
+  '/projects/$name/messages/$message': typeof AuthenticatedShellProjectsNameMessagesMessageRoute
   '/projects/$name/milestones/$milestone': typeof AuthenticatedShellProjectsNameMilestonesMilestoneRoute
   '/projects/$name/modules/$module': typeof AuthenticatedShellProjectsNameModulesModuleRoute
   '/projects/$name/tasks/$task': typeof AuthenticatedShellProjectsNameTasksTaskRoute
   '/projects/$name/views/$view': typeof AuthenticatedShellProjectsNameViewsViewRoute
   '/projects/$name/links/': typeof AuthenticatedShellProjectsNameLinksIndexRoute
+  '/projects/$name/messages/': typeof AuthenticatedShellProjectsNameMessagesIndexRoute
   '/projects/$name/milestones/': typeof AuthenticatedShellProjectsNameMilestonesIndexRoute
   '/projects/$name/modules/': typeof AuthenticatedShellProjectsNameModulesIndexRoute
 }
@@ -199,11 +215,13 @@ export interface FileRoutesByTo {
   '/projects/$name/settings': typeof AuthenticatedShellProjectsNameSettingsRoute
   '/projects/$name': typeof AuthenticatedShellProjectsNameIndexRoute
   '/projects/$name/links/$link': typeof AuthenticatedShellProjectsNameLinksLinkRoute
+  '/projects/$name/messages/$message': typeof AuthenticatedShellProjectsNameMessagesMessageRoute
   '/projects/$name/milestones/$milestone': typeof AuthenticatedShellProjectsNameMilestonesMilestoneRoute
   '/projects/$name/modules/$module': typeof AuthenticatedShellProjectsNameModulesModuleRoute
   '/projects/$name/tasks/$task': typeof AuthenticatedShellProjectsNameTasksTaskRoute
   '/projects/$name/views/$view': typeof AuthenticatedShellProjectsNameViewsViewRoute
   '/projects/$name/links': typeof AuthenticatedShellProjectsNameLinksIndexRoute
+  '/projects/$name/messages': typeof AuthenticatedShellProjectsNameMessagesIndexRoute
   '/projects/$name/milestones': typeof AuthenticatedShellProjectsNameMilestonesIndexRoute
   '/projects/$name/modules': typeof AuthenticatedShellProjectsNameModulesIndexRoute
 }
@@ -225,11 +243,13 @@ export interface FileRoutesById {
   '/_authenticated/_shell/projects/$name/settings': typeof AuthenticatedShellProjectsNameSettingsRoute
   '/_authenticated/_shell/projects/$name/': typeof AuthenticatedShellProjectsNameIndexRoute
   '/_authenticated/_shell/projects/$name/links/$link': typeof AuthenticatedShellProjectsNameLinksLinkRoute
+  '/_authenticated/_shell/projects/$name/messages/$message': typeof AuthenticatedShellProjectsNameMessagesMessageRoute
   '/_authenticated/_shell/projects/$name/milestones/$milestone': typeof AuthenticatedShellProjectsNameMilestonesMilestoneRoute
   '/_authenticated/_shell/projects/$name/modules/$module': typeof AuthenticatedShellProjectsNameModulesModuleRoute
   '/_authenticated/_shell/projects/$name/tasks/$task': typeof AuthenticatedShellProjectsNameTasksTaskRoute
   '/_authenticated/_shell/projects/$name/views/$view': typeof AuthenticatedShellProjectsNameViewsViewRoute
   '/_authenticated/_shell/projects/$name/links/': typeof AuthenticatedShellProjectsNameLinksIndexRoute
+  '/_authenticated/_shell/projects/$name/messages/': typeof AuthenticatedShellProjectsNameMessagesIndexRoute
   '/_authenticated/_shell/projects/$name/milestones/': typeof AuthenticatedShellProjectsNameMilestonesIndexRoute
   '/_authenticated/_shell/projects/$name/modules/': typeof AuthenticatedShellProjectsNameModulesIndexRoute
 }
@@ -250,11 +270,13 @@ export interface FileRouteTypes {
     | '/projects/$name/settings'
     | '/projects/$name/'
     | '/projects/$name/links/$link'
+    | '/projects/$name/messages/$message'
     | '/projects/$name/milestones/$milestone'
     | '/projects/$name/modules/$module'
     | '/projects/$name/tasks/$task'
     | '/projects/$name/views/$view'
     | '/projects/$name/links/'
+    | '/projects/$name/messages/'
     | '/projects/$name/milestones/'
     | '/projects/$name/modules/'
   fileRoutesByTo: FileRoutesByTo
@@ -270,11 +292,13 @@ export interface FileRouteTypes {
     | '/projects/$name/settings'
     | '/projects/$name'
     | '/projects/$name/links/$link'
+    | '/projects/$name/messages/$message'
     | '/projects/$name/milestones/$milestone'
     | '/projects/$name/modules/$module'
     | '/projects/$name/tasks/$task'
     | '/projects/$name/views/$view'
     | '/projects/$name/links'
+    | '/projects/$name/messages'
     | '/projects/$name/milestones'
     | '/projects/$name/modules'
   id:
@@ -295,11 +319,13 @@ export interface FileRouteTypes {
     | '/_authenticated/_shell/projects/$name/settings'
     | '/_authenticated/_shell/projects/$name/'
     | '/_authenticated/_shell/projects/$name/links/$link'
+    | '/_authenticated/_shell/projects/$name/messages/$message'
     | '/_authenticated/_shell/projects/$name/milestones/$milestone'
     | '/_authenticated/_shell/projects/$name/modules/$module'
     | '/_authenticated/_shell/projects/$name/tasks/$task'
     | '/_authenticated/_shell/projects/$name/views/$view'
     | '/_authenticated/_shell/projects/$name/links/'
+    | '/_authenticated/_shell/projects/$name/messages/'
     | '/_authenticated/_shell/projects/$name/milestones/'
     | '/_authenticated/_shell/projects/$name/modules/'
   fileRoutesById: FileRoutesById
@@ -429,6 +455,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedShellProjectsNameLinksLinkRouteImport
       parentRoute: typeof AuthenticatedShellProjectsNameRoute
     }
+    '/_authenticated/_shell/projects/$name/messages/': {
+      id: '/_authenticated/_shell/projects/$name/messages/'
+      path: '/messages'
+      fullPath: '/projects/$name/messages/'
+      preLoaderRoute: typeof AuthenticatedShellProjectsNameMessagesIndexRouteImport
+      parentRoute: typeof AuthenticatedShellProjectsNameRoute
+    }
+    '/_authenticated/_shell/projects/$name/messages/$message': {
+      id: '/_authenticated/_shell/projects/$name/messages/$message'
+      path: '/messages/$message'
+      fullPath: '/projects/$name/messages/$message'
+      preLoaderRoute: typeof AuthenticatedShellProjectsNameMessagesMessageRouteImport
+      parentRoute: typeof AuthenticatedShellProjectsNameRoute
+    }
     '/_authenticated/_shell/projects/$name/milestones/': {
       id: '/_authenticated/_shell/projects/$name/milestones/'
       path: '/milestones'
@@ -511,11 +551,13 @@ interface AuthenticatedShellProjectsNameRouteChildren {
   AuthenticatedShellProjectsNameSettingsRoute: typeof AuthenticatedShellProjectsNameSettingsRoute
   AuthenticatedShellProjectsNameIndexRoute: typeof AuthenticatedShellProjectsNameIndexRoute
   AuthenticatedShellProjectsNameLinksLinkRoute: typeof AuthenticatedShellProjectsNameLinksLinkRoute
+  AuthenticatedShellProjectsNameMessagesMessageRoute: typeof AuthenticatedShellProjectsNameMessagesMessageRoute
   AuthenticatedShellProjectsNameMilestonesMilestoneRoute: typeof AuthenticatedShellProjectsNameMilestonesMilestoneRoute
   AuthenticatedShellProjectsNameModulesModuleRoute: typeof AuthenticatedShellProjectsNameModulesModuleRoute
   AuthenticatedShellProjectsNameTasksTaskRoute: typeof AuthenticatedShellProjectsNameTasksTaskRoute
   AuthenticatedShellProjectsNameViewsViewRoute: typeof AuthenticatedShellProjectsNameViewsViewRoute
   AuthenticatedShellProjectsNameLinksIndexRoute: typeof AuthenticatedShellProjectsNameLinksIndexRoute
+  AuthenticatedShellProjectsNameMessagesIndexRoute: typeof AuthenticatedShellProjectsNameMessagesIndexRoute
   AuthenticatedShellProjectsNameMilestonesIndexRoute: typeof AuthenticatedShellProjectsNameMilestonesIndexRoute
   AuthenticatedShellProjectsNameModulesIndexRoute: typeof AuthenticatedShellProjectsNameModulesIndexRoute
 }
@@ -528,6 +570,8 @@ const AuthenticatedShellProjectsNameRouteChildren: AuthenticatedShellProjectsNam
       AuthenticatedShellProjectsNameIndexRoute,
     AuthenticatedShellProjectsNameLinksLinkRoute:
       AuthenticatedShellProjectsNameLinksLinkRoute,
+    AuthenticatedShellProjectsNameMessagesMessageRoute:
+      AuthenticatedShellProjectsNameMessagesMessageRoute,
     AuthenticatedShellProjectsNameMilestonesMilestoneRoute:
       AuthenticatedShellProjectsNameMilestonesMilestoneRoute,
     AuthenticatedShellProjectsNameModulesModuleRoute:
@@ -538,6 +582,8 @@ const AuthenticatedShellProjectsNameRouteChildren: AuthenticatedShellProjectsNam
       AuthenticatedShellProjectsNameViewsViewRoute,
     AuthenticatedShellProjectsNameLinksIndexRoute:
       AuthenticatedShellProjectsNameLinksIndexRoute,
+    AuthenticatedShellProjectsNameMessagesIndexRoute:
+      AuthenticatedShellProjectsNameMessagesIndexRoute,
     AuthenticatedShellProjectsNameMilestonesIndexRoute:
       AuthenticatedShellProjectsNameMilestonesIndexRoute,
     AuthenticatedShellProjectsNameModulesIndexRoute:

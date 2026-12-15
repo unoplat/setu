@@ -77,6 +77,7 @@ export default function CommentEditor({
   onChange,
   onFocusChange,
   publicImagesOnly = false,
+  privateImagesOnly = false,
   project = null,
   flavour = "full",
 }: {
@@ -98,6 +99,7 @@ export default function CommentEditor({
   onFocusChange: (focused: boolean) => void
   /** Disallow private image uploads (GitHub-synced tasks and subtasks). */
   publicImagesOnly?: boolean
+  privateImagesOnly?: boolean
   /**
    * `github` on Tasks: only what a GitHub comment draws.
    * Read once on mount.
@@ -219,8 +221,16 @@ export default function CommentEditor({
         />
       </RichTextProvider>
       {/* "/image" and "/excalidraw": stored when the comment is posted. */}
-      <EditorImageDialog editor={editor} publicOnly={publicImagesOnly} />
-      <EditorExcalidrawDialog editor={editor} publicOnly={publicImagesOnly} />
+      <EditorImageDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+      />
+      <EditorExcalidrawDialog
+        editor={editor}
+        publicOnly={publicImagesOnly}
+        privateOnly={privateImagesOnly}
+      />
     </div>
   )
 }

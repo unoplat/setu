@@ -10,6 +10,11 @@
   "column_break_main",
   "category",
   "is_pinned",
+  "is_archived",
+  "archived_at",
+  "edited_at",
+  "last_activity_at",
+  "comment_count",
   "section_break_content",
   "content"
  ],
@@ -37,14 +42,13 @@
    "fieldtype": "Column Break"
   },
   {
-   "default": "Announcement",
+   "default": "",
    "fieldname": "category",
    "fieldtype": "Select",
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Category",
-   "options": "Announcement\nUpdate\nDiscussion",
-   "reqd": 1
+   "options": "\nAnnouncement\nUpdate\nDecision\nQuestion"
   },
   {
    "default": "0",
@@ -55,6 +59,41 @@
    "label": "Pinned"
   },
   {
+   "default": "0",
+   "fieldname": "is_archived",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Archived",
+   "search_index": 1
+  },
+  {
+   "fieldname": "archived_at",
+   "fieldtype": "Datetime",
+   "label": "Archived At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "edited_at",
+   "fieldtype": "Datetime",
+   "label": "Edited At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_activity_at",
+   "fieldtype": "Datetime",
+   "label": "Last Activity At",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "comment_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Number of Comments",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_content",
    "fieldtype": "Section Break"
   },
@@ -62,14 +101,13 @@
    "description": "Sanitized HTML from the rich-text editor; not Markdown or Tiptap JSON.",
    "fieldname": "content",
    "fieldtype": "Text Editor",
-   "in_global_search": 1,
    "label": "Content",
    "reqd": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 11:40:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "module": "Envision",
  "name": "Board Message",
  "naming_rule": "Expression (old style)",
@@ -99,7 +137,7 @@
  ],
  "search_fields": "title,project,category",
  "show_title_field_in_link": 1,
- "sort_field": "is_pinned desc, creation desc",
+ "sort_field": "is_pinned desc, last_activity_at desc",
  "sort_order": "DESC",
  "states": [],
  "title_field": "title",

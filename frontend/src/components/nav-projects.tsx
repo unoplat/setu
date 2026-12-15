@@ -3,6 +3,8 @@ import { Link, useMatchRoute } from "@tanstack/react-router"
 import { ChevronRightIcon, FolderIcon, PlusIcon } from "lucide-react"
 
 import { openCreateProject } from "@/components/create-project/store"
+import { UnreadBadge } from "@/components/unread-badge"
+import { useBoardCounts, useBoardEvents } from "@/lib/messages"
 import { PROJECT_SECTIONS } from "@/components/project-sections"
 import {
   SidebarGroup,
@@ -38,6 +40,8 @@ export function NavProjects({
   canCreate?: boolean
 }) {
   const matchRoute = useMatchRoute()
+  useBoardEvents()
+  const { data: counts } = useBoardCounts()
   // What the user chose with a chevron, keyed by project and whether it was
   // open then: going into or out of a project lets it follow the route again.
   const [toggled, setToggled] = React.useState<Record<string, boolean>>({})
@@ -110,6 +114,12 @@ export function NavProjects({
                       >
                         {section.icon}
                         <span>{section.title}</span>
+                        {section.to === "/projects/$name/messages" &&
+                        counts?.message[item.name] ? (
+                          <span className="ms-auto">
+                            <UnreadBadge count={counts.message[item.name]} />
+                          </span>
+                        ) : null}
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   ))}
