@@ -193,6 +193,7 @@ export function useMembershipEvents() {
         queryKeys.tasks.mine,
         queryKeys.inbox.all,
         queryKeys.search.all,
+        queryKeys.messages.all,
         queryKeys.milestones.options,
       ]) {
         void queryClient.invalidateQueries({ queryKey })

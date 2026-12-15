@@ -10,7 +10,7 @@ import { queryKeys } from "@/lib/query-keys"
  * dialog shows them grouped by kind, in `RECORD_GROUPS` order.
  */
 
-export type RecordType = "task" | "module" | "milestone" | "link"
+export type RecordType = "task" | "module" | "milestone" | "link" | "message"
 
 /** A stretch of the description, `match` where the query was found. */
 export interface ExcerptPart {
@@ -34,6 +34,8 @@ export interface SearchResult {
   /** A link's host, its type's name and that type's icon key. */
   host?: string | null
   link_type_name?: string | null
+  category?: string
+  is_archived?: boolean
   icon?: string | null
 }
 
@@ -53,6 +55,7 @@ export const RECORD_GROUPS: readonly { type: RecordType; heading: string }[] = [
   { type: "module", heading: "Modules" },
   { type: "milestone", heading: "Milestones" },
   { type: "link", heading: "Links" },
+  { type: "message", heading: "Messages" },
 ]
 
 export function isSearchable(query: string): boolean {

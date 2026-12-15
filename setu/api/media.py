@@ -54,10 +54,11 @@ INLINE_IMAGE_FIELDS = {
 	"Task": ("description",),
 	"Envision Module": ("description",),
 	"Envision Link": ("description",),
+	"Board Message": ("content",),
 	"Envision Todo": ("description",),
 }
 # DocTypes whose inline image uploads are always stored as private Files.
-PRIVATE_IMAGE_DOCTYPES = frozenset({"Envision Todo"})
+PRIVATE_IMAGE_DOCTYPES = frozenset({"Envision Todo", "Board Message"})
 
 INLINE_IMAGE_MARK = "envision_inline_image"
 FEEDBACK_IMAGE_MARK = "envision_feedback_image"
@@ -85,6 +86,10 @@ def store_record_images(doc, method=None) -> None:
 	every image stays in 2-way sync with GitHub. On private-only DocTypes such
 	as Envision Todo, uploaded images are always stored privately.
 	"""
+	# Pin/archive saves must not rewrite previously posted HTML or adopt
+	# a file under a different member's permissions.
+	if doc.doctype == "Board Message" and not doc.has_value_changed("content"):
+		return
 	require_public_data, require_public_site = _public_image_requirements(doc)
 	force_private = doc.doctype in PRIVATE_IMAGE_DOCTYPES
 	for fieldname in INLINE_IMAGE_FIELDS.get(doc.doctype, ()):
@@ -133,7 +138,7 @@ def _is_envision_record(doctype: str | None, name: str | None) -> bool:
 	DocType, an Envision-enabled Project, or a Task in one."""
 	if not doctype or not name or doctype not in INLINE_IMAGE_FIELDS:
 		return False
-	if doctype in ("Envision Module", "Envision Link", "Envision Todo"):
+	if doctype in ("Envision Module", "Envision Link", "Envision Todo", "Board Message"):
 		return True
 	if not frappe.get_meta("Project").has_field("envision_enabled"):
 		return False
@@ -415,7 +420,8 @@ def _adopt_site_images(html: str, doctype: str, name: str, *, require_public: bo
 			return match.group(0)
 
 		source = _find_source_file(path, fid)
-		if not source:
+		if not source or (doctype == "Board Message" and not source.is_private):
+			# A pasted public URL can stay a URL, not a public attachment of a private board.
 			return match.group(0)
 
 		clone = source.create_attachment_copy(

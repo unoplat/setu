@@ -11,7 +11,11 @@ import {
   usePhoneSearchHistory,
 } from "@/components/search/phone-history"
 import { PhoneSearch } from "@/components/search/phone-search"
-import { MatchedText, RecordIcon } from "@/components/search/search-parts"
+import {
+  MatchedText,
+  RecordIcon,
+  MessageLabels,
+} from "@/components/search/search-parts"
 import {
   closePalette,
   setPaletteOpen,
@@ -47,6 +51,7 @@ import { displayHost } from "@/lib/links"
 import { useProjects } from "@/lib/projects"
 import {
   groupResults,
+  matchParts,
   isSearchable,
   SEARCH_KEYS,
   nameLeads,
@@ -139,6 +144,7 @@ export function SearchPalette() {
     commands: listCommands().filter(
       (command) =>
         command.inPalette &&
+        Boolean(actions[command.id]) &&
         command.group === group &&
         (command.id !== "feedback.open" || feedbackAvailable) &&
         (command.id !== "project.new" || canCreateProjects) &&
@@ -208,6 +214,11 @@ export function SearchPalette() {
         to: "/projects/$name/modules/$module",
         params: { name, module: result.name },
       })
+    } else if (result.type === "message") {
+      void navigate({
+        to: "/projects/$name/messages/$message",
+        params: { name, message: result.name },
+      })
     } else if (result.type === "link") {
       void navigate({
         to: "/projects/$name/links/$link",
@@ -227,6 +238,7 @@ export function SearchPalette() {
         <RecordItem
           key={recordValue(result)}
           result={result}
+          terms={text}
           onSelect={() => openRecord(result)}
         />
       ))}
@@ -300,7 +312,7 @@ export function SearchPalette() {
       open={open}
       onOpenChange={setPaletteOpen}
       title="Search"
-      description="Search tasks, modules, milestones, links, projects and actions"
+      description="Search tasks, modules, milestones, links, messages, projects and actions"
       className="sm:max-w-2xl"
     >
       <Command
@@ -311,7 +323,7 @@ export function SearchPalette() {
         <CommandInput
           value={query}
           onValueChange={setPaletteQuery}
-          placeholder="Search tasks, modules, milestones, links & actions…"
+          placeholder="Search tasks, modules, milestones, links, messages & actions…"
         />
         <CommandList className="max-h-[min(28rem,60vh)]">
           <CommandEmpty>
@@ -364,22 +376,38 @@ function emptyMessage({
 /** One task, module, milestone or link: its title, where the query matched in
  * its description (a link adds its host), and its project. */
 function RecordItem({
+  terms,
   result,
   onSelect,
 }: {
   result: SearchResult
+  terms: string
   onSelect: () => void
 }) {
   return (
     <CommandItem value={recordValue(result)} onSelect={onSelect}>
       <RecordIcon result={result} />
-      <span className="max-w-[45%] shrink-0 truncate">{result.title}</span>
+      {result.type === "message" ? (
+        <span className="flex min-w-0 grow flex-col gap-1">
+          <span className="flex items-center gap-2">
+            <MatchedText
+              parts={matchParts(result.title, terms)}
+              className="truncate"
+              markClassName="bg-transparent font-bold text-foreground"
+            />
+            <MessageLabels result={result} />
+          </span>
+          <Excerpt parts={result.excerpt} />
+        </span>
+      ) : (
+        <span className="max-w-[45%] shrink-0 truncate">{result.title}</span>
+      )}
       {result.type === "link" && result.host ? (
         <span className="max-w-[30%] shrink-0 truncate font-normal text-muted-foreground">
           {displayHost(result.host)}
         </span>
       ) : null}
-      <Excerpt parts={result.excerpt} />
+      {result.type !== "message" && <Excerpt parts={result.excerpt} />}
       <CommandShortcut className="max-w-[30%] truncate tracking-normal">
         {result.project_name ?? result.project}
       </CommandShortcut>

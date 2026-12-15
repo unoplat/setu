@@ -36,6 +36,7 @@ const KIND_LABELS: Record<InboxRecordKind, string> = {
   milestone: "Milestone",
   module: "Module",
   link: "Link",
+  message: "Message",
   project: "Project",
 }
 
@@ -51,7 +52,18 @@ export function InboxRow({
 }) {
   const { record, read } = item
   const link = inboxLink(record, item.comment)
-  const tag = <TypeTag type={item.type} read={read} />
+  const tag = (
+    <TypeTag
+      type={
+        record.kind === "message" && item.type === "Alert"
+          ? item.comment
+            ? "Reply"
+            : "Message"
+          : item.type
+      }
+      read={read}
+    />
+  )
   const time = (
     <span className="ms-auto text-xs/5 whitespace-nowrap text-muted-foreground">
       <RelativeTime value={item.creation} />

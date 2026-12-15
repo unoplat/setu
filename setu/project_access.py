@@ -204,6 +204,10 @@ def validate_project_share(doc, method=None) -> None:
 	"""
 	if frappe.flags.in_install or frappe.flags.in_migrate or frappe.flags.in_patch:
 		return
+	# Frappe applies shares *after* permission hooks. Read markers and
+	# board attachments must never acquire independent audiences.
+	if doc.share_doctype == "Envision Board Read" or is_board_reference(doc.share_doctype, doc.share_name):
+		frappe.throw(_("This record cannot be shared separately from its message."), frappe.PermissionError)
 	project = share_project(doc.share_doctype, doc.share_name)
 	if not project:
 		return
@@ -343,7 +347,6 @@ ATTACHED_RECORDS = {
 	"Task": "select `name` from `tabTask` where `project` in ({blocked})",
 	"Envision Module": "select `name` from `tabEnvision Module` where `project` in ({blocked})",
 	"Envision Link": "select `name` from `tabEnvision Link` where `project` in ({blocked})",
-	"Board Message": "select `name` from `tabBoard Message` where `project` in ({blocked})",
 }
 
 
@@ -379,3 +382,94 @@ def get_tag_link_permission_query_conditions(user: str | None = None, doctype: s
 
 def get_file_permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
 	return attached_records_condition("tabFile", "attached_to_doctype", "attached_to_name", user)
+
+
+# Rows with dynamic links don't automatically inherit the message's list
+# permissions. In particular the owner of a File or Notification Log can have
+# left the project. Keep Frappe's own checks too (for_user, etc.).
+BOARD_REFERENCES = {
+	"Comment": ("reference_doctype", "reference_name"),
+	"Document Follow": ("ref_doctype", "ref_docname"),
+	"File": ("attached_to_doctype", "attached_to_name"),
+	"Notification Log": ("document_type", "document_name"),
+	"Tag Link": ("document_type", "document_name"),
+}
+
+
+def is_board_reference(doctype: str, name: str) -> bool:
+	if doctype not in BOARD_REFERENCES:
+		return False
+	return frappe.db.get_value(doctype, name, BOARD_REFERENCES[doctype][0]) == "Board Message"
+
+
+def get_board_reference_conditions(user, doctype: str) -> str:
+	from setu.envision.doctype.board_message.board_message import get_permission_query_conditions
+
+	kind, name = BOARD_REFERENCES[doctype]
+	scope = get_permission_query_conditions(user)
+	# Only static column/table names from BOARD_REFERENCES; scope is the
+	# same permission-checked Project subquery as the Board Message list.
+	return (
+		f"(coalesce(`tab{doctype}`.`{kind}`, '') != 'Board Message' or "
+		f"`tab{doctype}`.`{name}` in (select `name` from `tabBoard Message` where {scope}))"
+	)
+
+
+def has_board_reference_permission(doc, ptype="read", user=None) -> bool:
+	kind, name = BOARD_REFERENCES[doc.doctype]
+	if doc.get(kind) != "Board Message":
+		return True
+	return bool(
+		doc.get(name) and frappe.has_permission("Board Message", "read", doc=doc.get(name), user=user)
+	)
+
+
+class EnvisionFile:
+	"""Private URL downloads call File.is_downloadable directly, outside
+	the has_permission hooks, and Frappe otherwise always allows the uploader."""
+
+	def is_downloadable(self):
+		# Frappe mixes this into File at runtime via extend_doctype_class.
+		return has_board_reference_permission(self) and super().is_downloadable()  # ty: ignore[missing-attribute]
+
+
+def guard_board_edit(name: str) -> None:
+	from setu.envision.doctype.board_message.board_message import require_editor
+
+	message = frappe.get_doc("Board Message", name, for_update=True)
+	message.check_permission("write")
+	require_editor(message)
+
+
+def guard_board_file(doc, method=None) -> None:
+	before = doc.get_doc_before_save()
+	if (
+		before
+		and before.attached_to_doctype == "Board Message"
+		and (doc.has_value_changed("attached_to_name") or doc.has_value_changed("attached_to_doctype"))
+	):
+		frappe.throw(_("A board attachment cannot be moved."))
+	if doc.attached_to_doctype != "Board Message":
+		return
+	if method != "on_trash" and not doc.is_private:
+		frappe.throw(_("Board attachments must be private."))
+	# Desk's remove_file also sets ignore_permissions for anyone with
+	# write (including members who can pin). Only exempt parent teardown,
+	# the unused-image sweep and server-side inline image insertion.
+	if doc.flags.ignore_permissions:
+		if method == "on_trash":
+			if not frappe.db.exists("Board Message", doc.attached_to_name):
+				return
+			if doc.get("envision_unused_since") and frappe.session.user == "Administrator":
+				return
+		elif doc.is_new():
+			from setu.api.media import INLINE_IMAGE_MARK
+
+			if doc.attached_to_field == INLINE_IMAGE_MARK:
+				return
+	guard_board_edit(doc.attached_to_name)
+
+
+def guard_board_tag(doc, method=None) -> None:
+	if doc.document_type == "Board Message":
+		guard_board_edit(doc.document_name)

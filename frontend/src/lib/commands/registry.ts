@@ -27,6 +27,11 @@ export type CommandScope =
   | "create-link"
   | "link"
   | "link-comment"
+  | "project"
+  | "message-board"
+  | "create-message"
+  | "message"
+  | "message-comment"
   | "create-task"
   | "task"
   | "task-comment"
@@ -53,6 +58,11 @@ export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   "create-link": { label: "Add link dialog", modal: true },
   link: { label: "Link", modal: false },
   "link-comment": { label: "Link comment box", modal: false },
+  project: { label: "Project", modal: false },
+  "message-board": { label: "Message Board", modal: false },
+  "create-message": { label: "New message panel", modal: true },
+  message: { label: "Message", modal: false },
+  "message-comment": { label: "Message reply box", modal: false },
   "create-task": { label: "Create task panel", modal: true },
   task: { label: "Task", modal: false },
   "task-comment": { label: "Task comment box", modal: false },
@@ -94,6 +104,9 @@ export type CommandGroup =
   | "Module"
   | "Add link"
   | "Link"
+  | "Message Board"
+  | "New message"
+  | "Message"
   | "Create task"
   | "Task"
   | "Todo"
@@ -110,6 +123,9 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
   "Module",
   "Add link",
   "Link",
+  "Message Board",
+  "New message",
+  "Message",
   "Create task",
   "Task",
   "Todo",
@@ -138,7 +154,7 @@ export const COMMANDS = {
   "palette.open": {
     title: "Search",
     description:
-      "Search tasks, modules, milestones, links, projects and actions.",
+      "Search tasks, modules, milestones, links, messages, projects and actions.",
     group: "General",
     scope: "global",
     defaultBinding: hotkey("Mod+K"),
@@ -395,6 +411,195 @@ export const COMMANDS = {
     description: "Post the comment you are writing on a module.",
     group: "Module",
     scope: "module-comment",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
+  },
+  "nav.messageBoard": {
+    title: "Go to Message Board",
+    description: "Open this project’s Message Board.",
+    group: "Navigation",
+    scope: "project",
+    defaultBinding: sequence("G", "B"),
+    inPalette: true,
+  },
+  "messageBoard.new": {
+    title: "New message",
+    description: "Start a message or resume your draft.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("C"),
+    inPalette: true,
+  },
+  "messageBoard.search": {
+    title: "Search messages",
+    description: "Search this board and its replies.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("/"),
+  },
+  "messageBoard.nextRow": {
+    title: "Next message",
+    description: "Move focus through the message list.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("J"),
+  },
+  "messageBoard.nextRowArrow": {
+    title: "Next message (alternate)",
+    description: "Move focus through the message list.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("ArrowDown"),
+  },
+  "messageBoard.prevRow": {
+    title: "Previous message",
+    description: "Move focus through the message list.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("K"),
+  },
+  "messageBoard.prevRowArrow": {
+    title: "Previous message (alternate)",
+    description: "Move focus through the message list.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("ArrowUp"),
+  },
+  "messageBoard.openRow": {
+    title: "Open message",
+    description: "Read the focused message and its replies.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("Enter"),
+  },
+  "messageBoard.toggleUnread": {
+    title: "Toggle unread",
+    description: "Mark the focused message read or unread.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("U"),
+  },
+  "messageBoard.togglePin": {
+    title: "Toggle pin",
+    description: "Pin or unpin the focused message.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("P"),
+  },
+  "messageBoard.archive": {
+    title: "Archive message",
+    description: "Archive or restore the focused message.",
+    group: "Message Board",
+    scope: "message-board",
+    defaultBinding: hotkey("Shift+A"),
+  },
+  "createMessage.submit": {
+    title: "Post message",
+    description: "Publish the message to this project.",
+    group: "New message",
+    scope: "create-message",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
+  },
+  "createMessage.toggleBody": {
+    title: "Expand editor",
+    description: "Switch between the panel and full editor.",
+    group: "New message",
+    scope: "create-message",
+    defaultBinding: hotkey("Mod+Shift+Enter"),
+    ignoreInputs: false,
+  },
+  "createMessage.collapseBody": {
+    title: "Return to board",
+    description: "Collapse the editor or close and keep a draft.",
+    group: "New message",
+    scope: "create-message",
+    defaultBinding: hotkey("Escape"),
+  },
+  "message.back": {
+    title: "Back to Message Board",
+    description: "Return to the list or cancel editing.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("Escape"),
+  },
+  "message.reply": {
+    title: "Reply to message",
+    description: "Focus the reply box.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("R"),
+    inPalette: true,
+  },
+  "message.edit": {
+    title: "Edit message",
+    description: "Edit the message and its attachments.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("E"),
+    inPalette: true,
+  },
+  "message.save": {
+    title: "Save message",
+    description: "Save changes without notifying followers.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("Mod+Enter"),
+    ignoreInputs: false,
+  },
+  "message.toggleBody": {
+    title: "Expand message editor",
+    description: "Switch to or from the full editor.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("Mod+Shift+Enter"),
+    ignoreInputs: false,
+  },
+  "message.toggleFollow": {
+    title: "Follow or unfollow message",
+    description: "Toggle Inbox notifications for new replies.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("F"),
+    inPalette: true,
+  },
+  "message.togglePin": {
+    title: "Pin or unpin message",
+    description: "Toggle pinning at the top of the board.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("P"),
+    inPalette: true,
+  },
+  "message.archive": {
+    title: "Archive or restore message",
+    description: "Close the discussion or reopen it.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("Shift+A"),
+    inPalette: true,
+  },
+  "message.markUnread": {
+    title: "Mark message unread",
+    description: "Mark unread and return to the list.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: hotkey("U"),
+    inPalette: true,
+  },
+  "message.createTask": {
+    title: "Create task from message",
+    description: "Start a task linked to this message.",
+    group: "Message",
+    scope: "message",
+    defaultBinding: null,
+    inPalette: true,
+  },
+  "message.comment": {
+    title: "Post reply",
+    description: "Post a reply to this message.",
+    group: "Message",
+    scope: "message-comment",
     defaultBinding: hotkey("Mod+Enter"),
     ignoreInputs: false,
   },

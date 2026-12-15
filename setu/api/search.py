@@ -10,7 +10,7 @@ from setu.setup.task_types import BUILT_IN_TASK_TYPES as TASK_TYPES
 
 # Envision's search across projects (Paper: search-experience, A — the ⌘K
 # dialog). Tasks, modules and milestones match on their title or description,
-# links on their name, description, type or host (never the full address); the
+# messages on title, body or replies, links on name, description, type or host; the
 # dialog groups them by kind. The full-text index (setu/search.py) finds
 # candidates, and each one is read back through frappe.get_list, so a result
 # is only shown if this user may open it and Envision would list it: not
@@ -31,7 +31,7 @@ MARK = re.compile(r"(<mark>.*?</mark>)", re.S)
 @frappe.whitelist()
 @envision_endpoint("user")
 def search(text: str) -> dict:
-	"""Tasks, modules, milestones and links matching ``text``, best match first.
+	"""Tasks, modules, milestones, links and messages matching ``text``, best match first.
 
 	Returns ``indexing: True`` with no results while the index is still being
 	built (after a fresh install or migrate), so the dialog can say so.
@@ -70,7 +70,7 @@ def run_search(text: str, engine: EnvisionSearch) -> dict:
 	}
 
 
-def live_rows(hits: list[dict], projects: dict[str, str]) -> dict[tuple[str, str], dict]:
+def live_rows(hits: list[dict], projects: dict[str, str]) -> dict[tuple[str, str], frappe._dict]:
 	"""The hits Envision lists and this user may read, read from the database.
 
 	frappe.get_list applies role and user permissions; the filters drop what
@@ -113,11 +113,22 @@ def live_rows(hits: list[dict], projects: dict[str, str]) -> dict[tuple[str, str
 			row.link_type_name = link_type.get("type_name") or row.link_type
 			row.icon = link_type.get("icon")
 			rows[("Envision Link", row.name)] = row
+	messages = [hit["name"] for hit in hits if hit["doctype"] == "Board Message"]
+	if messages:
+		for row in frappe.get_list(
+			"Board Message",
+			filters={"name": ["in", messages], "project": ["in", list(projects)]},
+			fields=["name", "title", "project", "category", "is_archived"],
+			limit_page_length=0,
+		):
+			rows[("Board Message", row.name)] = row
 	return rows
 
 
-def search_result(hit: dict, row: dict, projects: dict[str, str]) -> dict:
-	if hit["doctype"] == "Envision Module":
+def search_result(hit: dict, row: frappe._dict, projects: dict[str, str]) -> dict:
+	if hit["doctype"] == "Board Message":
+		kind, title = "message", row.title
+	elif hit["doctype"] == "Envision Module":
 		kind, title = "module", row.module_name
 	elif hit["doctype"] == "Envision Link":
 		kind, title = "link", row.link_name
@@ -138,6 +149,8 @@ def search_result(hit: dict, row: dict, projects: dict[str, str]) -> dict:
 		],
 		"excerpt": excerpt(hit.get("content") or ""),
 	}
+	if kind == "message":
+		result.update(category=row.category or "", is_archived=bool(row.is_archived))
 	if kind == "task":
 		# The row shows the Task's type icon; blank or someone's own type is a Task.
 		result["task_type"] = row.type if row.get("type") in TASK_TYPES else "Task"

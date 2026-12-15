@@ -11,7 +11,7 @@ from frappe.search.sqlite_search import SQLiteSearch
 # is missing, and every three hours resumes an unfinished build or starts one
 # for a missing index. It does not repair an index that exists but is stale.
 # Envision keeps it in step itself: setu.search_maintenance reindexes or
-# removes each Task, Module and Link after its change commits. The index only
+# removes each Task, Module, Link and Board Message after its change commits. The index only
 # finds candidates: setu.api.search reads each one back through the
 # permission-checked database before showing it, since the index may still lag
 # and does not know about record-level permissions.
@@ -44,6 +44,9 @@ class EnvisionSearch(SQLiteSearch):
 			],
 			# Narrows what a build reads; is_indexable is the rule.
 			"filters": {"is_template": 0},
+		},
+		"Board Message": {
+			"fields": ["name", "title", "content", "project", "modified", "is_archived"],
 		},
 		"Envision Module": {
 			"fields": ["name", {"title": "module_name"}, {"content": "description"}, "project", "modified"],
@@ -100,6 +103,15 @@ class EnvisionSearch(SQLiteSearch):
 		# An empty list matches nothing, so a user with no projects finds nothing.
 		return {"project": list(self.readable_projects)}
 
+	def get_documents_paginated(
+		self, doctype, limit=1000, last_indexed_modified=None, last_indexed_name=None
+	):
+		# A full rebuild fetches replies once per page, not once per message.
+		docs = super().get_documents_paginated(doctype, limit, last_indexed_modified, last_indexed_name)
+		if doctype == "Board Message" and docs:
+			add_reply_text(docs)
+		return docs
+
 	def prepare_document(self, doc):
 		# None leaves the record out. The framework never removes a row on its
 		# own, so setu.search_maintenance does that for a record that drops out.
@@ -109,6 +121,8 @@ class EnvisionSearch(SQLiteSearch):
 		# have no description: index them with an empty one so their titles
 		# are still found. A copy, so a Task being saved is left as it is.
 		doc = frappe._dict(doc.as_dict() if isinstance(doc, Document) else doc)
+		if doc.doctype == "Board Message" and not doc.get("_with_replies"):
+			add_reply_text([doc])
 		doc.description = doc.get("description") or ""
 		if doc.doctype == "Envision Link":
 			doc.description = " ".join(
@@ -126,3 +140,22 @@ class EnvisionSearch(SQLiteSearch):
 		if self.correct_spelling:
 			return super()._expand_query_with_corrections(query)
 		return query.strip(), None
+
+
+def add_reply_text(docs: list) -> None:
+	"""Append only real replies. SQLiteSearch strips the combined HTML."""
+	by_name = {doc.name: [] for doc in docs}
+	for row in frappe.get_all(
+		"Comment",
+		filters={
+			"reference_doctype": "Board Message",
+			"reference_name": ("in", list(by_name)),
+			"comment_type": "Comment",
+		},
+		fields=["reference_name", "content"],
+		order_by="creation asc",
+	):
+		by_name[row.reference_name].append(row.content or "")
+	for doc in docs:
+		doc.content = " ".join([doc.content or "", *by_name[doc.name]])
+		doc._with_replies = True
