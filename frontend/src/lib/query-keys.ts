@@ -151,6 +151,7 @@ export const queryKeys = {
 
   github: {
     connection: ["github", "connection"] as const,
+    account: (user: string) => ["github", "account", user] as const,
     project: (project: string) => ["github", "project", project] as const,
     tasks: () => ["github", "task"] as const,
     task: (task: string) => ["github", "task", task] as const,

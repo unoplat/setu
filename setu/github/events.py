@@ -1,9 +1,10 @@
-"""The webhook endpoint: connection health, installation lifecycle, Issues and
-their comments.
+"""The webhook endpoint: connection health, installation lifecycle, Issues,
+their comments, pull requests and CI.
 
 ``installation`` and ``installation_repositories`` events keep their durable
-receipt (Envision GitHub Delivery) and are processed by a job. Other events
-without a flow, ``ping`` among them, leave a closed receipt.
+receipt (Envision GitHub Delivery) and are processed by a job. Pull request
+and CI receipts deduplicate refresh hints; a scheduled scan repairs missed
+refreshes. Other events without a flow, ``ping`` among them, leave a closed receipt.
 
 ``issues``, ``sub_issues`` and ``issue_comment`` events write no receipt. They
 pass the gates here (setu.github.inbound takes it from there), so anything stopped
@@ -33,6 +34,7 @@ from setu.github import (
 	links,
 	outbound,
 	projects,
+	pulls,
 	retry,
 	store,
 )
@@ -42,6 +44,7 @@ MAX_BODY_BYTES = 2 * 1024 * 1024
 MAX_ATTEMPTS = 5
 LIFECYCLE_EVENTS = frozenset({"installation", "installation_repositories"})
 ISSUE_EVENTS = frozenset({delta.ISSUE_EVENT, delta.SUB_ISSUE_EVENT, delta.COMMENT_EVENT})
+PROGRESS_EVENTS = connection.PROGRESS_EVENTS
 NUMERIC_ID = re.compile(r"\d{1,30}")
 
 
@@ -87,11 +90,55 @@ def receive() -> dict[str, bool]:
 		str(installation.get("app_id")) != doc.app_id or str(account.get("id")) != doc.owner_id
 	):
 		return reply(403, accepted=False)
-	if not installation_id and (event in LIFECYCLE_EVENTS or event in ISSUE_EVENTS):
+	if not installation_id and (
+		event in LIFECYCLE_EVENTS or event in ISSUE_EVENTS or event in PROGRESS_EVENTS
+	):
 		return reply(400, accepted=False)
 	if event in ISSUE_EVENTS:
 		return receive_issue_event(event, action, payload, installation_id)
+	if event in PROGRESS_EVENTS:
+		return receive_progress_event(delivery_id, doc.app_id, event, action, installation_id, payload)
 	return store_receipt(delivery_id, doc.app_id, event, action, installation_id)
+
+
+def receive_progress_event(
+	delivery_id: str,
+	app_id: str,
+	event: str,
+	action: str,
+	installation_id: str,
+	payload: dict[str, JSONValue],
+) -> dict[str, bool]:
+	repository = payload.get("repository")
+	repository_id = identifier(repository.get("id")) if isinstance(repository, dict) else None
+	if not repository_id:
+		return reply(400, accepted=False)
+	if not pulls.accepts_event(repository_id, installation_id):
+		return reply(200, accepted=True)
+	# Queue only a lookup key, never a payload, PR body, log or claimed result.
+	detail = payload if event == "status" else payload.get(event)
+	if not isinstance(detail, dict):
+		return reply(400, accepted=False)
+	if event == "pull_request":
+		hint = detail.get("node_id")
+		if not isinstance(hint, str) or not hint or len(hint) > 255:
+			return reply(400, accepted=False)
+	else:
+		hint = detail.get("sha" if event == "status" else "head_sha")
+		if not isinstance(hint, str) or not re.fullmatch(r"[0-9a-f]{40}", hint):
+			return reply(400, accepted=False)
+	result = store_receipt(delivery_id, app_id, event, action, installation_id)
+	if not result.get("duplicate"):
+		frappe.enqueue(
+			"setu.github.pulls.refresh",
+			queue="long",
+			enqueue_after_commit=True,
+			repository=repository_id,
+			installation_id=installation_id,
+			pull_id=hint if event == "pull_request" else None,
+			sha=hint if event != "pull_request" else None,
+		)
+	return result
 
 
 def store_receipt(
@@ -99,7 +146,8 @@ def store_receipt(
 ) -> dict[str, bool]:
 	"""Record a delivery, and queue a lifecycle event for processing."""
 	lifecycle = event in LIFECYCLE_EVENTS
-	status = "Queued" if lifecycle else "Processed" if event == "ping" else "Ignored"
+	processed = event == "ping" or event in PROGRESS_EVENTS
+	status = "Queued" if lifecycle else "Processed" if processed else "Ignored"
 	# Uniqueness is the dedupe gate, not a racy exists-then-insert check. The
 	# savepoint lets a duplicate be acknowledged without poisoning the transaction.
 	frappe.db.savepoint("github_delivery")

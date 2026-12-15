@@ -9,6 +9,7 @@ import { z } from "zod"
 
 import { AdministratorSettings } from "@/components/settings/administrator-settings"
 import { FeedbackSettings } from "@/components/settings/feedback-settings"
+import { GitHubAccount } from "@/components/github/github-account"
 import { GitHubSettings } from "@/components/settings/github-settings"
 import { ShortcutSettings } from "@/components/settings/shortcut-settings"
 import { SidebarTrigger } from "@/components/ui/sidebar"
@@ -88,6 +89,7 @@ function SettingsPage() {
           </TabsContent>
           <TabsContent value="github" className="mt-4">
             <GitHubSettings result={github_result} />
+            <GitHubAccount />
           </TabsContent>
           <TabsContent value="feedback" className="mt-4">
             <FeedbackSettings />
