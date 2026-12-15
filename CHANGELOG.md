@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/unoplat/setu/compare/v0.11.0...v0.11.1) (2026-12-14)
+
+
+### Documentation
+
+* **envision:** release privacy policy, terms of service, and beta status ([#148](https://github.com/unoplat/setu/issues/148)) ([0ff9191](https://github.com/unoplat/setu/commit/0ff9191367f00489fe7c3892be4fec997d573f60))
+
 ## [0.11.0](https://github.com/unoplat/setu/compare/v0.10.0...v0.11.0) (2026-12-14)
 
 
