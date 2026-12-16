@@ -1,6 +1,7 @@
 """The site's private GitHub App: manifest registration, installation, and repository discovery."""
 
 import hashlib
+import json
 import re
 import secrets
 import time
@@ -22,12 +23,12 @@ DELIVERY = "Envision GitHub Delivery"
 PROJECT_ROUTE = "Envision GitHub Project Settings"
 STATE_TTL = 3600
 CALLBACK_PATH = "/api/method/setu.api.github."
+USER_CALLBACK = f"{CALLBACK_PATH}user_callback"
 # Webhook events Issue sync needs. Apps registered before sub_issues or
 # issue_comment was added must subscribe to them on GitHub (docs/github-connection.md).
 REQUIRED_EVENTS = ("issues", "sub_issues", "issue_comment")
-# Reserve access for planned comment/PR sync, CI and release visibility at registration.
-# These are not requirements for today's Issue sync; existing installations
-# must keep working until their owners approve the additional permissions.
+# Review, CI and release permissions are not requirements for Issue sync.
+# Existing installations must keep working without the additional grants.
 DEFAULT_PERMISSIONS = {
 	"metadata": "read",
 	"contents": "read",
@@ -37,16 +38,12 @@ DEFAULT_PERMISSIONS = {
 	"statuses": "read",
 	"actions": "read",
 }
+PROGRESS_EVENTS = ("pull_request", "check_run", "check_suite", "status", "workflow_job", "workflow_run")
 DEFAULT_EVENTS = (
 	*REQUIRED_EVENTS,
-	"pull_request",
+	*PROGRESS_EVENTS,
 	"pull_request_review",
 	"pull_request_review_comment",
-	"check_run",
-	"check_suite",
-	"status",
-	"workflow_run",
-	"workflow_job",
 	"release",
 )
 
@@ -116,7 +113,7 @@ def require_current_site():
 	return doc
 
 
-def new_state(purpose: str, **values) -> str:
+def new_state(purpose: str, *, ttl: int = STATE_TTL, **values) -> str:
 	state = secrets.token_urlsafe(32)
 	frappe.cache.set_value(
 		f"envision:github:state:{state}",
@@ -124,10 +121,10 @@ def new_state(purpose: str, **values) -> str:
 			"user": frappe.session.user,
 			"purpose": purpose,
 			"site_url": public_url(),
-			"expires_at": time.time() + STATE_TTL,
+			"expires_at": time.time() + ttl,
 			**values,
 		},
-		expires_in_sec=STATE_TTL,
+		expires_in_sec=ttl,
 	)
 	return state
 
@@ -177,6 +174,7 @@ def start_app_creation(owner_type: str, organization: str = "") -> dict:
 			"description": "Connects Envision to GitHub Issues, pull requests, comments, CI status and releases.",
 			"hook_attributes": {"url": f"{base}{CALLBACK_PATH}webhook", "active": True},
 			"redirect_url": f"{base}{CALLBACK_PATH}manifest_callback",
+			"callback_urls": [f"{base}{USER_CALLBACK}"],
 			"setup_url": f"{base}{CALLBACK_PATH}setup_callback",
 			"setup_on_update": True,
 			"request_oauth_on_install": False,
@@ -457,7 +455,7 @@ def disconnect():
 	deleted on either side. Connecting again and turning sync on for the same repository
 	merges them."""
 	# Local: links imports projects, which reads this module's constants at import.
-	from setu.github import links
+	from setu.github import links, user_auth
 
 	require_manager()
 	require_current_site()
@@ -477,6 +475,7 @@ def disconnect():
 			remove_encrypted_password(client.SETTINGS, client.SETTINGS, field.fieldname)
 		doc.set(field.fieldname, None)
 	doc.save(ignore_permissions=True)
+	user_auth.clear_credentials()
 	# Project routes link to repositories, and this bulk delete bypasses link
 	# checks. Lock every repository row first so an in-flight route insert
 	# (which locks its repository row) either commits before this delete sees it,
@@ -492,6 +491,27 @@ def disconnect():
 	frappe.db.delete(INSTALLATION)
 
 
+def missing_review_grants(permissions: list) -> list[str]:
+	"""Check actual grants, not just the permissions the manifest requested."""
+	missing = set()
+	for raw in permissions:
+		try:
+			grants = json.loads(raw) if isinstance(raw, str) else raw
+		except ValueError:
+			grants = None
+		if not isinstance(grants, dict) or grants.get("pull_requests") != "write":
+			missing.add("Pull requests: Read and write")
+		for key, label in (
+			("contents", "Contents"),
+			("checks", "Checks"),
+			("statuses", "Commit statuses"),
+			("actions", "Actions"),
+		):
+			if not isinstance(grants, dict) or grants.get(key) not in ("read", "write"):
+				missing.add(f"{label}: Read")
+	return sorted(missing)
+
+
 def get_connection() -> dict:
 	if not is_manager():
 		return {"can_manage": False}
@@ -504,9 +524,12 @@ def get_connection() -> dict:
 		configuration_error = str(exc)
 	installations = frappe.get_all(
 		INSTALLATION,
-		fields=["name", "account_login", "suspended", "removed", "last_synced_at"],
+		fields=["name", "account_login", "suspended", "removed", "last_synced_at", "permissions"],
 		order_by="creation asc",
 	)
+	grants = [row.permissions for row in installations if not row.removed and not row.suspended]
+	for row in installations:
+		row.pop("permissions")
 	repositories = frappe.get_all(
 		REPOSITORY,
 		fields=["name", "full_name", "html_url", "private", "archived", "has_issues", "available"],
@@ -524,6 +547,7 @@ def get_connection() -> dict:
 		"configured": bool(doc.app_id),
 		"app_slug": doc.app_slug,
 		"owner_login": doc.owner_login,
+		"owner_type": doc.owner_type,
 		"public_url": base,
 		"registered_url": doc.site_url_at_creation,
 		"url_changed": bool(doc.app_id and base != doc.site_url_at_creation),
@@ -536,7 +560,15 @@ def get_connection() -> dict:
 		"sync_links": frappe.db.count(store.ISSUE_SYNC, {"sync_state": ["!=", link_state.UNLINKED]}),
 		"binding_changed": binding_changed(doc),
 		"missing_events": missing_events(doc),
+		"user_auth_configured": bool(doc.client_id and doc.client_secret),
+		"review_grants_missing": missing_review_grants(grants),
+		"progress_events_missing": sorted(
+			set(PROGRESS_EVENTS).difference((doc.subscribed_events or "").split())
+		)
+		if doc.app_id
+		else [],
 		"callback_urls": {
+			"user": f"{base}{USER_CALLBACK}" if base else None,
 			"redirect": f"{base}{CALLBACK_PATH}manifest_callback" if base else None,
 			"setup": f"{base}{CALLBACK_PATH}setup_callback" if base else None,
 			"webhook": f"{base}{CALLBACK_PATH}webhook" if base else None,

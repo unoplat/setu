@@ -326,6 +326,7 @@ doc_events = {
 	"User": {
 		"on_trash": [
 			"setu.api.member.delete_user_memberships",
+			"setu.github.user_auth.on_user_trash",
 			"setu.envision.doctype.envision_board_read.envision_board_read.delete_user_reads",
 		],
 		"after_rename": [
@@ -410,6 +411,7 @@ scheduler_events = {
 		"*/5 * * * *": [
 			"setu.github.events.retry_pending_deliveries",
 			"setu.github.recovery.run_recovery",
+			"setu.github.pulls.reconcile",
 			"setu.retry_jobs.enqueue_cron",
 		],
 		"*/15 * * * *": [

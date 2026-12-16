@@ -1,0 +1,93 @@
+{
+ "doctype": "DocType",
+ "module": "Envision",
+ "engine": "InnoDB",
+ "creation": "2026-12-15 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "actions": [],
+ "links": [],
+ "states": [],
+ "index_web_pages_for_search": 0,
+ "permissions": [
+  {
+   "role": "System Manager",
+   "if_owner": 1,
+   "read": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "name": "Envision GitHub User Token",
+ "autoname": "hash",
+ "allow_rename": 0,
+ "field_order": [
+  "user",
+  "client_id",
+  "github_id",
+  "github_login",
+  "access_token",
+  "access_expires_at",
+  "refresh_token",
+  "refresh_expires_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "read_only": 1,
+   "options": "User",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "GitHub App Client ID",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "github_id",
+   "fieldtype": "Data",
+   "label": "GitHub User ID",
+   "read_only": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "github_login",
+   "fieldtype": "Data",
+   "label": "GitHub Login",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "access_token",
+   "fieldtype": "Password",
+   "label": "Access Token",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "access_expires_at",
+   "fieldtype": "Float",
+   "label": "Access Token Expiry (Unix time)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refresh_token",
+   "fieldtype": "Password",
+   "label": "Refresh Token",
+   "read_only": 1
+  },
+  {
+   "fieldname": "refresh_expires_at",
+   "fieldtype": "Float",
+   "label": "Refresh Token Expiry (Unix time)",
+   "read_only": 1
+  }
+ ]
+}

@@ -38,6 +38,7 @@ class EnvisionGitHubProjectSettings(Document):
 		project: DF.Link
 		publication_acknowledged: DF.Check
 		repository: DF.Link
+		share_pr_progress: DF.Check
 		sync_enabled: DF.Check
 	# end: auto-generated types
 

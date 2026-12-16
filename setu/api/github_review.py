@@ -1,0 +1,204 @@
+"""Private PR data never enters the installation-backed Task projection or a shared cache."""
+
+from functools import partial
+from typing import Literal, Never
+
+import frappe
+from frappe import _
+from githubkit import TokenAuthStrategy
+from githubkit_schemas.v2022_11_28.types import ReposOwnerRepoPullsPullNumberReviewsPostBodyType
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+from setu.access import envision_endpoint
+from setu.api.task import task_doc
+from setu.github import client, issues, pulls, user_auth
+from setu.github.client import GitHubError
+
+PAGE_SIZE = 100
+MAX_PAGES = 3
+MAX_PATCH_BYTES = 4 * 1024 * 1024
+
+
+class InlineComment(BaseModel):
+	model_config = ConfigDict(extra="forbid", strict=True)
+	path: str = Field(min_length=1, max_length=4096)
+	line: int = Field(gt=0)
+	side: Literal["LEFT", "RIGHT"]
+	body: str = Field(min_length=1, max_length=65536)
+
+
+def review_error(exc: GitHubError) -> Never:
+	if exc.uncertain:
+		frappe.throw(_("GitHub did not confirm the review. Check the pull request before submitting again."))
+	if exc.rate_limited:
+		frappe.throw(_("GitHub's rate limit was reached. Try again later."))
+	if exc.status == 401:
+		frappe.throw(_("Reconnect your personal GitHub account in Settings to review this pull request."))
+	if exc.status in (403, 404):
+		frappe.throw(
+			_("Your GitHub account or the GitHub App lacks access to this pull request or action."),
+			frappe.PermissionError,
+		)
+	if exc.status == 422:
+		frappe.throw(
+			_(
+				"GitHub declined this review. Check your comments, the latest diff and any pending review on GitHub."
+			)
+		)
+	frappe.throw(_(str(exc)))
+
+
+def open_pull(task, number: int):
+	# Resolve by Task + PR number, not an arbitrary repository supplied by the browser.
+	full_name, repository_id = pulls.resolve(task, number)
+	owner, repo = issues.repository_parts(full_name)
+	token, reviewer_id = user_auth.access_token()
+	github = client.new_client(TokenAuthStrategy(token))
+	api = github.rest(client.API_VERSION).pulls
+	args = (owner, repo, number)
+	pr = client.parsed(client.send(None, False, partial(api.get, *args)))
+	# A renamed repository's former path can be taken over by a different repository.
+	if str(pr.base.repo.id) != repository_id:
+		frappe.throw(_("This repository has changed. Refresh the GitHub connection."), frappe.PermissionError)
+	return api, args, pr, reviewer_id
+
+
+class ReviewComment(BaseModel):
+	# GitHub returns null for outdated lines and positions. The generated REST
+	# model only permits integers or missing fields, so project the fields we use.
+	id: int
+	path: str
+	line: int | None = None
+	side: Literal["LEFT", "RIGHT"] | None = None
+	body: str
+	in_reply_to_id: int | None = None
+	user: dict | None = None
+
+
+COMMENTS = TypeAdapter(list[ReviewComment])
+
+
+def comment_page(response) -> list[ReviewComment]:
+	try:
+		return COMMENTS.validate_json(response.raw_response.content)
+	except ValidationError:
+		raise GitHubError(client.INVALID) from None
+
+
+def pages(method, args, parse=client.parsed):
+	"""Bound a single interactive request. Never follow a pagination URL with the user's token."""
+	rows = []
+	for page in range(1, MAX_PAGES + 1):
+		response = client.send(None, False, partial(method, *args, per_page=PAGE_SIZE, page=page))
+		rows.extend(parse(response))
+		if "next" not in response.raw_response.links:
+			return rows, False
+	return rows, True
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def get_review(task: str, number: int) -> dict:
+	"""Ask GitHub as this user on every open, including for previously seen files."""
+	frappe.local.response_headers.set("Cache-Control", "private, no-store")
+	doc = task_doc(task)
+	try:
+		api, args, pr, reviewer_id = open_pull(doc, number)
+		files, more_files = pages(api.list_files, args)
+		comments, more_comments = pages(api.list_review_comments, args, comment_page)
+		# File pages address the moving PR, not a pinned commit. Discard a mixed snapshot.
+		latest = client.parsed(client.send(None, False, partial(api.get, *args)))
+	except GitHubError as exc:
+		review_error(exc)
+	if latest.head.sha != pr.head.sha or latest.base.sha != pr.base.sha:
+		frappe.throw(_("The pull request changed while loading. Reopen it to see the latest diff."))
+	truncated = more_files or more_comments or len(files) < pr.changed_files
+	remaining = MAX_PATCH_BYTES
+	entries = []
+	for file in files:
+		entry = file.model_dump(
+			include={"filename", "previous_filename", "status", "additions", "deletions"}, exclude_unset=True
+		)
+		if file.patch:
+			size = len(file.patch.encode())
+			if size <= remaining:
+				entry["patch"] = file.patch
+				remaining -= size
+			else:
+				truncated = True
+		entries.append(entry)
+	return {
+		"title": latest.title,
+		"reviewer_id": reviewer_id,
+		"can_submit": bool(doc.has_permission("write")),
+		"state": "merged" if latest.merged else latest.state,
+		"head": latest.head.sha,
+		"files": entries,
+		"truncated": truncated,
+		"comments": [
+			{
+				"id": comment.id,
+				"path": comment.path,
+				"line": comment.line or None,
+				"side": comment.side or None,
+				"body": comment.body,
+				"author": (comment.user or {}).get("login") or "ghost",
+				"in_reply_to_id": comment.in_reply_to_id or None,
+			}
+			for comment in comments
+		],
+	}
+
+
+def review_payload(
+	head: str, event: str, body: str, comments: list[dict] | str
+) -> ReposOwnerRepoPullsPullNumberReviewsPostBodyType:
+	if event not in ("COMMENT", "APPROVE", "REQUEST_CHANGES"):
+		frappe.throw(_("Choose Comment, Approve or Request changes."))
+	if len(body) > 65536:
+		frappe.throw(_("The review message is too long."))
+	if isinstance(comments, str):
+		try:
+			comments = frappe.parse_json(comments)
+		except ValueError:
+			frappe.throw(_("Invalid review comments."))
+	if not isinstance(comments, list) or len(comments) > 100:
+		frappe.throw(_("Submit at most 100 inline comments in one review."))
+	try:
+		drafts = [InlineComment.model_validate(item) for item in comments]
+	except ValidationError:
+		frappe.throw(_("Each inline comment needs a file, line, side and message."))
+	if any(not draft.body.strip() for draft in drafts):
+		frappe.throw(_("Remove blank inline comments before submitting your review."))
+	if not body.strip() and (event == "REQUEST_CHANGES" or (event == "COMMENT" and not drafts)):
+		frappe.throw(_("Enter a review message."))
+	payload: ReposOwnerRepoPullsPullNumberReviewsPostBodyType = {"commit_id": head, "event": event}
+	if body.strip():
+		payload["body"] = body
+	if drafts:
+		payload["comments"] = [draft.model_dump() for draft in drafts]
+	return payload
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def submit_review(
+	task: str, number: int, head: str, reviewer_id: str, event: str, body: str, comments: list[dict] | str
+) -> dict:
+	"""One GitHub review, pinned to the reviewed commit. Never retry an uncertain POST."""
+	doc = task_doc(task, "write")
+	doc.check_permission("read")
+	payload = review_payload(head, event, body, comments)
+	try:
+		api, args, pr, current_id = open_pull(doc, number)
+		if current_id != reviewer_id:
+			frappe.throw(_("Your GitHub account changed. Reopen the review."), frappe.PermissionError)
+		if pr.state != "open":
+			frappe.throw(_("This pull request is no longer open."))
+		if pr.head.sha != head:
+			frappe.throw(_("New commits were pushed. Review the latest diff before submitting."))
+		result = client.send(None, True, partial(api.create_review, *args, data=payload))
+	except GitHubError as exc:
+		review_error(exc)
+	# The write succeeded even if GitHub adds fields our pinned schema doesn't know.
+	return {"url": result.json().get("html_url") or pr.html_url}

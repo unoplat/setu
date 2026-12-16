@@ -11,6 +11,7 @@
   "repository",
   "column_break_route",
   "sync_enabled",
+  "share_pr_progress",
   "connected_by",
   "connected_on",
   "section_activation",
@@ -61,6 +62,14 @@
    "fieldtype": "Check",
    "in_list_view": 1,
    "label": "Sync Enabled",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Allow task readers to see linked PR numbers, states and aggregate checks without a GitHub account.",
+   "fieldname": "share_pr_progress",
+   "fieldtype": "Check",
+   "label": "Share Pull Request Progress",
    "read_only": 1
   },
   {
@@ -167,7 +176,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-04 11:40:00.000000",
+ "modified": "2026-12-11 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision GitHub Project Settings",

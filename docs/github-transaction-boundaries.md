@@ -40,6 +40,14 @@ Inbound changes fetch canonical Issue/comment state through the stored installat
 
 These checks are why the guest-endpoint finding has a scoped exception. Signature verification authenticates the delivery, not a Frappe user; route and sync-state checks remain essential. Do not bypass CSRF globally, accept a request-supplied Task/user identity, or expose credentials/payloads in responses or logs.
 
+PR and check deliveries are hints, not trusted progress. After the same signature check, the handler requires the current installation, a live Issue route and explicit project sharing. It deduplicates the delivery and enqueues identifiers only. Workers fetch closing links and current-head check results from GitHub before locking Issue rows. A scheduled scan also picks up missed events. A processed receipt means the hint was accepted, not that the refresh completed.
+
+## Personal GitHub accounts
+
+`setu.api.github.user_callback` is a GET redirect from GitHub. The signed-in user must still have Envision access. The callback consumes one-time state bound to the user, browser session, site and app, exchanges the code with PKCE, checks `/user` and commits encrypted credentials before redirecting. Only local Envision paths are accepted. A refresh locks the credential and commits the replacement tokens before review I/O: GitHub invalidates the previous refresh token even if reading or submitting the review later fails.
+
+Task readers receive only explicitly shared PR numbers, links, lifecycle states and aggregate checks. `github_review` resolves the repository and PR from a readable Task and a live route. It uses only the viewer's GitHub token and checks the immutable base repository ID. Submission additionally checks Task write access, reviewer identity, open state and head SHA. The write is pinned to that SHA; a lost response is not automatically retried. The preflight and GitHub write are separate requests, not an atomic compare-and-swap.
+
 ## Integration-user exception
 
 `github/bot.py:as_bot` changes attribution to a fixed `BOT_USER`, never an identity from the payload. The default integration account is created disabled, without a password or roles. The previous user and sync flag are restored in `finally`, including when validation raises.

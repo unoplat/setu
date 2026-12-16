@@ -4,6 +4,10 @@ import {
   CheckIcon,
   CircleAlertIcon,
   ClockIcon,
+  GitMergeIcon,
+  GitPullRequestClosedIcon,
+  GitPullRequestDraftIcon,
+  GitPullRequestIcon,
   RefreshCwIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -16,6 +20,7 @@ import {
   RepositoryLink,
 } from "@/components/github/github-parts"
 import { RailGroup } from "@/components/record-detail"
+import { GitHubAccount } from "@/components/github/github-account"
 import { Button } from "@/components/ui/button"
 import { useServerAction } from "@/hooks/use-server-action"
 import { frappeErrorMessage } from "@/lib/frappe-error"
@@ -24,10 +29,12 @@ import {
   LINK_STATE_LABELS,
   isActiveLink,
   taskGitHubKey,
+  useGitHubAccount,
   useTaskGitHub,
   type LinkState,
   type TaskGitHub,
   type TaskLink,
+  type TaskPull,
   type TaskRetry,
 } from "@/lib/github"
 import { projectTasksKey, taskActivityKey, taskKey } from "@/lib/tasks"
@@ -154,6 +161,9 @@ export function TaskGitHubPanel({
               </span>
             )}
           </div>
+          {view.pulls.length ? (
+            <PullRequests task={task} pulls={view.pulls} />
+          ) : null}
           {link.message ? (
             <p className="text-sm leading-5 text-muted-foreground">
               {link.message}
@@ -216,6 +226,75 @@ export function TaskGitHubPanel({
         </div>
       ) : null}
     </RailGroup>
+  )
+}
+
+const PR_STATES = {
+  open: { label: "Open", icon: GitPullRequestIcon },
+  draft: { label: "Draft", icon: GitPullRequestDraftIcon },
+  closed: { label: "Closed", icon: GitPullRequestClosedIcon },
+  merged: { label: "Merged", icon: GitMergeIcon },
+}
+
+const PullReview = React.lazy(async () => ({
+  default: (await import("@/components/github/pull-review")).PullReview,
+}))
+
+function PullRequests({ task, pulls }: { task: string; pulls: TaskPull[] }) {
+  const account = useGitHubAccount().data?.message
+  return (
+    <div className="flex flex-col gap-2 border-t pt-2.5">
+      <h3 className="text-compact text-muted-foreground">
+        {pulls.length === 1 ? "Pull request" : "Pull requests"}
+      </h3>
+      {pulls.map((pull) => {
+        const { label, icon: Icon } = PR_STATES[pull.state]
+        return (
+          <div key={pull.number} className="flex flex-wrap items-center gap-2">
+            <a
+              href={pull.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open pull request #${pull.number} on GitHub`}
+              className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline focus-visible:underline"
+            >
+              <Icon aria-hidden="true" className="size-4" />#{pull.number}
+            </a>
+            <StatusBadge>{label}</StatusBadge>
+            {account?.connected ? (
+              <React.Suspense fallback={null}>
+                <PullReview task={task} number={pull.number} url={pull.url} />
+              </React.Suspense>
+            ) : null}
+            {pull.checks ? (
+              <span
+                className={cn("basis-full text-xs", {
+                  "text-muted-foreground": pull.checks === "pending",
+                  "text-success": pull.checks === "success",
+                  "text-destructive": pull.checks === "failure",
+                })}
+              >
+                {
+                  {
+                    success: "Checks passed",
+                    failure: "Checks failed",
+                    pending: "Checks pending",
+                  }[pull.checks]
+                }
+              </span>
+            ) : null}
+          </div>
+        )
+      })}
+      {account?.available && !account.connected ? (
+        <details className="text-compact">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            Review code in Envision
+          </summary>
+          <GitHubAccount />
+        </details>
+      ) : null}
+    </div>
   )
 }
 

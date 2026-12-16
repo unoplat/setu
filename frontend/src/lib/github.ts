@@ -1,5 +1,22 @@
+import { useCurrentUser } from "@/lib/auth"
 import { useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
+
+type GitHubAccountStatus = {
+  available: boolean
+  connected: boolean
+  login: string | null
+}
+
+export function useGitHubAccount() {
+  const { currentUser } = useCurrentUser()
+  return useFrappeGetQuery<{ message: GitHubAccountStatus }>(
+    "setu.api.github_user.status",
+    undefined,
+    queryKeys.github.account(currentUser ?? ""),
+    { enabled: !!currentUser }
+  )
+}
 
 /**
  * Why a Task's description or a synced comment may only be edited on GitHub:
@@ -31,6 +48,7 @@ export interface ManagedGitHubConnection {
   configured: boolean
   app_slug: string | null
   owner_login: string | null
+  owner_type: "Organization" | "User" | null
   public_url: string | null
   registered_url: string | null
   url_changed: boolean
@@ -59,7 +77,11 @@ export interface ManagedGitHubConnection {
     error: string | null
     creation: string
   } | null
+  user_auth_configured?: boolean
+  review_grants_missing?: string[]
+  progress_events_missing?: string[]
   callback_urls: {
+    user?: string | null
     redirect: string | null
     setup: string | null
     webhook: string | null
@@ -170,6 +192,7 @@ export interface ProjectGitHub {
   inactive_reason: InactiveReason | null
   inactive_message: string | null
   sync_enabled: boolean
+  share_pr_progress: boolean
   blocker: SyncBlocker | null
   blocker_message: string | null
   activated_on: string | null
@@ -262,9 +285,19 @@ export type IneligibleReason =
   | "cancelled"
   | "no_project"
 
+/** Only progress is shared. Fetch private review data separately with the viewer's token. */
+export interface TaskPull {
+  number: number
+  url: string
+  state: "draft" | "open" | "closed" | "merged"
+  checks: "pending" | "success" | "failure" | null
+}
+
 /** setu.api.github.get_task_github and every Task action's response. */
 export interface TaskGitHub {
   task: string
+  pulls: TaskPull[]
+  sharing_pr_progress: boolean
   tagged: boolean
   eligible: boolean
   ineligible_reason: IneligibleReason | null
@@ -373,7 +406,11 @@ export function useTaskGitHub(task: string | null) {
     {
       enabled: task !== null,
       refetchInterval: (query) =>
-        taskBusy(query.state.data?.message) ? POLL_MS : false,
+        taskBusy(query.state.data?.message)
+          ? POLL_MS
+          : query.state.data?.message.sharing_pr_progress
+            ? 60000
+            : false,
     }
   )
 }
