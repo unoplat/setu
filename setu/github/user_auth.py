@@ -36,7 +36,9 @@ def _session() -> str:
 def _app():
 	app = connection.require_current_site()
 	if not app.client_id or not app.client_secret or not frappe.db.table_exists(CREDENTIAL):
-		raise GitHubError("Ask an Envision Administrator to configure GitHub account authorization for this site.")
+		raise GitHubError(
+			"Ask an Envision Administrator to configure GitHub account authorization for this site."
+		)
 	return app
 
 
