@@ -6,8 +6,5 @@
   },
   "dependencies": {
     "bun": "1.4.2"
-  },
-  "devDependencies": {
-    "shadcn": "^4.21.0"
   }
 }
