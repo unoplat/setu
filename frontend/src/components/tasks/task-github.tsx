@@ -8,6 +8,7 @@ import {
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
+  Loader2Icon,
   RefreshCwIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -31,6 +32,7 @@ import {
   taskGitHubKey,
   useGitHubAccount,
   useTaskGitHub,
+  useTaskPullProgressRealtime,
   type LinkState,
   type TaskGitHub,
   type TaskLink,
@@ -78,6 +80,11 @@ export function TaskGitHubPanel({
   const revalidate = useInvalidate()
   const { data, error, isLoading, refetch } = useTaskGitHub(task)
   const view = data?.message
+  const refreshGitHub = React.useCallback(
+    () => revalidate(taskGitHubKey(task)),
+    [revalidate, task]
+  )
+  useTaskPullProgressRealtime(task, refreshGitHub)
 
   const retry = useServerAction<{ message: TaskGitHub }>(
     "setu.api.github.retry_task_sync"
@@ -268,17 +275,33 @@ function PullRequests({ task, pulls }: { task: string; pulls: TaskPull[] }) {
             ) : null}
             {pull.checks ? (
               <span
-                className={cn("basis-full text-xs", {
-                  "text-muted-foreground": pull.checks === "pending",
-                  "text-success": pull.checks === "success",
-                  "text-destructive": pull.checks === "failure",
-                })}
+                className={cn(
+                  "inline-flex basis-full items-center gap-1 text-xs",
+                  {
+                    "text-muted-foreground": pull.checks === "pending",
+                    "text-success": pull.checks === "success",
+                    "text-destructive": pull.checks === "failure",
+                  }
+                )}
               >
+                {pull.checks === "pending" ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="size-3 shrink-0 animate-spin"
+                  />
+                ) : pull.checks === "success" ? (
+                  <CheckIcon aria-hidden="true" className="size-3 shrink-0" />
+                ) : (
+                  <CircleAlertIcon
+                    aria-hidden="true"
+                    className="size-3 shrink-0"
+                  />
+                )}
                 {
                   {
                     success: "Checks passed",
                     failure: "Checks failed",
-                    pending: "Checks pending",
+                    pending: "Checks running",
                   }[pull.checks]
                 }
               </span>

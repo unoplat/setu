@@ -1,5 +1,7 @@
+import { useEffect } from "react"
+
 import { useCurrentUser } from "@/lib/auth"
-import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
 type GitHubAccountStatus = {
@@ -317,6 +319,9 @@ export interface TaskGitHub {
 
 const POLL_MS = 5_000
 
+/** Realtime wakeup when linked PR progress changes (setu/github/pulls.py). */
+export const PULL_PROGRESS_EVENT = "envision_task_pull_progress"
+
 export function projectGitHubKey(project: string) {
   return queryKeys.github.project(project)
 }
@@ -351,6 +356,10 @@ function taskBusy(view: TaskGitHub | undefined): boolean {
   return Boolean(
     view && (view.waiting_reason === "publishing" || view.link?.pending)
   )
+}
+
+function taskPullChecksRunning(view: TaskGitHub | undefined): boolean {
+  return Boolean(view?.pulls.some((pull) => pull.checks === "pending"))
 }
 
 function taskTracksPulls(view: TaskGitHub | undefined): boolean {
@@ -414,13 +423,43 @@ export function useTaskGitHub(task: string | null) {
     {
       enabled: task !== null,
       refetchInterval: (query) =>
-        taskBusy(query.state.data?.message)
+        taskBusy(query.state.data?.message) ||
+        taskPullChecksRunning(query.state.data?.message)
           ? POLL_MS
           : taskTracksPulls(query.state.data?.message)
-            ? 60000
+            ? 60_000
             : false,
     }
   )
+}
+
+/**
+ * Wake the open Task's GitHub panel as soon as a webhook updates pull progress
+ * (setu/github/pulls.py). Relies on useActivityRealtime's Task doc_subscribe
+ * room on the same page, so this listener does not emit doc_unsubscribe.
+ */
+export function useTaskPullProgressRealtime(
+  task: string | null,
+  refresh: () => Promise<unknown>
+) {
+  const { socket } = useFrappe()
+  useEffect(() => {
+    if (!socket || !task) return
+
+    const onProgress = (event: { task?: string }) => {
+      if (event?.task === task) void refresh().catch(() => {})
+    }
+    const onReconnect = () => {
+      void refresh().catch(() => {})
+    }
+
+    socket.on(PULL_PROGRESS_EVENT, onProgress)
+    socket.on("connect", onReconnect)
+    return () => {
+      socket.off(PULL_PROGRESS_EVENT, onProgress)
+      socket.off("connect", onReconnect)
+    }
+  }, [socket, task, refresh])
 }
 
 /** Every state but the two marks (links.publishing); a parent in one carries
