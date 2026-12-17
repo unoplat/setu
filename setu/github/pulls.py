@@ -1,4 +1,4 @@
-"""An opt-in projection of GitHub's closing links. Never infer a link from text.
+"""A projection of GitHub's closing links. Never infer a link from text.
 
 PR events identify affected Issues (including ones the PR used to close); CI
 notifications identify a head. For both, read the canonical Issue side again,
@@ -110,8 +110,8 @@ def _snapshot(raw: str | None) -> dict[int, Progress]:
 		return {}
 
 
-def _shared(route: dict | None, installation_id: str | None = None) -> bool:
-	if not route or not route["share_pr_progress"] or projects.sync_blocker(route):
+def _trackable(route: dict | None, installation_id: str | None = None) -> bool:
+	if not route or projects.sync_blocker(route):
 		return False
 	row = route["repository_row"]
 	return bool(
@@ -135,7 +135,7 @@ def _active(route: dict) -> dict:
 
 def _visible(task, route: dict | None) -> tuple[str, dict[int, Progress]]:
 	"""The caller loads a read-checked Task. Never combine it with another project's route."""
-	if not route or task.project != route["project"] or not _shared(route):
+	if not route or task.project != route["project"] or not _trackable(route):
 		return "", {}
 	raw = frappe.db.get_value(store.ISSUE_SYNC, {**_active(route), "task": task.name}, "pull_progress")
 	return route["repository_row"].full_name, _snapshot(raw)
@@ -164,7 +164,7 @@ def resolve(task, number: int) -> tuple[str, str]:
 
 
 def accepts_event(repository: str, installation_id: str) -> bool:
-	return _shared(projects.route_for(repository=repository), installation_id)
+	return _trackable(projects.route_for(repository=repository), installation_id)
 
 
 def _targets(row, pull_id: str) -> dict:
@@ -190,7 +190,7 @@ def _targets(row, pull_id: str) -> dict:
 def refresh(repository: str, installation_id: str, pull_id: str | None, sha: str | None) -> None:
 	"""Signed event job. Recheck the route in case it changed while queued."""
 	route = projects.route_for(repository=repository)
-	if not route or not _shared(route, installation_id) or not (pull_id or sha):
+	if not route or not _trackable(route, installation_id) or not (pull_id or sha):
 		return
 	row = route["repository_row"]
 	targets = _targets(row, pull_id) if pull_id else {"pull_progress": ["like", f"%{sha}%"]}
@@ -203,7 +203,7 @@ def reconcile() -> None:
 	that produce no webhook. Only one due batch per project per scheduler tick."""
 	for row in frappe.get_all(
 		projects.PROJECT_ROUTE,
-		filters={"share_pr_progress": 1, "sync_enabled": 1},
+		filters={"sync_enabled": 1},
 		fields=["name", "project"],
 	):
 		frappe.enqueue(
@@ -217,9 +217,9 @@ def reconcile() -> None:
 
 
 def backfill(project: str, *, scan: bool = False) -> None:
-	"""Enabling sharing reconciles every published Issue, one batch per job."""
+	"""Reconcile linked PR progress for every active Issue link, one batch per job."""
 	route = projects.route_for(project=project)
-	if not route or not _shared(route):
+	if not route or not _trackable(route):
 		return
 	if scan:
 		cutoff = add_to_date(now_datetime(), hours=-2)
@@ -294,7 +294,7 @@ def _sync(route: dict, targets: dict | list, *, after: str | None = None, scan: 
 
 def continue_sync(project: str, repository: str, targets: dict, after: str) -> None:
 	route = projects.route_for(project=project)
-	if route and _shared(route) and route["repository"] == repository:
+	if route and _trackable(route) and route["repository"] == repository:
 		_sync(route, targets, after=after)
 
 

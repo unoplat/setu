@@ -181,12 +181,6 @@ def enable_project_sync(
 
 @frappe.whitelist(methods=["POST"])
 @envision_endpoint("admin")
-def set_pr_sharing(project: str, repository: str, enabled: bool) -> ProjectGitHub:
-	return activation.set_pr_sharing(project, repository, enabled)
-
-
-@frappe.whitelist(methods=["POST"])
-@envision_endpoint("admin")
 def disable_project_sync(project: str) -> ProjectGitHub:
 	return activation.disable(project)
 

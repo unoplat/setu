@@ -192,7 +192,6 @@ export interface ProjectGitHub {
   inactive_reason: InactiveReason | null
   inactive_message: string | null
   sync_enabled: boolean
-  share_pr_progress: boolean
   blocker: SyncBlocker | null
   blocker_message: string | null
   activated_on: string | null
@@ -285,7 +284,7 @@ export type IneligibleReason =
   | "cancelled"
   | "no_project"
 
-/** Only progress is shared. Fetch private review data separately with the viewer's token. */
+/** Only PR progress is projected to task readers. Fetch private review data separately with the viewer's token. */
 export interface TaskPull {
   number: number
   url: string
@@ -297,7 +296,6 @@ export interface TaskPull {
 export interface TaskGitHub {
   task: string
   pulls: TaskPull[]
-  sharing_pr_progress: boolean
   tagged: boolean
   eligible: boolean
   ineligible_reason: IneligibleReason | null
@@ -355,6 +353,16 @@ function taskBusy(view: TaskGitHub | undefined): boolean {
   )
 }
 
+function taskTracksPulls(view: TaskGitHub | undefined): boolean {
+  return Boolean(
+    view &&
+    view.link &&
+    isActiveLink(view.link.state) &&
+    view.link.issue_number &&
+    !view.route.blocker
+  )
+}
+
 /** `project` null skips the call, for a closed panel. */
 export function useProjectGitHub(project: string | null) {
   return useFrappeGetQuery<{ message: ProjectGitHub }>(
@@ -408,7 +416,7 @@ export function useTaskGitHub(task: string | null) {
       refetchInterval: (query) =>
         taskBusy(query.state.data?.message)
           ? POLL_MS
-          : query.state.data?.message.sharing_pr_progress
+          : taskTracksPulls(query.state.data?.message)
             ? 60000
             : false,
     }

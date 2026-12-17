@@ -31,7 +31,6 @@ ROUTE_FIELDS = [
 	"project",
 	"repository",
 	"sync_enabled",
-	"share_pr_progress",
 	"activated_on",
 ]
 REPOSITORY_FIELDS = [
@@ -104,10 +103,6 @@ def validate_route_document(doc) -> None:
 	"""The controller's ``validate``. New routes must be usable right now; a
 	saved route is never re-validated against repository access, so losing
 	access leaves it in place with an inactive reason."""
-	if (doc.is_new() and doc.share_pr_progress) or (
-		not doc.is_new() and doc.has_value_changed("share_pr_progress")
-	):
-		frappe.throw(_("Change pull request sharing from Project Settings."), frappe.ValidationError)
 	if doc.is_new() and doc.sync_enabled:
 		frappe.throw(_("Connect the repository first, then turn on sync."), frappe.ValidationError)
 	if (
@@ -216,7 +211,6 @@ def route_for(*, project: str | None = None, repository: str | None = None) -> d
 		"routable": reason is None,
 		"inactive_reason": reason,
 		"sync_enabled": bool(route.sync_enabled),
-		"share_pr_progress": bool(route.share_pr_progress),
 		"activated_on": route.activated_on,
 	}
 
