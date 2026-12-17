@@ -10,12 +10,16 @@ import { RelativeTime } from "@/components/relative-time"
 import { Skeleton } from "@/components/ui/skeleton"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
+  type NeedsYouFilter,
   type NeedsYouGroups,
   type NeedsYouItem,
   type NeedsYouProject,
   type NeedsYouReason,
 } from "@/lib/needs-you"
+import { TASK_TYPE_CLASS, TASK_TYPE_ICON } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
+
+const BugIcon = TASK_TYPE_ICON.Bug
 
 /** A Project header's dots, in the chips' order. */
 const SUMMARY_ORDER: readonly NeedsYouReason[] = [
@@ -23,6 +27,7 @@ const SUMMARY_ORDER: readonly NeedsYouReason[] = [
   "due-soon",
   "review",
   "blocked",
+  "bug",
 ]
 
 /**
@@ -41,7 +46,7 @@ export function NeedsYouList({
   isLoading: boolean
   error: FrappeError | null
   /** The reason chip picked; with none of its rows, a quiet line says so. */
-  reason: NeedsYouReason | "all"
+  reason: NeedsYouFilter
 }) {
   if (isLoading) return <NeedsYouSkeleton />
   if (error) {
@@ -54,7 +59,9 @@ export function NeedsYouList({
   if (groups.total === 0 && reason !== "all") {
     return (
       <p className="py-4 text-compact text-muted-foreground">
-        No {REASON_STYLE[reason].label.toLowerCase()} tasks right now.
+        {reason === "bugs"
+          ? "No open bugs right now."
+          : `No ${REASON_STYLE[reason].label.toLowerCase()} tasks right now.`}
       </p>
     )
   }
@@ -72,8 +79,8 @@ export function NeedsYouList({
             You&apos;re all caught up
           </p>
           <p className="text-compact text-muted-foreground">
-            Nothing overdue, due soon, waiting on your review or blocked. New
-            items show up here first.
+            Nothing overdue, due soon, waiting on your review, blocked or an
+            open bug. New items show up here first.
           </p>
         </div>
       </div>
@@ -147,6 +154,15 @@ function NeedsYouRow({ item }: { item: NeedsYouItem }) {
       >
         <span className="flex min-w-0 grow basis-0 flex-col gap-0.5">
           <span className="text-sm font-medium text-foreground max-md:text-subtitle">
+            {item.type === "Bug" && item.reason !== "bug" ? (
+              <BugIcon
+                aria-label="Bug"
+                className={cn(
+                  "me-1.5 inline size-3.5 align-text-bottom",
+                  TASK_TYPE_CLASS.Bug
+                )}
+              />
+            ) : null}
             {item.title}
           </span>
           <span className="flex min-w-0 items-baseline gap-1.5 text-xs text-muted-foreground max-md:text-compact">
