@@ -60,7 +60,8 @@ def open_pull(task, number: int):
 	# A renamed repository's former path can be taken over by a different repository.
 	if str(pr.base.repo.id) != repository_id:
 		frappe.throw(_("This repository has changed. Refresh the GitHub connection."), frappe.PermissionError)
-	return api, args, pr, reviewer_id
+	# Return github itself: githubkit's REST sub-clients hold only a weakref to it.
+	return github, args, pr, reviewer_id
 
 
 class ReviewComment(BaseModel):
@@ -103,7 +104,8 @@ def get_review(task: str, number: int) -> dict:
 	frappe.local.response_headers.set("Cache-Control", "private, no-store")
 	doc = task_doc(task)
 	try:
-		api, args, pr, reviewer_id = open_pull(doc, number)
+		github, args, pr, reviewer_id = open_pull(doc, number)
+		api = github.rest(client.API_VERSION).pulls
 		files, more_files = pages(api.list_files, args)
 		comments, more_comments = pages(api.list_review_comments, args, comment_page)
 		# File pages address the moving PR, not a pinned commit. Discard a mixed snapshot.
@@ -190,13 +192,14 @@ def submit_review(
 	doc.check_permission("read")
 	payload = review_payload(head, event, body, comments)
 	try:
-		api, args, pr, current_id = open_pull(doc, number)
+		github, args, pr, current_id = open_pull(doc, number)
 		if current_id != reviewer_id:
 			frappe.throw(_("Your GitHub account changed. Reopen the review."), frappe.PermissionError)
 		if pr.state != "open":
 			frappe.throw(_("This pull request is no longer open."))
 		if pr.head.sha != head:
 			frappe.throw(_("New commits were pushed. Review the latest diff before submitting."))
+		api = github.rest(client.API_VERSION).pulls
 		result = client.send(None, True, partial(api.create_review, *args, data=payload))
 	except GitHubError as exc:
 		review_error(exc)
