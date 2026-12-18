@@ -68,6 +68,12 @@ def github_errors(title: str, task: str, failed: str) -> Iterator[None]:
 		frappe.throw(failed)
 
 
+def user_send(writes: bool, call):
+	"""A request with the user's own token. A 401 means that token was refused:
+	retrying it as is can't help, and would resend a write."""
+	return client.send(None, writes, call, retry_unauthorized=False)
+
+
 def open_pull(task, number: int):
 	# Resolve by Task + PR number, not an arbitrary repository supplied by the browser.
 	full_name, repository_id = pulls.resolve(task, number)
@@ -76,7 +82,7 @@ def open_pull(task, number: int):
 	github = client.new_client(TokenAuthStrategy(token))
 	api = github.rest(client.API_VERSION).pulls
 	args = (owner, repo, number)
-	pr = client.parsed(client.send(None, False, partial(api.get, *args)))
+	pr = client.parsed(user_send(False, partial(api.get, *args)))
 	# A renamed repository's former path can be taken over by a different repository.
 	if str(pr.base.repo.id) != repository_id:
 		frappe.throw(_("This repository has changed. Refresh the GitHub connection."), frappe.PermissionError)
@@ -110,7 +116,7 @@ def pages(method, args, parse=client.parsed):
 	"""Bound a single interactive request. Never follow a pagination URL with the user's token."""
 	rows = []
 	for page in range(1, MAX_PAGES + 1):
-		response = client.send(None, False, partial(method, *args, per_page=PAGE_SIZE, page=page))
+		response = user_send(False, partial(method, *args, per_page=PAGE_SIZE, page=page))
 		rows.extend(parse(response))
 		if "next" not in response.raw_response.links:
 			return rows, False
@@ -133,7 +139,7 @@ def get_review(task: str, number: int) -> dict:
 		files, more_files = pages(api.list_files, args)
 		comments, more_comments = pages(api.list_review_comments, args, comment_page)
 		# File pages address the moving PR, not a pinned commit. Discard a mixed snapshot.
-		latest = client.parsed(client.send(None, False, partial(api.get, *args)))
+		latest = client.parsed(user_send(False, partial(api.get, *args)))
 	if latest.head.sha != pr.head.sha or latest.base.sha != pr.base.sha:
 		frappe.throw(_("The pull request changed while loading. Reopen it to see the latest diff."))
 	truncated = more_files or more_comments or len(files) < pr.changed_files
@@ -226,6 +232,6 @@ def submit_review(
 		if pr.head.sha != head:
 			frappe.throw(_("New commits were pushed. Review the latest diff before submitting."))
 		api = github.rest(client.API_VERSION).pulls
-		result = client.send(None, True, partial(api.create_review, *args, data=payload))
+		result = user_send(True, partial(api.create_review, *args, data=payload))
 	# The write succeeded even if GitHub adds fields our pinned schema doesn't know.
 	return {"url": result.json().get("html_url") or pr.html_url}

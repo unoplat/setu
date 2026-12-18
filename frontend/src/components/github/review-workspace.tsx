@@ -24,8 +24,9 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { useGitHubAccount } from "@/lib/github"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
-import type { Draft, Review } from "./pull-review"
+import type { Draft, Pending, Review, Verdict } from "./pull-review"
 import { ReviewDiff, Threads } from "./review-diff"
+import { draftFits } from "./review-lines"
 
 const verdicts = [
   [
@@ -41,12 +42,10 @@ const verdicts = [
   ],
 ] as const
 
-type Verdict = (typeof verdicts)[number][0]
-
 interface WorkspaceProps {
   review: Review
   number: number
-  onDirty: (dirty: boolean) => void
+  pending: Pending
   onDenied: () => void
   onReload: () => void
   onSubmit: (event: Verdict, body: string, comments: Draft[]) => Promise<void>
@@ -70,7 +69,7 @@ function Counts({
 export default function ReviewWorkspace({
   review,
   number,
-  onDirty,
+  pending: draftState,
   onSubmit,
   onDenied,
   onReload,
@@ -80,8 +79,17 @@ export default function ReviewWorkspace({
   const [index, setIndex] = React.useState(0)
   const [filter, setFilter] = React.useState("")
   const [viewed, setViewed] = React.useState(new Set<number>())
-  const [drafts, setDrafts] = React.useState<Draft[]>([])
+  const { drafts, setDrafts } = draftState
   const { files, comments, state } = review
+  // Pending comments kept across a reload whose line left the diff. GitHub
+  // refuses the whole review over one, so they must be removed first.
+  const stale = drafts.filter(
+    (d) =>
+      !draftFits(
+        files.find((f) => f.filename === d.path),
+        d
+      )
+  )
   const file = files[index]
   const editable = state === "open" && review.can_submit
   const pending = drafts.filter((d) => d.path === file?.filename)
@@ -98,8 +106,9 @@ export default function ReviewWorkspace({
       onSubmit={onSubmit}
       onDenied={onDenied}
       onReload={onReload}
-      onDirty={onDirty}
-      drafts={drafts}
+      pending={draftState}
+      stale={stale}
+      onRemove={(draft) => setDrafts((all) => all.filter((d) => d !== draft))}
       onView={(path) => setIndex(files.findIndex((f) => f.filename === path))}
     />
   )
@@ -322,21 +331,23 @@ export default function ReviewWorkspace({
 
 function FinishReview({
   number,
-  drafts,
+  pending: { drafts, summary, setSummary },
+  stale,
   onSubmit,
-  onDirty,
   onDenied,
   onReload,
+  onRemove,
   onView,
 }: Omit<WorkspaceProps, "review"> & {
-  drafts: Draft[]
+  stale: Draft[]
+  onRemove: (draft: Draft) => void
   onView: (path: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
   const login = useGitHubAccount().data?.message.login
   const [error, setError] = React.useState("")
   const form = useAppForm({
-    defaultValues: { body: "", event: "COMMENT" as Verdict },
+    defaultValues: summary,
     onSubmit: async ({ value }) => {
       setError("")
       try {
@@ -359,10 +370,10 @@ function FinishReview({
   const needsBody =
     values.event === "REQUEST_CHANGES" ||
     (values.event === "COMMENT" && !drafts.length)
-  const dirty = !!values.body.trim() || drafts.length > 0
+  // Keep the summary above this session, so a reload doesn't lose it.
   React.useEffect(() => {
-    onDirty(dirty)
-  }, [onDirty, dirty])
+    setSummary({ body: values.body, event: values.event })
+  }, [setSummary, values.body, values.event])
   return (
     <Dialog
       open={open}
@@ -392,7 +403,7 @@ function FinishReview({
           onSubmit={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            if (!error && (!needsBody || values.body.trim()))
+            if (!error && !stale.length && (!needsBody || values.body.trim()))
               void submitOnce(form)
           }}
         >
@@ -468,14 +479,48 @@ function FinishReview({
               </details>
             )}
           </fieldset>
+          {stale.length > 0 && (
+            <div className="grid gap-2 border-t pt-3 text-compact">
+              <p role="alert" className="text-destructive">
+                {stale.length === 1
+                  ? "This pending comment is on a line that's no longer in the diff."
+                  : `These ${stale.length} pending comments are on lines that are no longer in the diff.`}{" "}
+                Copy what you want to keep, then remove{" "}
+                {stale.length === 1 ? "it" : "them"} to submit.
+              </p>
+              {stale.map((d) => (
+                <div
+                  key={`${d.path}:${d.side}:${d.line}`}
+                  className="flex items-start gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-mono text-xs wrap-anywhere text-muted-foreground">
+                      {d.path}:{d.line} ({d.side === "LEFT" ? "old" : "new"})
+                    </p>
+                    <p className="wrap-anywhere whitespace-pre-wrap">
+                      {d.body}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    onClick={() => onRemove(d)}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
           {error && (
             <div className="grid gap-2 text-compact">
               <p role="alert" className="wrap-anywhere text-destructive">
                 {error}
               </p>
               <p>
-                Reload to review the latest commit. Copy anything you want to
-                keep first.
+                Reload to review the latest commit. Your summary and pending
+                comments stay.
               </p>
               <Button
                 type="button"
@@ -484,7 +529,7 @@ function FinishReview({
                 disabled={isSubmitting}
                 onClick={onReload}
               >
-                Discard draft and reload
+                Reload
               </Button>
             </div>
           )}
@@ -500,7 +545,10 @@ function FinishReview({
             <Button
               type="submit"
               disabled={
-                isSubmitting || !!error || (needsBody && !values.body.trim())
+                isSubmitting ||
+                !!error ||
+                stale.length > 0 ||
+                (needsBody && !values.body.trim())
               }
             >
               {isSubmitting ? "Submitting…" : "Submit review to GitHub"}

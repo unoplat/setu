@@ -240,13 +240,20 @@ def graphql_request(
 
 
 def send[T, J](
-	installation_id: str | None, writes: bool, call: Callable[[], Response[T, J]]
+	installation_id: str | None,
+	writes: bool,
+	call: Callable[[], Response[T, J]],
+	*,
+	retry_unauthorized: bool = True,
 ) -> Response[T, J]:
 	"""Send ``call``, honouring and recording the installation's rate limit.
 
 	While GitHub has asked this installation to wait, no request is sent: the
 	caller gets a ``rate_limited`` error with the time to retry. A write is
 	uncertain once it may have reached GitHub.
+
+	A 401 is retried once with fresh App tokens. Pass ``retry_unauthorized=False``
+	for a user's own token: clearing App tokens can't fix it, and a write would be resent.
 	"""
 	until = backoff_until(installation_id) if installation_id else None
 	if until:
@@ -263,7 +270,7 @@ def send[T, J](
 			error = failure(exc, writes)
 			if installation_id and error.rate_limited and error.retry_at:
 				record_backoff(installation_id, error.retry_at)
-			if error.status != 401 or attempt:
+			if error.status != 401 or attempt or not retry_unauthorized:
 				raise error from None
 			clear_tokens()
 			if bounded_until is not None:

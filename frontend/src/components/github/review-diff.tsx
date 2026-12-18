@@ -1,5 +1,5 @@
 import * as React from "react"
-import { processFile, type DiffLineAnnotation } from "@pierre/diffs"
+import type { DiffLineAnnotation } from "@pierre/diffs"
 import { FileDiff } from "@pierre/diffs/react"
 import { MessageSquarePlusIcon } from "lucide-react"
 
@@ -14,32 +14,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { Draft, Review } from "./pull-review"
+import { parseFile } from "./review-lines"
 
 type FileChange = Review["files"][number]
 type Comment = Review["comments"][number]
-
-function parseFile(file: FileChange) {
-  // Render one bounded file at a time, without a global highlighter cache key.
-  if (
-    !file.patch ||
-    file.patch.length > 500_000 ||
-    file.patch.split("\n", 5001).length > 5000
-  )
-    return
-  try {
-    // The API returns hunks, not a whole diff. Never interpolate a Git filename
-    // into a patch header: it may itself contain a newline or hunk marker.
-    const diff = processFile(`--- file\n+++ file\n${file.patch}`, {
-      throwOnError: true,
-    })
-    if (!diff?.hunks.length) return
-    diff.name = file.filename
-    return diff
-  } catch {
-    // GitHub may omit or truncate a large patch. Don't guess line positions.
-    return
-  }
-}
 
 export function Threads({
   comments,

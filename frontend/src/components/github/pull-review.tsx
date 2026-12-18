@@ -64,6 +64,18 @@ export interface Draft {
   body: string
 }
 
+export type Verdict = "COMMENT" | "APPROVE" | "REQUEST_CHANGES"
+
+/** What the reviewer has written. It lives in the dialog, so a reload keeps it. */
+export interface Pending {
+  drafts: Draft[]
+  setDrafts: React.Dispatch<React.SetStateAction<Draft[]>>
+  summary: { body: string; event: Verdict }
+  setSummary: (summary: { body: string; event: Verdict }) => void
+}
+
+const EMPTY_SUMMARY = { body: "", event: "COMMENT" as Verdict }
+
 export function PullReview(props: PullReviewProps) {
   const login = useGitHubAccount().data?.message.login
   return (
@@ -76,14 +88,18 @@ export function PullReview(props: PullReviewProps) {
 
 function ReviewDialog({ task, number, url }: PullReviewProps) {
   const [open, setOpen] = React.useState(false)
-  const [dirty, setDirty] = React.useState(false)
+  const [drafts, setDrafts] = React.useState<Draft[]>([])
+  const [summary, setSummary] = React.useState(EMPTY_SUMMARY)
   const [discard, setDiscard] = React.useState(false)
+  const dirty = drafts.length > 0 || !!summary.body.trim()
+  const pending: Pending = { drafts, setDrafts, summary, setSummary }
   const [version, setVersion] = React.useState(0)
   const viewport = useVisualViewport(open)
   useScope("confirm", open)
 
   function close() {
-    setDirty(false)
+    setDrafts([])
+    setSummary(EMPTY_SUMMARY)
     setDiscard(false)
     setOpen(false)
   }
@@ -147,11 +163,8 @@ function ReviewDialog({ task, number, url }: PullReviewProps) {
               key={version}
               task={task}
               number={number}
-              onDirty={setDirty}
-              onReload={() => {
-                setDirty(false)
-                setVersion((v) => v + 1)
-              }}
+              pending={pending}
+              onReload={() => setVersion((v) => v + 1)}
               onSubmitted={() => {
                 close()
                 toast.success("Review submitted to GitHub.")
@@ -194,13 +207,13 @@ function Loading() {
 function ReviewSession({
   task,
   number,
-  onDirty,
+  pending,
   onReload,
   onSubmitted,
 }: {
   task: string
   number: number
-  onDirty: (dirty: boolean) => void
+  pending: Pending
   onReload: () => void
   onSubmitted: () => void
 }) {
@@ -257,10 +270,9 @@ function ReviewSession({
       key={review.head}
       review={review}
       number={number}
-      onDirty={onDirty}
+      pending={pending}
       onReload={onReload}
       onDenied={() => {
-        onDirty(false)
         setDenied(true)
         setReview(null)
       }}
