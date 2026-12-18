@@ -97,7 +97,7 @@ function ReviewDialog({ task, number, url }: PullReviewProps) {
       }}
     >
       <DialogTrigger
-        render={<Button size="xs" variant="outline" />}
+        render={<Button size="sm" variant="outline" className="ms-auto" />}
         aria-label={`Review pull request #${number}`}
       >
         Review
