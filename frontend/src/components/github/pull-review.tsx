@@ -19,6 +19,8 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useVisualViewport } from "@/hooks/use-visual-viewport"
 import { useScope } from "@/lib/commands"
+import type { FrappeError } from "frappe-react-sdk"
+import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
 import { useGitHubAccount } from "@/lib/github"
 
 const ReviewWorkspace = React.lazy(() => import("./review-workspace"))
@@ -205,6 +207,7 @@ function ReviewSession({
   const { call } = useFrappe()
   const [review, setReview] = React.useState<Review | null>()
   const [denied, setDenied] = React.useState(false)
+  const [loadError, setLoadError] = React.useState("")
   React.useEffect(() => {
     let active = true
     void call
@@ -215,8 +218,19 @@ function ReviewSession({
       .then(({ message }) => {
         if (active) setReview(message ?? null)
       })
-      .catch(() => {
-        if (active) setReview(null)
+      .catch((failure: unknown) => {
+        if (!active) return
+        // The server's reason when it gave one; a refusal without one still
+        // says it is about access, not a broken connection.
+        const error = failure as FrappeError & { _server_messages?: string }
+        setLoadError(
+          error?._server_messages
+            ? frappeErrorMessage(error)
+            : frappeExceptionType(failure) === "PermissionError"
+              ? "You need access to this task and its pull request on GitHub to review it."
+              : ""
+        )
+        setReview(null)
       })
     return () => {
       active = false
@@ -230,7 +244,8 @@ function ReviewSession({
         <p role="alert">
           {denied
             ? "Review not submitted. You need permission to edit this task and review the pull request on GitHub."
-            : "Couldn’t open this review. Check that you can still access the task and repository with your connected GitHub account."}
+            : loadError ||
+              "Couldn’t open this review. Check that you can still access the task and repository with your connected GitHub account."}
         </p>
         <Button variant="outline" onClick={onReload}>
           Try again

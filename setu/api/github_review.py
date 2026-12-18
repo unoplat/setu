@@ -1,5 +1,7 @@
 """Private PR data never enters the installation-backed Task projection or a shared cache."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import partial
 from typing import Literal, Never
 
@@ -11,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from setu.access import envision_endpoint
 from setu.api.task import task_doc
-from setu.github import client, issues, pulls, user_auth
+from setu.github import client, issues, pulls, store, user_auth
 from setu.github.client import GitHubError
 
 PAGE_SIZE = 100
@@ -46,6 +48,24 @@ def review_error(exc: GitHubError) -> Never:
 			)
 		)
 	frappe.throw(_(str(exc)))
+
+
+@contextmanager
+def github_errors(title: str, task: str, failed: str) -> Iterator[None]:
+	"""GitHub failures as the reader's message. Anything unexpected is logged without
+	its locals (they hold the user's token) and reported plainly, never as a bare 500."""
+	try:
+		yield
+	except GitHubError as exc:
+		review_error(exc)
+	except frappe.ValidationError, frappe.PermissionError:
+		# Our own frappe.throw: already a message for the reader.
+		raise
+	except Exception as exc:
+		log = store.log_safe(exc, title, "Task", task)
+		if log:
+			failed += " " + _("If it keeps happening, ask an admin to check Error Log {0}.").format(log)
+		frappe.throw(failed)
 
 
 def open_pull(task, number: int):
@@ -103,15 +123,17 @@ def get_review(task: str, number: int) -> dict:
 	"""Ask GitHub as this user on every open, including for previously seen files."""
 	frappe.local.response_headers.set("Cache-Control", "private, no-store")
 	doc = task_doc(task)
-	try:
+	with github_errors(
+		"GitHub review could not be opened",
+		doc.name,
+		_("Envision couldn't load this review from GitHub. Try again."),
+	):
 		github, args, pr, reviewer_id = open_pull(doc, number)
 		api = github.rest(client.API_VERSION).pulls
 		files, more_files = pages(api.list_files, args)
 		comments, more_comments = pages(api.list_review_comments, args, comment_page)
 		# File pages address the moving PR, not a pinned commit. Discard a mixed snapshot.
 		latest = client.parsed(client.send(None, False, partial(api.get, *args)))
-	except GitHubError as exc:
-		review_error(exc)
 	if latest.head.sha != pr.head.sha or latest.base.sha != pr.base.sha:
 		frappe.throw(_("The pull request changed while loading. Reopen it to see the latest diff."))
 	truncated = more_files or more_comments or len(files) < pr.changed_files
@@ -191,7 +213,11 @@ def submit_review(
 	doc = task_doc(task, "write")
 	doc.check_permission("read")
 	payload = review_payload(head, event, body, comments)
-	try:
+	with github_errors(
+		"GitHub review could not be submitted",
+		doc.name,
+		_("Envision couldn't confirm your review. Check the pull request on GitHub before submitting again."),
+	):
 		github, args, pr, current_id = open_pull(doc, number)
 		if current_id != reviewer_id:
 			frappe.throw(_("Your GitHub account changed. Reopen the review."), frappe.PermissionError)
@@ -201,7 +227,5 @@ def submit_review(
 			frappe.throw(_("New commits were pushed. Review the latest diff before submitting."))
 		api = github.rest(client.API_VERSION).pulls
 		result = client.send(None, True, partial(api.create_review, *args, data=payload))
-	except GitHubError as exc:
-		review_error(exc)
 	# The write succeeded even if GitHub adds fields our pinned schema doesn't know.
 	return {"url": result.json().get("html_url") or pr.html_url}
