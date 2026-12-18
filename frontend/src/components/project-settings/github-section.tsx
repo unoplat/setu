@@ -53,7 +53,7 @@ import {
 // sync on after the warnings, turns it off, retries or disconnects. Connecting
 // never turns sync on, and nothing here changes a Task's repository.
 
-type ProjectAction = "disable" | "retry" | "sharing"
+type ProjectAction = "disable" | "retry"
 
 const IMPORT_TEXT: Record<ActivationImportState, string> = {
   Queued: "Existing Issues: waiting to import.",
@@ -290,21 +290,17 @@ function ConnectedRepository({
   const disconnect = useFrappePost<{ message: ProjectGitHub }>(
     "setu.api.github.disconnect_project_repository"
   )
-  const sharing = useServerAction<{ message: ProjectGitHub }>(
-    "setu.api.github.set_pr_sharing"
-  )
-  const actions = { disable, retry, sharing }
+  const actions = { disable, retry }
   const [dialog, setDialog] = React.useState<"enable" | "disconnect" | null>(
     null
   )
-  const busy = disable.loading || retry.loading || sharing.loading
+  const busy = disable.loading || retry.loading
   // Only the latest action's refusal shows, under the buttons.
-  const actionError = disable.error ?? retry.error ?? sharing.error
+  const actionError = disable.error ?? retry.error
 
   function clearErrors() {
     disable.clearError()
     retry.clearError()
-    sharing.clearError()
   }
 
   /** One action at a time. */
@@ -312,13 +308,7 @@ function ConnectedRepository({
     if (busy) return
     clearErrors()
     void actions[action].run(
-      action === "sharing"
-        ? {
-            project,
-            repository: view.repository?.id,
-            enabled: !view.share_pr_progress,
-          }
-        : { project },
+      { project },
       {
         onSuccess: async (response) => {
           await onChange(response.message)
@@ -395,43 +385,6 @@ function ConnectedRepository({
           </p>
         ) : null}
       </div>
-
-      {view.can_manage && view.sync_enabled ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-48 flex-1">
-            <h3 className="text-sm font-medium">Pull request progress</h3>
-            <p
-              className="text-compact leading-5 text-muted-foreground"
-              id="pr-sharing-description"
-            >
-              Share PR numbers, links, states and check results with everyone
-              who can read a linked task, even without GitHub access. Code and
-              reviews stay private.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-describedby="pr-sharing-description"
-            disabled={busy || (!view.share_pr_progress && Boolean(problem))}
-            onClick={() =>
-              act(
-                "sharing",
-                view.share_pr_progress
-                  ? "Stopped sharing PR progress"
-                  : "Sharing PR progress"
-              )
-            }
-          >
-            {sharing.loading
-              ? "Saving…"
-              : view.share_pr_progress
-                ? "Stop sharing"
-                : "Share PR progress"}
-          </Button>
-        </div>
-      ) : null}
 
       {view.can_manage && view.last_error ? (
         <p role="alert" className="text-sm leading-5 text-destructive">

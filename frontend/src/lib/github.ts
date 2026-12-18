@@ -1,5 +1,7 @@
+import { useEffect } from "react"
+
 import { useCurrentUser } from "@/lib/auth"
-import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
 type GitHubAccountStatus = {
@@ -192,7 +194,6 @@ export interface ProjectGitHub {
   inactive_reason: InactiveReason | null
   inactive_message: string | null
   sync_enabled: boolean
-  share_pr_progress: boolean
   blocker: SyncBlocker | null
   blocker_message: string | null
   activated_on: string | null
@@ -285,7 +286,7 @@ export type IneligibleReason =
   | "cancelled"
   | "no_project"
 
-/** Only progress is shared. Fetch private review data separately with the viewer's token. */
+/** Only PR progress is projected to task readers. Fetch private review data separately with the viewer's token. */
 export interface TaskPull {
   number: number
   url: string
@@ -297,7 +298,6 @@ export interface TaskPull {
 export interface TaskGitHub {
   task: string
   pulls: TaskPull[]
-  sharing_pr_progress: boolean
   tagged: boolean
   eligible: boolean
   ineligible_reason: IneligibleReason | null
@@ -318,6 +318,9 @@ export interface TaskGitHub {
 }
 
 const POLL_MS = 5_000
+
+/** Realtime wakeup when linked PR progress changes (setu/github/pulls.py). */
+export const PULL_PROGRESS_EVENT = "envision_task_pull_progress"
 
 export function projectGitHubKey(project: string) {
   return queryKeys.github.project(project)
@@ -352,6 +355,20 @@ function projectBusy(view: ProjectGitHub | undefined): boolean {
 function taskBusy(view: TaskGitHub | undefined): boolean {
   return Boolean(
     view && (view.waiting_reason === "publishing" || view.link?.pending)
+  )
+}
+
+function taskPullChecksRunning(view: TaskGitHub | undefined): boolean {
+  return Boolean(view?.pulls.some((pull) => pull.checks === "pending"))
+}
+
+function taskTracksPulls(view: TaskGitHub | undefined): boolean {
+  return Boolean(
+    view &&
+    view.link &&
+    isActiveLink(view.link.state) &&
+    view.link.issue_number &&
+    !view.route.blocker
   )
 }
 
@@ -406,13 +423,43 @@ export function useTaskGitHub(task: string | null) {
     {
       enabled: task !== null,
       refetchInterval: (query) =>
-        taskBusy(query.state.data?.message)
+        taskBusy(query.state.data?.message) ||
+        taskPullChecksRunning(query.state.data?.message)
           ? POLL_MS
-          : query.state.data?.message.sharing_pr_progress
-            ? 60000
+          : taskTracksPulls(query.state.data?.message)
+            ? 60_000
             : false,
     }
   )
+}
+
+/**
+ * Wake the open Task's GitHub panel as soon as a webhook updates pull progress
+ * (setu/github/pulls.py). Relies on useActivityRealtime's Task doc_subscribe
+ * room on the same page, so this listener does not emit doc_unsubscribe.
+ */
+export function useTaskPullProgressRealtime(
+  task: string | null,
+  refresh: () => Promise<unknown>
+) {
+  const { socket } = useFrappe()
+  useEffect(() => {
+    if (!socket || !task) return
+
+    const onProgress = (event: { task?: string }) => {
+      if (event?.task === task) void refresh().catch(() => {})
+    }
+    const onReconnect = () => {
+      void refresh().catch(() => {})
+    }
+
+    socket.on(PULL_PROGRESS_EVENT, onProgress)
+    socket.on("connect", onReconnect)
+    return () => {
+      socket.off(PULL_PROGRESS_EVENT, onProgress)
+      socket.off("connect", onReconnect)
+    }
+  }, [socket, task, refresh])
 }
 
 /** Every state but the two marks (links.publishing); a parent in one carries

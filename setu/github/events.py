@@ -45,6 +45,12 @@ MAX_ATTEMPTS = 5
 LIFECYCLE_EVENTS = frozenset({"installation", "installation_repositories"})
 ISSUE_EVENTS = frozenset({delta.ISSUE_EVENT, delta.SUB_ISSUE_EVENT, delta.COMMENT_EVENT})
 PROGRESS_EVENTS = connection.PROGRESS_EVENTS
+ACTIVE_PROGRESS_ACTIONS = {
+	"check_run": frozenset({"created", "in_progress", "rerequested"}),
+	"check_suite": frozenset({"requested", "rerequested"}),
+	"workflow_job": frozenset({"queued", "in_progress", "waiting"}),
+	"workflow_run": frozenset({"requested", "in_progress"}),
+}
 NUMERIC_ID = re.compile(r"\d{1,30}")
 
 
@@ -131,14 +137,33 @@ def receive_progress_event(
 	if not result.get("duplicate"):
 		frappe.enqueue(
 			"setu.github.pulls.refresh",
-			queue="long",
 			enqueue_after_commit=True,
 			repository=repository_id,
 			installation_id=installation_id,
 			pull_id=hint if event == "pull_request" else None,
 			sha=hint if event != "pull_request" else None,
+			pull_numbers=_pull_numbers(detail) if event != "pull_request" else None,
+			expect_pending=_expects_pending(event, action, payload),
 		)
 	return result
+
+
+def _pull_numbers(detail: dict[str, JSONValue]) -> list[int]:
+	raw = detail.get("pull_requests")
+	if not isinstance(raw, list):
+		return []
+	numbers: list[int] = []
+	for item in raw[:20]:
+		pr_number = number(item.get("number")) if isinstance(item, dict) else None
+		if pr_number and pr_number not in numbers:
+			numbers.append(pr_number)
+	return numbers
+
+
+def _expects_pending(event: str, action: str, payload: dict[str, JSONValue]) -> bool:
+	if event == "status":
+		return payload.get("state") == "pending"
+	return action in ACTIVE_PROGRESS_ACTIONS.get(event, ())
 
 
 def store_receipt(

@@ -4,10 +4,12 @@ import {
   CheckIcon,
   CircleAlertIcon,
   ClockIcon,
+  ExternalLinkIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
+  Loader2Icon,
   RefreshCwIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -31,6 +33,7 @@ import {
   taskGitHubKey,
   useGitHubAccount,
   useTaskGitHub,
+  useTaskPullProgressRealtime,
   type LinkState,
   type TaskGitHub,
   type TaskLink,
@@ -78,6 +81,11 @@ export function TaskGitHubPanel({
   const revalidate = useInvalidate()
   const { data, error, isLoading, refetch } = useTaskGitHub(task)
   const view = data?.message
+  const refreshGitHub = React.useCallback(
+    () => revalidate(taskGitHubKey(task)),
+    [revalidate, task]
+  )
+  useTaskPullProgressRealtime(task, refreshGitHub)
 
   const retry = useServerAction<{ message: TaskGitHub }>(
     "setu.api.github.retry_task_sync"
@@ -230,10 +238,18 @@ export function TaskGitHubPanel({
 }
 
 const PR_STATES = {
-  open: { label: "Open", icon: GitPullRequestIcon },
-  draft: { label: "Draft", icon: GitPullRequestDraftIcon },
-  closed: { label: "Closed", icon: GitPullRequestClosedIcon },
-  merged: { label: "Merged", icon: GitMergeIcon },
+  open: { label: "Open", icon: GitPullRequestIcon, tone: "text-success" },
+  draft: {
+    label: "Draft",
+    icon: GitPullRequestDraftIcon,
+    tone: "text-muted-foreground",
+  },
+  closed: {
+    label: "Closed",
+    icon: GitPullRequestClosedIcon,
+    tone: "text-destructive",
+  },
+  merged: { label: "Merged", icon: GitMergeIcon, tone: "text-info" },
 }
 
 const PullReview = React.lazy(async () => ({
@@ -248,37 +264,60 @@ function PullRequests({ task, pulls }: { task: string; pulls: TaskPull[] }) {
         {pulls.length === 1 ? "Pull request" : "Pull requests"}
       </h3>
       {pulls.map((pull) => {
-        const { label, icon: Icon } = PR_STATES[pull.state]
+        const { label, icon: Icon, tone } = PR_STATES[pull.state]
         return (
-          <div key={pull.number} className="flex flex-wrap items-center gap-2">
-            <a
-              href={pull.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Open pull request #${pull.number} on GitHub`}
-              className="inline-flex items-center gap-1.5 text-sm font-medium hover:underline focus-visible:underline"
-            >
-              <Icon aria-hidden="true" className="size-4" />#{pull.number}
-            </a>
-            <StatusBadge>{label}</StatusBadge>
-            {account?.connected ? (
-              <React.Suspense fallback={null}>
-                <PullReview task={task} number={pull.number} url={pull.url} />
-              </React.Suspense>
-            ) : null}
+          <div key={pull.number} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <a
+                href={pull.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`${label} pull request`}
+                aria-label={`Open ${label.toLowerCase()} pull request #${pull.number} on GitHub`}
+                className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:underline"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={cn("size-4 shrink-0", tone)}
+                />
+                #{pull.number}
+                <ExternalLinkIcon
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-muted-foreground"
+                />
+              </a>
+              {account?.connected ? (
+                <React.Suspense fallback={null}>
+                  <PullReview task={task} number={pull.number} url={pull.url} />
+                </React.Suspense>
+              ) : null}
+            </div>
             {pull.checks ? (
               <span
-                className={cn("basis-full text-xs", {
+                className={cn("inline-flex items-center gap-1 text-xs", {
                   "text-muted-foreground": pull.checks === "pending",
                   "text-success": pull.checks === "success",
                   "text-destructive": pull.checks === "failure",
                 })}
               >
+                {pull.checks === "pending" ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="size-3 shrink-0 animate-spin"
+                  />
+                ) : pull.checks === "success" ? (
+                  <CheckIcon aria-hidden="true" className="size-3 shrink-0" />
+                ) : (
+                  <CircleAlertIcon
+                    aria-hidden="true"
+                    className="size-3 shrink-0"
+                  />
+                )}
                 {
                   {
                     success: "Checks passed",
                     failure: "Checks failed",
-                    pending: "Checks pending",
+                    pending: "Checks running",
                   }[pull.checks]
                 }
               </span>

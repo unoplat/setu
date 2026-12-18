@@ -116,7 +116,6 @@ class ProjectGitHub(TypedDict):
 	inactive_reason: str | None
 	inactive_message: str | None
 	sync_enabled: bool
-	share_pr_progress: bool
 	blocker: str | None
 	blocker_message: str | None
 	activated_on: str | None
@@ -297,35 +296,6 @@ def record_activation(route_name: str) -> None:
 	doc.save(ignore_permissions=True)
 
 
-def set_pr_sharing(project: str, repository: str, enabled: bool) -> ProjectGitHub:
-	"""Bind consent to the repository the manager actually saw, never a replacement."""
-	projects.require_route_permission(project)
-	with connection.connection_lock():
-		try:
-			row = frappe.db.get_value(
-				connection.PROJECT_ROUTE,
-				{"project": project, "repository": repository},
-				["name", "sync_enabled", "share_pr_progress"],
-				as_dict=True,
-				for_update=True,
-			)
-			if not row or not row.sync_enabled:
-				frappe.throw(_("Refresh Project Settings and check that GitHub sync is on."))
-			if enabled and projects.sync_blocker(projects.route_for(project=project)):
-				frappe.throw(_("Restore the project's GitHub connection before sharing pull requests."))
-			if bool(row.share_pr_progress) != enabled:
-				frappe.db.set_value(connection.PROJECT_ROUTE, row.name, "share_pr_progress", int(enabled))
-				if enabled:
-					frappe.enqueue(
-						"setu.github.pulls.backfill", project=project, queue="long", enqueue_after_commit=True
-					)
-			frappe.db.commit()
-		except Exception:
-			frappe.db.rollback()
-			raise
-	return project_view(project)
-
-
 def disable(project: str) -> ProjectGitHub:
 	"""Turn sync off. Runs its own transaction under the connection lock."""
 	projects.require_route_permission(project)
@@ -361,6 +331,26 @@ def enqueue_import_committed(project: str) -> None:
 		frappe.logger("envision.github").warning("GitHub import queue unavailable; recovery will retry.")
 
 
+def enqueue_pull_backfill(project: str) -> None:
+	"""Reconcile PR progress for linked Issues once the activation import commits."""
+	frappe.db.after_commit.add(partial(enqueue_pull_backfill_committed, project))
+
+
+def enqueue_pull_backfill_committed(project: str) -> None:
+	try:
+		frappe.enqueue(
+			"setu.github.pulls.backfill",
+			project=project,
+			queue="long",
+			job_id=f"github-pulls-backfill-{project}",
+			deduplicate=True,
+		)
+	except Exception:
+		frappe.logger("envision.github").warning(
+			"GitHub pull backfill queue unavailable; scheduled reconciliation will retry."
+		)
+
+
 def run_import(project: str) -> None:
 	"""The turn-on job. Each step can run again, so anything that stops it resumes: the
 	5-minute scan enqueues a Queued or Failed import, or a Running one gone stale. A rate
@@ -380,6 +370,7 @@ def run_import(project: str) -> None:
 		if import_pages(route):
 			publish_waiting(route)
 			set_progress(name, {"activation_import_state": DONE, "last_error": None})
+			enqueue_pull_backfill(project)
 			frappe.db.commit()
 	except JobTimeoutException:
 		stop_import(name, QUEUED, None)
@@ -737,7 +728,6 @@ def project_view(project: str) -> ProjectGitHub:
 		"inactive_reason": reason,
 		"inactive_message": projects.inactive_message(reason) if reason else None,
 		"sync_enabled": base["sync_enabled"],
-		"share_pr_progress": bool(route and route["share_pr_progress"]),
 		"blocker": blocker,
 		"blocker_message": projects.inactive_message(blocker) if blocker else None,
 		"activated_on": clock.site_iso(route["activated_on"]) if route else None,

@@ -19,6 +19,8 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { useVisualViewport } from "@/hooks/use-visual-viewport"
 import { useScope } from "@/lib/commands"
+import type { FrappeError } from "frappe-react-sdk"
+import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
 import { useGitHubAccount } from "@/lib/github"
 
 const ReviewWorkspace = React.lazy(() => import("./review-workspace"))
@@ -62,6 +64,18 @@ export interface Draft {
   body: string
 }
 
+export type Verdict = "COMMENT" | "APPROVE" | "REQUEST_CHANGES"
+
+/** What the reviewer has written. It lives in the dialog, so a reload keeps it. */
+export interface Pending {
+  drafts: Draft[]
+  setDrafts: React.Dispatch<React.SetStateAction<Draft[]>>
+  summary: { body: string; event: Verdict }
+  setSummary: (summary: { body: string; event: Verdict }) => void
+}
+
+const EMPTY_SUMMARY = { body: "", event: "COMMENT" as Verdict }
+
 export function PullReview(props: PullReviewProps) {
   const login = useGitHubAccount().data?.message.login
   return (
@@ -74,14 +88,18 @@ export function PullReview(props: PullReviewProps) {
 
 function ReviewDialog({ task, number, url }: PullReviewProps) {
   const [open, setOpen] = React.useState(false)
-  const [dirty, setDirty] = React.useState(false)
+  const [drafts, setDrafts] = React.useState<Draft[]>([])
+  const [summary, setSummary] = React.useState(EMPTY_SUMMARY)
   const [discard, setDiscard] = React.useState(false)
+  const dirty = drafts.length > 0 || !!summary.body.trim()
+  const pending: Pending = { drafts, setDrafts, summary, setSummary }
   const [version, setVersion] = React.useState(0)
   const viewport = useVisualViewport(open)
   useScope("confirm", open)
 
   function close() {
-    setDirty(false)
+    setDrafts([])
+    setSummary(EMPTY_SUMMARY)
     setDiscard(false)
     setOpen(false)
   }
@@ -97,7 +115,7 @@ function ReviewDialog({ task, number, url }: PullReviewProps) {
       }}
     >
       <DialogTrigger
-        render={<Button size="xs" variant="outline" />}
+        render={<Button size="sm" variant="outline" className="ms-auto" />}
         aria-label={`Review pull request #${number}`}
       >
         Review
@@ -145,11 +163,8 @@ function ReviewDialog({ task, number, url }: PullReviewProps) {
               key={version}
               task={task}
               number={number}
-              onDirty={setDirty}
-              onReload={() => {
-                setDirty(false)
-                setVersion((v) => v + 1)
-              }}
+              pending={pending}
+              onReload={() => setVersion((v) => v + 1)}
               onSubmitted={() => {
                 close()
                 toast.success("Review submitted to GitHub.")
@@ -192,19 +207,20 @@ function Loading() {
 function ReviewSession({
   task,
   number,
-  onDirty,
+  pending,
   onReload,
   onSubmitted,
 }: {
   task: string
   number: number
-  onDirty: (dirty: boolean) => void
+  pending: Pending
   onReload: () => void
   onSubmitted: () => void
 }) {
   const { call } = useFrappe()
   const [review, setReview] = React.useState<Review | null>()
   const [denied, setDenied] = React.useState(false)
+  const [loadError, setLoadError] = React.useState("")
   React.useEffect(() => {
     let active = true
     void call
@@ -215,8 +231,19 @@ function ReviewSession({
       .then(({ message }) => {
         if (active) setReview(message ?? null)
       })
-      .catch(() => {
-        if (active) setReview(null)
+      .catch((failure: unknown) => {
+        if (!active) return
+        // The server's reason when it gave one; a refusal without one still
+        // says it is about access, not a broken connection.
+        const error = failure as FrappeError & { _server_messages?: string }
+        setLoadError(
+          error?._server_messages
+            ? frappeErrorMessage(error)
+            : frappeExceptionType(failure) === "PermissionError"
+              ? "You need access to this task and its pull request on GitHub to review it."
+              : ""
+        )
+        setReview(null)
       })
     return () => {
       active = false
@@ -230,7 +257,8 @@ function ReviewSession({
         <p role="alert">
           {denied
             ? "Review not submitted. You need permission to edit this task and review the pull request on GitHub."
-            : "Couldn’t open this review. Check that you can still access the task and repository with your connected GitHub account."}
+            : loadError ||
+              "Couldn’t open this review. Check that you can still access the task and repository with your connected GitHub account."}
         </p>
         <Button variant="outline" onClick={onReload}>
           Try again
@@ -242,12 +270,36 @@ function ReviewSession({
       key={review.head}
       review={review}
       number={number}
-      onDirty={onDirty}
+      pending={pending}
       onReload={onReload}
       onDenied={() => {
-        onDirty(false)
         setDenied(true)
         setReview(null)
+      }}
+      onReply={async (rootId, body) => {
+        try {
+          const { message } = await call.post<{
+            message: Review["comments"][number]
+          }>("setu.api.github_review.reply_to_thread", {
+            task,
+            number,
+            reviewer_id: review.reviewer_id,
+            comment_id: rootId,
+            body,
+          })
+          // Show it in its thread now; the next reload reads it from GitHub.
+          if (message?.id)
+            setReview((current) =>
+              current
+                ? { ...current, comments: [...current.comments, message] }
+                : current
+            )
+        } catch (failure) {
+          const error = failure as FrappeError & { _server_messages?: string }
+          return error?._server_messages
+            ? frappeErrorMessage(error)
+            : "Couldn’t confirm your reply. Check GitHub before replying again."
+        }
       }}
       onSubmit={async (event, body, comments) => {
         const result = await call.post<{ message: { url: string } }>(
