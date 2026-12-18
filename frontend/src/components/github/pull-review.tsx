@@ -276,6 +276,31 @@ function ReviewSession({
         setDenied(true)
         setReview(null)
       }}
+      onReply={async (rootId, body) => {
+        try {
+          const { message } = await call.post<{
+            message: Review["comments"][number]
+          }>("setu.api.github_review.reply_to_thread", {
+            task,
+            number,
+            reviewer_id: review.reviewer_id,
+            comment_id: rootId,
+            body,
+          })
+          // Show it in its thread now; the next reload reads it from GitHub.
+          if (message?.id)
+            setReview((current) =>
+              current
+                ? { ...current, comments: [...current.comments, message] }
+                : current
+            )
+        } catch (failure) {
+          const error = failure as FrappeError & { _server_messages?: string }
+          return error?._server_messages
+            ? frappeErrorMessage(error)
+            : "Couldn’t confirm your reply. Check GitHub before replying again."
+        }
+      }}
       onSubmit={async (event, body, comments) => {
         const result = await call.post<{ message: { url: string } }>(
           "setu.api.github_review.submit_review",

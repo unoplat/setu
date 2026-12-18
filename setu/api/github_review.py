@@ -105,6 +105,17 @@ class ReviewComment(BaseModel):
 COMMENTS = TypeAdapter(list[ReviewComment])
 
 
+class ThreadRoot(ReviewComment):
+	pull_request_url: str
+
+
+def thread_root(response) -> ThreadRoot:
+	try:
+		return ThreadRoot.model_validate_json(response.raw_response.content)
+	except ValidationError:
+		raise GitHubError(client.INVALID) from None
+
+
 def comment_page(response) -> list[ReviewComment]:
 	try:
 		return COMMENTS.validate_json(response.raw_response.content)
@@ -235,3 +246,48 @@ def submit_review(
 		result = user_send(True, partial(api.create_review, *args, data=payload))
 	# The write succeeded even if GitHub adds fields our pinned schema doesn't know.
 	return {"url": result.json().get("html_url") or pr.html_url}
+
+
+@frappe.whitelist(methods=["POST"])
+@envision_endpoint("user")
+def reply_to_thread(task: str, number: int, reviewer_id: str, comment_id: int, body: str) -> dict:
+	"""Reply to a review thread now, as this user, outside any review (as github.com's
+	"Reply" box does). GitHub threads replies under the thread's first comment only."""
+	doc = task_doc(task, "write")
+	doc.check_permission("read")
+	if not isinstance(body, str) or not body.strip():
+		frappe.throw(_("Enter a reply."))
+	if len(body) > 65536:
+		frappe.throw(_("The reply is too long."))
+	comment_id = int(comment_id)
+	with github_errors(
+		"GitHub review reply could not be posted",
+		doc.name,
+		_("Envision couldn't confirm your reply. Check the pull request on GitHub before replying again."),
+	):
+		github, args, pr, current_id = open_pull(doc, number)
+		if current_id != reviewer_id:
+			frappe.throw(_("Your GitHub account changed. Reopen the review."), frappe.PermissionError)
+		if pr.locked:
+			frappe.throw(_("This conversation is locked on GitHub."))
+		api = github.rest(client.API_VERSION).pulls
+		# The comment must start a thread on this pull request, not be a reply or
+		# belong to another one: GitHub answers a reply-to-a-reply with a 404.
+		# Outdated comments have null lines, which githubkit's model refuses: read our own.
+		root = thread_root(user_send(False, partial(api.get_review_comment, args[0], args[1], comment_id)))
+		if root.in_reply_to_id or not root.pull_request_url.endswith(f"/pulls/{args[2]}"):
+			frappe.throw(_("Reply to the first comment of a thread on this pull request."))
+		result = user_send(
+			True,
+			partial(api.create_reply_for_review_comment, *args, comment_id, data={"body": body.strip()}),
+		)
+	reply = result.json()
+	return {
+		"id": reply.get("id"),
+		"path": reply.get("path") or root.path,
+		"line": reply.get("line") or None,
+		"side": reply.get("side") or None,
+		"body": reply.get("body") or body.strip(),
+		"author": (reply.get("user") or {}).get("login") or "ghost",
+		"in_reply_to_id": comment_id,
+	}

@@ -1,7 +1,7 @@
 import * as React from "react"
 import type { DiffLineAnnotation } from "@pierre/diffs"
 import { FileDiff } from "@pierre/diffs/react"
-import { MessageSquarePlusIcon } from "lucide-react"
+import { MessageSquarePlusIcon, ReplyIcon } from "lucide-react"
 
 import { useTheme } from "@/components/theme-provider"
 import { Button } from "@/components/ui/button"
@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { Draft, Review } from "./pull-review"
-import { parseFile } from "./review-lines"
+import { parseFile, ReplyContext } from "./review-lines"
 
 type FileChange = Review["files"][number]
 type Comment = Review["comments"][number]
@@ -43,7 +43,7 @@ export function Threads({
               {thread[0].path}
               {thread[0].line
                 ? `:${thread[0].line} (${thread[0].side === "LEFT" ? "old" : "new"})`
-                : ""}
+                : " (outdated)"}
             </p>
           )}
           {thread.map((c) => (
@@ -52,9 +52,98 @@ export function Threads({
               <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
             </div>
           ))}
+          {/* Only a thread whose first comment is loaded can take a reply. */}
+          {!thread[0].in_reply_to_id && <ReplyBox rootId={id} />}
         </div>
       ))}
     </div>
+  )
+}
+
+function ReplyBox({ rootId }: { rootId: number }) {
+  const reply = React.useContext(ReplyContext)
+  const [open, setOpen] = React.useState(false)
+  const [body, setBody] = React.useState("")
+  const [sending, setSending] = React.useState(false)
+  const [error, setError] = React.useState("")
+  if (!reply) return null
+  if (!open)
+    return (
+      <Button
+        size="xs"
+        variant="ghost"
+        className="-ms-2"
+        onClick={() => setOpen(true)}
+      >
+        <ReplyIcon /> Reply
+      </Button>
+    )
+  async function send() {
+    if (sending || !reply) return
+    if (!body.trim()) return setError("Enter a reply.")
+    setSending(true)
+    setError("")
+    const failure = await reply(rootId, body.trim())
+    setSending(false)
+    if (failure) return setError(failure)
+    setBody("")
+    setOpen(false)
+  }
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        void send()
+      }}
+    >
+      <Textarea
+        autoFocus
+        required
+        maxLength={65536}
+        disabled={sending}
+        placeholder="Write a reply…"
+        aria-label="Reply"
+        className="min-h-16"
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey))
+            e.currentTarget.form?.requestSubmit()
+          if (e.key === "Escape" && !body.trim()) {
+            e.stopPropagation()
+            setOpen(false)
+          }
+        }}
+      />
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Replies post to GitHub right away, outside your review.
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={sending}
+          onClick={() => {
+            setOpen(false)
+            setBody("")
+            setError("")
+          }}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={sending || !body.trim()}>
+          {sending ? "Replying…" : "Reply"}
+        </Button>
+      </div>
+    </form>
   )
 }
 

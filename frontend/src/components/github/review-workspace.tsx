@@ -26,7 +26,7 @@ import { useGitHubAccount } from "@/lib/github"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
 import type { Draft, Pending, Review, Verdict } from "./pull-review"
 import { ReviewDiff, Threads } from "./review-diff"
-import { draftFits } from "./review-lines"
+import { draftFits, ReplyContext } from "./review-lines"
 
 const verdicts = [
   [
@@ -48,6 +48,7 @@ interface WorkspaceProps {
   pending: Pending
   onDenied: () => void
   onReload: () => void
+  onReply: (rootId: number, body: string) => Promise<string | undefined>
   onSubmit: (event: Verdict, body: string, comments: Draft[]) => Promise<void>
 }
 
@@ -73,6 +74,7 @@ export default function ReviewWorkspace({
   onSubmit,
   onDenied,
   onReload,
+  onReply,
 }: WorkspaceProps) {
   const mobile = useIsMobile()
   const [split, setSplit] = React.useState(true)
@@ -114,7 +116,7 @@ export default function ReviewWorkspace({
   )
 
   return (
-    <>
+    <ReplyContext value={editable ? onReply : null}>
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 md:px-6 md:pt-5">
         <div className="min-w-0">
           <h2
@@ -325,7 +327,7 @@ export default function ReviewWorkspace({
           )}
         </div>
       </footer>
-    </>
+    </ReplyContext>
   )
 }
 
@@ -338,7 +340,7 @@ function FinishReview({
   onReload,
   onRemove,
   onView,
-}: Omit<WorkspaceProps, "review"> & {
+}: Omit<WorkspaceProps, "review" | "onReply"> & {
   stale: Draft[]
   onRemove: (draft: Draft) => void
   onView: (path: string) => void
