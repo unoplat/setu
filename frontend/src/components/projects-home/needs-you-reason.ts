@@ -1,5 +1,6 @@
 import {
   BanIcon,
+  BugIcon,
   CalendarIcon,
   ClockIcon,
   EyeIcon,
@@ -36,5 +37,11 @@ export const REASON_STYLE: Record<
     icon: BanIcon,
     text: "text-reason-blocked",
     color: "var(--reason-blocked)",
+  },
+  bug: {
+    label: "Bug",
+    icon: BugIcon,
+    text: "text-destructive",
+    color: "var(--destructive)",
   },
 }

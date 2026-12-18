@@ -2,7 +2,7 @@ import * as React from "react"
 import { differenceInCalendarDays, parseISO } from "date-fns"
 
 import { useInbox, type InboxItem } from "@/lib/inbox"
-import { useMyTasks, type MyTask } from "@/lib/tasks"
+import { taskTypeOf, useMyTasks, type MyTask, type TaskType } from "@/lib/tasks"
 import { todayIso } from "@/lib/todos"
 
 /**
@@ -19,9 +19,18 @@ const DUE_SOON_DAYS = 7
 /** The Status of a Task waiting on a review. */
 const REVIEW_STATUS = "Pending Review"
 
-export type NeedsYouReason = "overdue" | "due-soon" | "review" | "blocked"
+/**
+ * Why a row is there. "bug" is an open Bug with no other reason: every open
+ * Bug assigned to the user needs them, late or not.
+ */
+export type NeedsYouReason =
+  | "overdue"
+  | "due-soon"
+  | "review"
+  | "blocked"
+  | "bug"
 
-/** The chips' order. */
+/** The reason chips' order; the Bugs chip follows them (by type, not reason). */
 export const NEEDS_YOU_REASONS: readonly NeedsYouReason[] = [
   "overdue",
   "due-soon",
@@ -35,6 +44,7 @@ const ROW_ORDER: Record<NeedsYouReason, number> = {
   overdue: 1,
   review: 2,
   "due-soon": 3,
+  bug: 4,
 }
 
 /** How urgent a Project with such a row is; lower first. */
@@ -43,6 +53,7 @@ const PROJECT_URGENCY: Record<NeedsYouReason, number> = {
   blocked: 1,
   review: 2,
   "due-soon": 3,
+  bug: 4,
 }
 
 /** Done and Cancelled Tasks ask nothing of anyone. */
@@ -77,6 +88,8 @@ export interface NeedsYouItem {
   title: string
   project: string
   projectTitle: string
+  /** Story, Task or Bug. */
+  type: TaskType
   /** ISO day it is due; null without a due date. */
   due: string | null
   /** When it became Blocked (ISO datetime); blocked rows only. */
@@ -96,6 +109,9 @@ export interface NeedsYouProject {
   counts: Record<NeedsYouReason, number>
 }
 
+/** The Needs you filters: every row, one reason's, or the Bugs (any reason). */
+export type NeedsYouFilter = NeedsYouReason | "bugs" | "all"
+
 export interface NeedsYouGroups {
   /** Every row, Projects most urgent first. */
   projects: NeedsYouProject[]
@@ -104,10 +120,12 @@ export interface NeedsYouGroups {
   /** Distinct Projects those rows are on. */
   projectCount: number
   counts: Record<NeedsYouReason, number>
+  /** Rows on a Bug, whatever their reason. */
+  bugs: number
 }
 
 function noCounts(): Record<NeedsYouReason, number> {
-  return { overdue: 0, "due-soon": 0, review: 0, blocked: 0 }
+  return { overdue: 0, "due-soon": 0, review: 0, blocked: 0, bug: 0 }
 }
 
 /** Why an open Task needs the user, if it does. */
@@ -120,6 +138,7 @@ function taskReason(task: MyTask, now: Date): NeedsYouReason | null {
   if (due && differenceInCalendarDays(parseISO(due), now) < DUE_SOON_DAYS) {
     return "due-soon"
   }
+  if (taskTypeOf(task.type) === "Bug") return "bug"
   return null
 }
 
@@ -147,6 +166,7 @@ export function groupNeedsYou(
       title: task.subject,
       project: task.project,
       projectTitle: task.project_name,
+      type: taskTypeOf(task.type),
       due: taskDueDay(task),
       since: reason === "blocked" ? (task.status_since ?? null) : null,
       requestedBy: null,
@@ -171,6 +191,7 @@ export function groupNeedsYou(
       project: record.project,
       projectTitle:
         known?.projectTitle ?? record.project_title ?? record.project,
+      type: known?.type ?? "Task",
       due: known?.due ?? null,
       since: null,
       requestedBy,
@@ -211,7 +232,9 @@ function urgency(group: NeedsYouProject): [number, string] {
 function groupByProject(items: readonly NeedsYouItem[]): NeedsYouGroups {
   const byProject = new Map<string, NeedsYouProject>()
   const counts = noCounts()
+  let bugs = 0
   for (const item of items) {
+    if (item.type === "Bug") bugs += 1
     let group = byProject.get(item.project)
     if (!group) {
       group = {
@@ -243,6 +266,7 @@ function groupByProject(items: readonly NeedsYouItem[]): NeedsYouGroups {
     total: items.length,
     projectCount: projects.length,
     counts,
+    bugs,
   }
 }
 
@@ -260,15 +284,17 @@ export function filterNeedsYou(
   )
 }
 
-/** The rows of one reason; all of them for "all". */
+/** The rows of one reason, or on a Bug; all of them for "all". */
 export function filterNeedsYouByReason(
   groups: NeedsYouGroups,
-  reason: NeedsYouReason | "all"
+  filter: NeedsYouFilter
 ): NeedsYouGroups {
-  if (reason === "all") return groups
+  if (filter === "all") return groups
   return groupByProject(
     groups.projects.flatMap((group) =>
-      group.items.filter((item) => item.reason === reason)
+      group.items.filter((item) =>
+        filter === "bugs" ? item.type === "Bug" : item.reason === filter
+      )
     )
   )
 }
