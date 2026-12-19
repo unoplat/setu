@@ -4,6 +4,12 @@ import {
   CheckIcon,
   CircleAlertIcon,
   ClockIcon,
+  ExternalLinkIcon,
+  GitMergeIcon,
+  GitPullRequestClosedIcon,
+  GitPullRequestDraftIcon,
+  GitPullRequestIcon,
+  Loader2Icon,
   RefreshCwIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -16,6 +22,7 @@ import {
   RepositoryLink,
 } from "@/components/github/github-parts"
 import { RailGroup } from "@/components/record-detail"
+import { GitHubAccount } from "@/components/github/github-account"
 import { Button } from "@/components/ui/button"
 import { useServerAction } from "@/hooks/use-server-action"
 import { frappeErrorMessage } from "@/lib/frappe-error"
@@ -24,10 +31,13 @@ import {
   LINK_STATE_LABELS,
   isActiveLink,
   taskGitHubKey,
+  useGitHubAccount,
   useTaskGitHub,
+  useTaskPullProgressRealtime,
   type LinkState,
   type TaskGitHub,
   type TaskLink,
+  type TaskPull,
   type TaskRetry,
 } from "@/lib/github"
 import { projectTasksKey, taskActivityKey, taskKey } from "@/lib/tasks"
@@ -71,6 +81,11 @@ export function TaskGitHubPanel({
   const revalidate = useInvalidate()
   const { data, error, isLoading, refetch } = useTaskGitHub(task)
   const view = data?.message
+  const refreshGitHub = React.useCallback(
+    () => revalidate(taskGitHubKey(task)),
+    [revalidate, task]
+  )
+  useTaskPullProgressRealtime(task, refreshGitHub)
 
   const retry = useServerAction<{ message: TaskGitHub }>(
     "setu.api.github.retry_task_sync"
@@ -154,6 +169,9 @@ export function TaskGitHubPanel({
               </span>
             )}
           </div>
+          {view.pulls.length ? (
+            <PullRequests task={task} pulls={view.pulls} />
+          ) : null}
           {link.message ? (
             <p className="text-sm leading-5 text-muted-foreground">
               {link.message}
@@ -216,6 +234,106 @@ export function TaskGitHubPanel({
         </div>
       ) : null}
     </RailGroup>
+  )
+}
+
+const PR_STATES = {
+  open: { label: "Open", icon: GitPullRequestIcon, tone: "text-success" },
+  draft: {
+    label: "Draft",
+    icon: GitPullRequestDraftIcon,
+    tone: "text-muted-foreground",
+  },
+  closed: {
+    label: "Closed",
+    icon: GitPullRequestClosedIcon,
+    tone: "text-destructive",
+  },
+  merged: { label: "Merged", icon: GitMergeIcon, tone: "text-info" },
+}
+
+const PullReview = React.lazy(async () => ({
+  default: (await import("@/components/github/pull-review")).PullReview,
+}))
+
+function PullRequests({ task, pulls }: { task: string; pulls: TaskPull[] }) {
+  const account = useGitHubAccount().data?.message
+  return (
+    <div className="flex flex-col gap-2 border-t pt-2.5">
+      <h3 className="text-compact text-muted-foreground">
+        {pulls.length === 1 ? "Pull request" : "Pull requests"}
+      </h3>
+      {pulls.map((pull) => {
+        const { label, icon: Icon, tone } = PR_STATES[pull.state]
+        return (
+          <div key={pull.number} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <a
+                href={pull.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`${label} pull request`}
+                aria-label={`Open ${label.toLowerCase()} pull request #${pull.number} on GitHub`}
+                className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline focus-visible:underline"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={cn("size-4 shrink-0", tone)}
+                />
+                #{pull.number}
+                <ExternalLinkIcon
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-muted-foreground"
+                />
+              </a>
+              {account?.connected ? (
+                <React.Suspense fallback={null}>
+                  <PullReview task={task} number={pull.number} url={pull.url} />
+                </React.Suspense>
+              ) : null}
+            </div>
+            {pull.checks ? (
+              <span
+                className={cn("inline-flex items-center gap-1 text-xs", {
+                  "text-muted-foreground": pull.checks === "pending",
+                  "text-success": pull.checks === "success",
+                  "text-destructive": pull.checks === "failure",
+                })}
+              >
+                {pull.checks === "pending" ? (
+                  <Loader2Icon
+                    aria-hidden="true"
+                    className="size-3 shrink-0 animate-spin"
+                  />
+                ) : pull.checks === "success" ? (
+                  <CheckIcon aria-hidden="true" className="size-3 shrink-0" />
+                ) : (
+                  <CircleAlertIcon
+                    aria-hidden="true"
+                    className="size-3 shrink-0"
+                  />
+                )}
+                {
+                  {
+                    success: "Checks passed",
+                    failure: "Checks failed",
+                    pending: "Checks running",
+                  }[pull.checks]
+                }
+              </span>
+            ) : null}
+          </div>
+        )
+      })}
+      {account?.available && !account.connected ? (
+        <details className="text-compact">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            Review code in Envision
+          </summary>
+          <GitHubAccount />
+        </details>
+      ) : null}
+    </div>
   )
 }
 

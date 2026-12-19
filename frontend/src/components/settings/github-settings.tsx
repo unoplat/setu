@@ -29,6 +29,7 @@ import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import {
   submitGitHubManifest,
+  useGitHubAccount,
   useGitHubConnection,
   type GitHubManifestSubmission,
   type ManagedGitHubConnection,
@@ -187,6 +188,12 @@ function ManageGitHub({
   connection: ManagedGitHubConnection
   onRefresh: () => Promise<unknown>
 }) {
+  const { refetch: refreshAccount } = useGitHubAccount()
+  const settingsPath =
+    connection.owner_type === "Organization" && connection.owner_login
+      ? `/organizations/${encodeURIComponent(connection.owner_login)}/settings/apps`
+      : "/settings/apps"
+  const appSettings = `https://github.com${settingsPath}/${encodeURIComponent(connection.app_slug ?? "")}`
   const create = useServerAction<{ message: GitHubManifestSubmission }>(
     "setu.api.github.start_app_creation"
   )
@@ -214,7 +221,7 @@ function ManageGitHub({
    * shows as that action's error: the action itself went through.
    */
   async function reload() {
-    await onRefresh().catch(() => {
+    await Promise.all([onRefresh(), refreshAccount()]).catch(() => {
       throw new Error(
         "The action completed, but connection status could not be refreshed. Reload this page."
       )
@@ -441,10 +448,10 @@ function ManageGitHub({
             <div className="grid gap-3 rounded-xl bg-muted p-3 text-sm">
               <p className="font-medium">The site's public address changed.</p>
               <p>
-                In this GitHub App's settings, update the post-installation
-                Setup URL below. Then confirm; Envision will update the webhook
-                URL automatically. Do this only on the original site, not a
-                restored clone that would compete with it.
+                In this GitHub App's settings, update the Setup URL and the
+                callback URL for personal reviews. Then confirm. Envision will
+                update the webhook URL automatically. Do this only on the
+                original site, not a restored clone that would compete with it.
               </p>
               <a
                 href="https://github.com/settings/apps"
@@ -458,6 +465,11 @@ function ManageGitHub({
               <p className="text-xs break-all">
                 Setup URL: {connection.callback_urls.setup}
               </p>
+              {connection.callback_urls.user ? (
+                <p className="text-xs break-all">
+                  Callback URL: {connection.callback_urls.user}
+                </p>
+              ) : null}
               {connection.binding_changed ? (
                 <p>
                   This site also looks like a copy of the site that connected
@@ -502,6 +514,68 @@ function ManageGitHub({
                 This site owns GitHub sync now…
               </Button>
             </div>
+          ) : null}
+
+          {connection.callback_urls.user && !connection.url_changed ? (
+            <details
+              className="min-w-0 text-sm"
+              open={
+                connection.user_auth_configured === false ||
+                !!connection.review_grants_missing?.length ||
+                !!connection.progress_events_missing?.length
+              }
+            >
+              <summary className="cursor-pointer font-medium">
+                Set up personal pull request reviews
+              </summary>
+              <div className="mt-2 grid gap-2 text-compact text-muted-foreground">
+                <p>
+                  New apps register this callback automatically. For an existing
+                  app, open{" "}
+                  <a
+                    href={appSettings}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    GitHub App settings
+                  </a>{" "}
+                  under the owner’s account or organization. Under General, add
+                  this Callback URL and save. Keep the Setup URL separate.
+                </p>
+                <code className="break-all text-foreground select-all">
+                  {connection.callback_urls.user}
+                </code>
+                {connection.user_auth_configured === false ? (
+                  <p role="alert" className="text-destructive">
+                    This site needs the app’s client ID and secret for personal
+                    reviews. Restore the missing credentials on the site. Issue
+                    sync can continue without them.
+                  </p>
+                ) : null}
+                {connection.progress_events_missing?.length ? (
+                  <p>
+                    For live PR and check updates, subscribe to these events
+                    under Permissions &amp; events and refresh:{" "}
+                    {connection.progress_events_missing.join(", ")}.
+                  </p>
+                ) : null}
+                {connection.review_grants_missing?.length ? (
+                  <p role="alert" className="text-destructive">
+                    Missing repository permissions:{" "}
+                    {connection.review_grants_missing.join(", ")}. Update
+                    Permissions & events, have the installation owner approve
+                    the changes, then Refresh.
+                  </p>
+                ) : (
+                  <p>
+                    Check Permissions & events for Contents (read) and Pull
+                    requests (read and write). After the installation owner
+                    approves changes, use Refresh below to check access.
+                  </p>
+                )}
+              </div>
+            </details>
           ) : null}
 
           {connection.missing_events.length ? (
@@ -578,7 +652,7 @@ function ManageGitHub({
               setConfirmingDisconnect(true)
             }}
           >
-            Disconnect GitHub
+            Disconnect site’s GitHub App
           </Button>
         </>
       )}
@@ -591,12 +665,15 @@ function ManageGitHub({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Disconnect GitHub?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Disconnect the site’s GitHub App?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               This uninstalls the app from its connected account and removes
-              this site's credentials. It does not delete repositories or
-              Issues. The app registration remains on GitHub; delete it there if
-              no longer needed.
+              this site's credentials, including everyone’s personal review
+              tokens. It does not delete repositories or Issues. The app
+              registration remains on GitHub; delete it there if no longer
+              needed.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {connection.project_routes > 0 ? (

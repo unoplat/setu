@@ -331,6 +331,26 @@ def enqueue_import_committed(project: str) -> None:
 		frappe.logger("envision.github").warning("GitHub import queue unavailable; recovery will retry.")
 
 
+def enqueue_pull_backfill(project: str) -> None:
+	"""Reconcile PR progress for linked Issues once the activation import commits."""
+	frappe.db.after_commit.add(partial(enqueue_pull_backfill_committed, project))
+
+
+def enqueue_pull_backfill_committed(project: str) -> None:
+	try:
+		frappe.enqueue(
+			"setu.github.pulls.backfill",
+			project=project,
+			queue="long",
+			job_id=f"github-pulls-backfill-{project}",
+			deduplicate=True,
+		)
+	except Exception:
+		frappe.logger("envision.github").warning(
+			"GitHub pull backfill queue unavailable; scheduled reconciliation will retry."
+		)
+
+
 def run_import(project: str) -> None:
 	"""The turn-on job. Each step can run again, so anything that stops it resumes: the
 	5-minute scan enqueues a Queued or Failed import, or a Running one gone stale. A rate
@@ -350,6 +370,7 @@ def run_import(project: str) -> None:
 		if import_pages(route):
 			publish_waiting(route)
 			set_progress(name, {"activation_import_state": DONE, "last_error": None})
+			enqueue_pull_backfill(project)
 			frappe.db.commit()
 	except JobTimeoutException:
 		stop_import(name, QUEUED, None)

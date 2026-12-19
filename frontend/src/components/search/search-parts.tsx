@@ -1,14 +1,30 @@
 import * as React from "react"
-import { FlagIcon, LayoutGridIcon, SquareCheckIcon } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import {
+  MessageSquareTextIcon,
+  FlagIcon,
+  LayoutGridIcon,
+  SquareCheckIcon,
+} from "lucide-react"
 
 import { linkIconElement } from "@/lib/links"
 import type { ExcerptPart, RecordType, SearchResult } from "@/lib/search"
 import { TASK_TYPE_CLASS, TASK_TYPE_ICON, taskTypeOf } from "@/lib/tasks"
 
+export function MessageLabels({ result }: { result: SearchResult }) {
+  return (
+    <>
+      {result.category && <Badge variant="secondary">{result.category}</Badge>}
+      {result.is_archived && <Badge variant="outline">Archived</Badge>}
+    </>
+  )
+}
+
 // What the ⌘K dialog and phone Search draw alike.
 
 const RECORD_ICONS: Record<Exclude<RecordType, "link">, React.ReactNode> = {
   task: <SquareCheckIcon />,
+  message: <MessageSquareTextIcon />,
   module: <LayoutGridIcon />,
   milestone: <FlagIcon />,
 }

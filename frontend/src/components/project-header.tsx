@@ -75,7 +75,17 @@ export function ProjectHeader({
             <BreadcrumbItem>
               {page ? (
                 <BreadcrumbLink
-                  render={<Link to={page.sectionTo} params={{ name }} />}
+                  render={
+                    <Link
+                      to={page.sectionTo}
+                      params={{ name }}
+                      search={
+                        page.sectionTo === "/projects/$name/messages"
+                          ? true
+                          : undefined
+                      }
+                    />
+                  }
                 >
                   {section}
                 </BreadcrumbLink>
@@ -156,7 +166,15 @@ function PhoneHeader({
           size="icon-touch"
           nativeButton={false}
           aria-label={`Back to ${section}`}
-          render={<Link to={page.sectionTo} params={{ name }} />}
+          render={
+            <Link
+              to={page.sectionTo}
+              params={{ name }}
+              search={
+                page.sectionTo === "/projects/$name/messages" ? true : undefined
+              }
+            />
+          }
         >
           <ChevronLeftIcon className="size-6" strokeWidth={1.75} />
         </Button>

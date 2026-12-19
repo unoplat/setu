@@ -1081,9 +1081,33 @@ def remove_tag(tag: str, dt: str, dn: str) -> None:
 	Frappe's tag removal runs no document hook, so this is the only place Desk's
 	removal is seen. Same transaction: the label and the link go together.
 	"""
+	if dt == "Board Message":
+		from setu.project_access import guard_board_edit
+
+		guard_board_edit(dn)
 	frappe_remove_tag(tag, dt, dn)
 	if dt == "Task" and github_links.is_sync_tag(tag):
 		github_links.unlink_untagged(dn)
+
+
+@frappe.whitelist()
+@envision_endpoint("authenticated")
+def get_tagged_docs(doctype: str, tag: str):
+	"""Desk's native tag lookup checks only the DocType, not the project."""
+	from frappe.desk.doctype.tag.tag import get_tagged_docs as frappe_get_tagged_docs
+
+	if doctype != "Board Message":
+		return frappe_get_tagged_docs(doctype, tag)
+	from setu.access import require_envision_access
+
+	require_envision_access()
+	return frappe.get_list(
+		"Board Message",
+		filters={"_user_tags": ("like", tag)},
+		fields=["name"],
+		as_list=True,
+		limit_page_length=0,
+	)
 
 
 def guard_tag_rename(doc, method=None, old: str | None = None, new: str | None = None, merge=False) -> None:

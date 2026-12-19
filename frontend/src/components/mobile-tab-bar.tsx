@@ -40,6 +40,7 @@ export function MobileTabBar() {
 
   if (
     matchRoute({ to: "/projects/$name/tasks/$task" }) ||
+    matchRoute({ to: "/projects/$name/messages/$message" }) ||
     matchRoute({ to: "/todos/$todo" })
   ) {
     return null

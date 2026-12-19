@@ -1,5 +1,7 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
+import { usePageCommand } from "@/lib/command-actions"
+import { useScope } from "@/lib/commands"
 import { ProjectNotAvailable } from "@/components/project-not-available"
 import { isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc } from "@/lib/frappe-query"
@@ -21,6 +23,13 @@ export const Route = createFileRoute("/_authenticated/_shell/projects/$name")({
 function ProjectLayout() {
   const { name } = Route.useParams()
   const { error } = useFrappeDoc<{ name: string }>("Project", name)
+  const navigate = Route.useNavigate()
+  useScope("project")
+  usePageCommand(
+    "nav.messageBoard",
+    () => void navigate({ to: "/projects/$name/messages", params: { name } }),
+    !isNotAvailableError(error)
+  )
   if (isNotAvailableError(error)) return <ProjectNotAvailable project={name} />
   return <Outlet />
 }

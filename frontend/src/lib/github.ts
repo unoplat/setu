@@ -1,5 +1,24 @@
-import { useFrappeGetQuery } from "@/lib/frappe-query"
+import { useEffect } from "react"
+
+import { useCurrentUser } from "@/lib/auth"
+import { useFrappe, useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
+
+type GitHubAccountStatus = {
+  available: boolean
+  connected: boolean
+  login: string | null
+}
+
+export function useGitHubAccount() {
+  const { currentUser } = useCurrentUser()
+  return useFrappeGetQuery<{ message: GitHubAccountStatus }>(
+    "setu.api.github_user.status",
+    undefined,
+    queryKeys.github.account(currentUser ?? ""),
+    { enabled: !!currentUser }
+  )
+}
 
 /**
  * Why a Task's description or a synced comment may only be edited on GitHub:
@@ -31,6 +50,7 @@ export interface ManagedGitHubConnection {
   configured: boolean
   app_slug: string | null
   owner_login: string | null
+  owner_type: "Organization" | "User" | null
   public_url: string | null
   registered_url: string | null
   url_changed: boolean
@@ -59,7 +79,11 @@ export interface ManagedGitHubConnection {
     error: string | null
     creation: string
   } | null
+  user_auth_configured?: boolean
+  review_grants_missing?: string[]
+  progress_events_missing?: string[]
   callback_urls: {
+    user?: string | null
     redirect: string | null
     setup: string | null
     webhook: string | null
@@ -262,9 +286,18 @@ export type IneligibleReason =
   | "cancelled"
   | "no_project"
 
+/** Only PR progress is projected to task readers. Fetch private review data separately with the viewer's token. */
+export interface TaskPull {
+  number: number
+  url: string
+  state: "draft" | "open" | "closed" | "merged"
+  checks: "pending" | "success" | "failure" | null
+}
+
 /** setu.api.github.get_task_github and every Task action's response. */
 export interface TaskGitHub {
   task: string
+  pulls: TaskPull[]
   tagged: boolean
   eligible: boolean
   ineligible_reason: IneligibleReason | null
@@ -285,6 +318,9 @@ export interface TaskGitHub {
 }
 
 const POLL_MS = 5_000
+
+/** Realtime wakeup when linked PR progress changes (setu/github/pulls.py). */
+export const PULL_PROGRESS_EVENT = "envision_task_pull_progress"
 
 export function projectGitHubKey(project: string) {
   return queryKeys.github.project(project)
@@ -319,6 +355,20 @@ function projectBusy(view: ProjectGitHub | undefined): boolean {
 function taskBusy(view: TaskGitHub | undefined): boolean {
   return Boolean(
     view && (view.waiting_reason === "publishing" || view.link?.pending)
+  )
+}
+
+function taskPullChecksRunning(view: TaskGitHub | undefined): boolean {
+  return Boolean(view?.pulls.some((pull) => pull.checks === "pending"))
+}
+
+function taskTracksPulls(view: TaskGitHub | undefined): boolean {
+  return Boolean(
+    view &&
+    view.link &&
+    isActiveLink(view.link.state) &&
+    view.link.issue_number &&
+    !view.route.blocker
   )
 }
 
@@ -373,9 +423,43 @@ export function useTaskGitHub(task: string | null) {
     {
       enabled: task !== null,
       refetchInterval: (query) =>
-        taskBusy(query.state.data?.message) ? POLL_MS : false,
+        taskBusy(query.state.data?.message) ||
+        taskPullChecksRunning(query.state.data?.message)
+          ? POLL_MS
+          : taskTracksPulls(query.state.data?.message)
+            ? 60_000
+            : false,
     }
   )
+}
+
+/**
+ * Wake the open Task's GitHub panel as soon as a webhook updates pull progress
+ * (setu/github/pulls.py). Relies on useActivityRealtime's Task doc_subscribe
+ * room on the same page, so this listener does not emit doc_unsubscribe.
+ */
+export function useTaskPullProgressRealtime(
+  task: string | null,
+  refresh: () => Promise<unknown>
+) {
+  const { socket } = useFrappe()
+  useEffect(() => {
+    if (!socket || !task) return
+
+    const onProgress = (event: { task?: string }) => {
+      if (event?.task === task) void refresh().catch(() => {})
+    }
+    const onReconnect = () => {
+      void refresh().catch(() => {})
+    }
+
+    socket.on(PULL_PROGRESS_EVENT, onProgress)
+    socket.on("connect", onReconnect)
+    return () => {
+      socket.off(PULL_PROGRESS_EVENT, onProgress)
+      socket.off("connect", onReconnect)
+    }
+  }, [socket, task, refresh])
 }
 
 /** Every state but the two marks (links.publishing); a parent in one carries

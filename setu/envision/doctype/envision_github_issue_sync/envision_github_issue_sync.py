@@ -33,6 +33,8 @@ class EnvisionGitHubIssueSync(Document):
 		last_synced_at: DF.Datetime | None
 		origin: DF.Literal["Envision", "GitHub"]
 		project: DF.Link
+		pull_progress: DF.LongText | None
+		pull_synced_at: DF.Datetime | None
 		repository_full_name: DF.Data | None
 		repository_id: DF.Data | None
 		repository_provider_issue_id: DF.Data | None

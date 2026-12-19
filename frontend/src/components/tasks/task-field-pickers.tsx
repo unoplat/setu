@@ -72,7 +72,9 @@ const PRIORITY_CHOICES: Choice<TaskPriority>[] = [...TASK_PRIORITIES]
     value: priority,
     label: priority,
     icon: (
-      <FlagIcon className={cn("size-4 md:size-3.5", PRIORITY_CLASS[priority])} />
+      <FlagIcon
+        className={cn("size-4 md:size-3.5", PRIORITY_CLASS[priority])}
+      />
     ),
   }))
 
@@ -160,7 +162,11 @@ function ChoicePicker<V extends string>({
         open={open}
         onOpenChange={setOpen}
       >
-        <div role="radiogroup" aria-label={title} className="flex flex-col gap-px">
+        <div
+          role="radiogroup"
+          aria-label={title}
+          className="flex flex-col gap-px"
+        >
           {choices.map((choice) => {
             const on = choice.value === value
             return (

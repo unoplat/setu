@@ -21,6 +21,7 @@ from setu.setup.roles import setup_envision_roles
 
 ENVISION_CONTENT_DOCTYPES = (
 	"Board Message",
+	"Envision Board Read",
 	"Envision Module",
 	"Envision Link",
 	"Envision Link Type",

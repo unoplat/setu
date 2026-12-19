@@ -21,6 +21,8 @@
   "issue_node_id",
   "issue_number",
   "issue_url",
+  "pull_progress",
+  "pull_synced_at",
   "section_inbound",
   "inbound_lossy",
   "inbound_dropped",
@@ -112,7 +114,7 @@
    "unique": 1
   },
   {
-   "description": "Only used by GraphQL deleteIssue, which needs the node ID.",
+   "description": "Stable GitHub node ID for GraphQL queries and deleteIssue.",
    "fieldname": "issue_node_id",
    "fieldtype": "Data",
    "label": "Issue Node ID",
@@ -129,6 +131,25 @@
    "fieldname": "issue_url",
    "fieldtype": "Data",
    "label": "Issue URL",
+   "read_only": 1
+  },
+  {
+   "description": "Internal snapshot keyed by pull request number. Includes head SHAs; never sent to Task readers.",
+   "fieldname": "pull_progress",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "label": "Pull Request Progress",
+   "no_copy": 1,
+   "permlevel": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "pull_synced_at",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "label": "Pull Requests Last Reconciled",
+   "no_copy": 1,
+   "permlevel": 1,
    "read_only": 1
   },
   {
@@ -173,7 +194,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-10 12:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision GitHub Issue Sync",

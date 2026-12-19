@@ -58,7 +58,9 @@ def document_activity(doc) -> dict:
 		meta = comment_meta.get(comment.name)
 		modified = meta.modified if meta else comment.creation
 		github = synced.get(comment.name)
-		modifiable = can_modify_comment(comment.owner, github)
+		modifiable = can_modify_comment(comment.owner, github) and not (
+			doc.doctype == "Board Message" and doc.is_archived
+		)
 		entries.append(
 			{
 				"id": comment.name,
@@ -185,7 +187,9 @@ def comment_on(doc, content: str, reply_to: str | None = None) -> dict:
 		}
 	)
 	comment.insert(ignore_permissions=True)
-	if frappe.get_cached_value("User", frappe.session.user, "follow_commented_documents"):
+	if doc.doctype != "Board Message" and frappe.get_cached_value(
+		"User", frappe.session.user, "follow_commented_documents"
+	):
 		_follow_document(doc.doctype, doc.name, frappe.session.user)
 	return {"name": comment.name}
 

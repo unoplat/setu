@@ -103,6 +103,15 @@ def setup_callback(
 	redirect_to_settings(result)
 
 
+@frappe.whitelist(methods=["GET"])
+@envision_endpoint("user")
+def user_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+	"""Stable OAuth redirect; user_auth verifies the original session and one-time state."""
+	from setu.github import user_auth
+
+	return user_auth.callback(code=code, state=state, error=error)
+
+
 # GitHub has no Frappe session: receive() verifies the raw-body HMAC before processing,
 # then enforces the app/installation/repository route. See docs/github-transaction-boundaries.md.
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method

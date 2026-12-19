@@ -59,7 +59,7 @@ from frappe.utils.background_jobs import get_job_status
 from frappe.utils.nestedset import get_ancestors_of, get_descendants_of
 from rq.job import JobStatus
 
-from setu.github import bot, clock, convert, delta, issues, link_state, projects, retry, store, titles
+from setu.github import bot, clock, convert, delta, issues, link_state, projects, pulls, retry, store, titles
 from setu.retry_jobs import RUNNING
 
 GITHUB_TAG = "github"
@@ -157,6 +157,7 @@ class TaskActions(TypedDict):
 
 class TaskGitHub(TypedDict):
 	task: str
+	pulls: list[dict]
 	tagged: bool
 	eligible: bool
 	ineligible_reason: str | None
@@ -1137,12 +1138,18 @@ def task_projection(task: Document) -> TaskGitHub:
 	route, raw_route = route_view(task.project or "")
 	link = link_for_task(task.name)
 	view = link_view(link, route) if link else None
+	linked_pulls = (
+		pulls.for_task(task, raw_route)
+		if link and raw_route and link.repository_id == raw_route["repository"]
+		else []
+	)
 	can_write = bool(task.has_permission("write"))
 	waiting = None
 	if tagged and not link and not reason:
 		waiting = route["blocker"] or ("publishing" if raw_route and raw_route["sync_enabled"] else None)
 	return {
 		"task": task.name,
+		"pulls": linked_pulls,
 		"tagged": tagged,
 		"eligible": reason is None,
 		"ineligible_reason": reason,

@@ -5,12 +5,16 @@ import { REASON_STYLE } from "@/components/projects-home/needs-you-reason"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   NEEDS_YOU_REASONS,
+  type NeedsYouFilter,
   type NeedsYouGroups,
-  type NeedsYouReason,
 } from "@/lib/needs-you"
+import { TASK_TYPE_CLASS, TASK_TYPE_ICON } from "@/lib/tasks"
+import { cn } from "@/lib/utils"
 import type { ProjectSummary } from "@/lib/projects"
 
-export type NeedsYouReasonFilter = NeedsYouReason | "all"
+export type NeedsYouReasonFilter = NeedsYouFilter
+
+const BugIcon = TASK_TYPE_ICON.Bug
 
 /**
  * The chip look of the Inbox's filters (inbox-filters.tsx): outlined and
@@ -21,7 +25,9 @@ const CHIP_CLASS =
 
 function isReasonFilter(value: string): value is NeedsYouReasonFilter {
   return (
-    value === "all" || (NEEDS_YOU_REASONS as readonly string[]).includes(value)
+    value === "all" ||
+    value === "bugs" ||
+    (NEEDS_YOU_REASONS as readonly string[]).includes(value)
   )
 }
 
@@ -116,6 +122,17 @@ export function NeedsYouHeader({
                 <ChipCount value={groups.counts[value]} />
               </ToggleGroupItem>
             ))}
+            <ToggleGroupItem value="bugs" className={CHIP_CLASS}>
+              <BugIcon
+                aria-hidden="true"
+                className={cn(
+                  "size-3.5 group-aria-pressed/toggle:text-background",
+                  TASK_TYPE_CLASS.Bug
+                )}
+              />
+              Bugs
+              <ChipCount value={groups.bugs} />
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
       )}
@@ -157,5 +174,5 @@ function countLine(
   }
   const tasks = `${total} ${total === 1 ? "task" : "tasks"}`
   const verb = total === 1 ? "is" : "are"
-  return `${tasks}${where} that ${verb} overdue, due soon, waiting on your review, or blocked.`
+  return `${tasks}${where} that ${verb} overdue, due soon, waiting on your review, blocked, or open bugs.`
 }

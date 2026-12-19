@@ -88,6 +88,18 @@ export const queryKeys = {
     taskCount: (name: string) => ["modules", "task-count", name] as const,
   },
 
+  messages: {
+    all: ["messages"] as const,
+    lists: (project: string) => ["messages", "list", project] as const,
+    list: (project: string, filters: object) =>
+      ["messages", "list", project, filters] as const,
+    detail: (name: string) => ["messages", "detail", name] as const,
+    activity: (name: string) => ["messages", "activity", name] as const,
+    notifiable: (project: string, q: string) =>
+      ["messages", "notifiable", project, q] as const,
+    unreadCounts: ["messages", "unread-counts"] as const,
+  },
+
   links: {
     list: (project: string) => ["links", "list", project] as const,
     detail: (name: string) => ["links", "detail", name] as const,
@@ -139,6 +151,7 @@ export const queryKeys = {
 
   github: {
     connection: ["github", "connection"] as const,
+    account: (user: string) => ["github", "account", user] as const,
     project: (project: string) => ["github", "project", project] as const,
     tasks: () => ["github", "task"] as const,
     task: (task: string) => ["github", "task", task] as const,

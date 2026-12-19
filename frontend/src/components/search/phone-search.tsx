@@ -15,7 +15,11 @@ import {
 } from "lucide-react"
 
 import { StatusDot } from "@/components/app-ui/status-dot"
-import { MatchedText, RecordIcon } from "@/components/search/search-parts"
+import {
+  MatchedText,
+  RecordIcon,
+  MessageLabels,
+} from "@/components/search/search-parts"
 import { Button } from "@/components/ui/button"
 import { CommandList } from "@/components/ui/command"
 import {
@@ -210,7 +214,8 @@ function SearchFrame({
       <DialogFullscreenContent initialFocus={inputRef} style={size}>
         <DialogTitle className="sr-only">Search</DialogTitle>
         <DialogDescription className="sr-only">
-          Search tasks, modules, milestones, links, projects and actions
+          Search tasks, modules, milestones, messages, links, projects and
+          actions
         </DialogDescription>
         {children}
       </DialogFullscreenContent>
@@ -525,7 +530,15 @@ function RecordRow({
           className="line-clamp-2 text-subtitle"
           markClassName="bg-transparent font-bold text-foreground"
         />
+        {result.type === "message" && (
+          <MatchedText
+            parts={result.excerpt}
+            className="line-clamp-2 text-xs text-muted-foreground"
+            markClassName="bg-transparent font-medium text-foreground"
+          />
+        )}
         <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+          {result.type === "message" && <MessageLabels result={result} />}
           {meta.map((part, index) => (
             <React.Fragment key={index}>
               {index > 0 ? <span aria-hidden="true">·</span> : null}

@@ -11,8 +11,9 @@ this class's ``index_doc``/``remove_doc`` directly, whatever the class order.
 
 How a change reaches the index
 ------------------------------
-- A Task (milestones included), Envision Module or Envision Link that changes
-  is noted by (doctype, name), once per transaction (``queue``). Its hooks:
+- A Task (milestones included), Module, Link or Board Message that changes
+  is noted by (doctype, name), once per transaction (``queue``). Board
+  replies also queue their parent via setu.board_activity. Document hooks:
   ``on_change``, which Frappe runs after every insert, save, submit, cancel,
   update after submit and ``db_set``, and on delete; ``after_delete``; and
   ``after_rename``, which notes the old name and the new one (a merge deletes
@@ -106,19 +107,19 @@ PENDING = "setu_search_pending"
 
 
 def on_change(doc, method=None) -> None:
-	"""Task, Envision Module, Envision Link ``on_change``."""
+	"""A searchable record changed."""
 	if doc.flags.in_delete or any(doc.has_value_changed(field) for field in WATCHED_FIELDS[doc.doctype]):
 		queue(doc.doctype, doc.name)
 
 
 def after_delete(doc, method=None) -> None:
-	"""Task, Envision Module, Envision Link ``after_delete``: also runs when a
+	"""Searchable record ``after_delete``: also runs when a
 	delete skips ``on_trash`` and with it ``on_change``."""
 	queue(doc.doctype, doc.name)
 
 
 def after_rename(doc, method, old: str, new: str, merge: bool) -> None:
-	"""Task, Envision Module, Envision Link ``after_rename``. The rename writes
+	"""Searchable record ``after_rename``. The rename writes
 	the new name in SQL, without a save, so both names are reconciled: the old
 	one comes out, the new one goes in (or, for a merge, is refreshed)."""
 	queue(doc.doctype, old)
@@ -268,7 +269,7 @@ def queue_project(project: str) -> None:
 
 
 def reconcile_project(project: str) -> None:
-	"""Background job: reconcile the Tasks, Modules and Links of ``project``."""
+	"""Background job: reconcile all indexed records of ``project``."""
 	engine = EnvisionSearch()
 	if not engine.index_exists():
 		return
