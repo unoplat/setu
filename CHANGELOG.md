@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.12.0](https://github.com/unoplat/setu/compare/v0.11.1...v0.12.0) (2026-12-19)
+
+
+### Features
+
+* **github:** link pull requests to tasks and review as a user ([239cd01](https://github.com/unoplat/setu/commit/239cd0169b78d913f5f75915e38135aca82a4365))
+* **github:** link pull requests to tasks and review as a user ([a6dbe09](https://github.com/unoplat/setu/commit/a6dbe09fd5905adc956b66203df5adeb8a3fe84a))
+* **github:** reply to PR review threads ([d911e7b](https://github.com/unoplat/setu/commit/d911e7b9c1a2b4bc8e3460012ace218e4a9bcf70))
+* **messages:** add project message board ([#150](https://github.com/unoplat/setu/issues/150)) ([344202d](https://github.com/unoplat/setu/commit/344202dc6f5ed4da5716ad3a48cc5551c160b4ca))
+* **ui:** include open bugs in Needs You ([f333595](https://github.com/unoplat/setu/commit/f333595d9ca7844730454d00f02539ae4b26a8c6))
+* **ui:** include open bugs in Needs You ([0479027](https://github.com/unoplat/setu/commit/047902702cc3891ae35d07fbd0d6c5070f1ca3d1))
+
+
+### Bug Fixes
+
+* **build:** lock Bench’s Yarn install and drop duplicate shadcn ([20a8386](https://github.com/unoplat/setu/commit/20a8386a7bc3ca93e02edaaf1291fbb192176690))
+* **build:** lock Bench’s Yarn install while keeping the shadcn CLI ([7e2885e](https://github.com/unoplat/setu/commit/7e2885e18a58a5a65d028a0b53f79c7ca217027d))
+* **build:** preserve the root shadcn CLI in the Yarn lockfile ([87bd191](https://github.com/unoplat/setu/commit/87bd191b532a856c1798be6603cfde8122639c66))
+* **github:** keep githubkit client alive across PR review calls ([87040b0](https://github.com/unoplat/setu/commit/87040b0b4481c7eea9626f8f81c4fa22307cf490))
+* **github:** keep review drafts on reload, don't retry refused user tokens ([478507a](https://github.com/unoplat/setu/commit/478507ac78f42a1fabd5789f32a940a7d0b9f450))
+* **github:** show running checks on linked pull requests ([d986a7a](https://github.com/unoplat/setu/commit/d986a7a91a0e0d4c8751dd7ec2b3481d35b2932d))
+* **github:** show why a PR review failed to open ([48b887f](https://github.com/unoplat/setu/commit/48b887fca620d34353b762b9c77d62814bb9dc8f))
+* **github:** track and review linked pull requests ([bb30ef9](https://github.com/unoplat/setu/commit/bb30ef97d10f618161fe30a2610678fbe6747287))
+* **ui:** tidy task pull request row ([0e75176](https://github.com/unoplat/setu/commit/0e75176c422838e5b541e9272c719fc1187375a0))
+
+
+### Code Refactoring
+
+* **github:** always show PR progress to project members, drop share toggle ([c69e709](https://github.com/unoplat/setu/commit/c69e70908ca5c5a6211cd4b349ba137ea9474321))
+
 ## [0.11.1](https://github.com/unoplat/setu/compare/v0.11.0...v0.11.1) (2026-12-14)
 
 
