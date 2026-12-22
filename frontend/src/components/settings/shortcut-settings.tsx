@@ -1,39 +1,33 @@
 import * as React from "react"
-import { useHotkeySequenceRecorder } from "@tanstack/react-hotkeys"
+import {
+  areHotkeysEqual,
+  useCustomHotkeys,
+  useHotkeyRecorder,
+  type Hotkey,
+  type HotkeyRecorderValidationContext,
+} from "@tanstack/react-hotkeys"
 import { RotateCcwIcon } from "lucide-react"
 
 import { BindingKeys } from "@/components/hotkey-hint"
 import { Button } from "@/components/ui/button"
 import {
   COMMAND_GROUPS,
+  COMMANDS,
   SCOPES,
-  findConflicts,
   formatBinding,
-  getBinding,
-  hotkey,
-  isCustomized,
+  isCommandId,
   listCommands,
-  sequence,
-  resetAllBindings,
-  resetBinding,
-  setBinding,
-  useBindingsVersion,
-  useScope,
-  type Binding,
+  saveHotkeys,
+  useBinding,
   type CommandDefinition,
 } from "@/lib/commands"
 import { cn } from "@/lib/utils"
 
-/**
- * Keyboard shortcut customisation. Commands are listed from the registry;
- * each row records with TanStack's sequence recorder (one chord becomes a
- * plain hotkey, several become a sequence), checks the bindings store for
- * conflicts in overlapping scopes, and persists the override.
- */
+/** Show the whole catalog, including actions on pages that aren't mounted. */
 export function ShortcutSettings() {
-  const version = useBindingsVersion()
+  const { customHotkeys, resetCustomHotkeys } = useCustomHotkeys()
   const commands = React.useMemo(() => listCommands(), [])
-  const anyCustomized = commands.some((command) => isCustomized(command.id))
+  const anyCustomized = Object.keys(customHotkeys).length > 0
 
   // Every row owns a recorder and each one listens on the document, so only
   // one may record at a time: starting a row cancels the previous one.
@@ -44,7 +38,7 @@ export function ShortcutSettings() {
   }, [])
 
   return (
-    <section className="grid gap-6" data-bindings-version={version}>
+    <section className="grid gap-6">
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
           <h2 className="text-lg font-semibold tracking-tight">
@@ -61,7 +55,7 @@ export function ShortcutSettings() {
           variant="outline"
           size="sm"
           disabled={!anyCustomized}
-          onClick={resetAllBindings}
+          onClick={resetCustomHotkeys}
         >
           <RotateCcwIcon />
           Reset all
@@ -99,27 +93,27 @@ function ShortcutRow({
   command: CommandDefinition
   claimRecorder: (cancel: () => void) => void
 }) {
-  const binding = getBinding(command.id)
-  const customized = isCustomized(command.id)
+  const binding = useBinding(command.id)
+  const { customHotkeys, setCustomHotkey, resetCustomHotkey, findConflicts } =
+    useCustomHotkeys()
+  const customized = Object.hasOwn(customHotkeys, command.id)
   const [pending, setPending] = React.useState<{
-    binding: Binding
-    conflicts: CommandDefinition[]
+    binding: Hotkey
+    context: HotkeyRecorderValidationContext
   } | null>(null)
+  const conflicts = pending
+    ? findConflicts(command.id, pending.binding, pending.context)
+    : []
 
-  const recorder = useHotkeySequenceRecorder({
-    onRecord: (steps) => {
-      // Backspace on an empty recording reports `[]` after `onClear`.
-      const [first, ...rest] = steps
-      if (!first) return
-      const next = rest.length === 0 ? hotkey(first) : sequence(...steps)
-      const conflicts = findConflicts(command.id, next)
-      if (conflicts.length > 0) {
-        setPending({ binding: next, conflicts })
-      } else {
-        setBinding(command.id, next)
+  const recorder = useHotkeyRecorder({
+    maxSteps: Infinity,
+    onRecord: (recorded, context) => {
+      // TanStack rejects a conflicting assignment without changing the old one.
+      if (setCustomHotkey(command.id, recorded, context).length > 0) {
+        setPending({ binding: recorded, context })
       }
     },
-    onClear: () => setBinding(command.id, null),
+    onClear: () => setCustomHotkey(command.id, null),
     // A pause commits too, so a single chord does not need Enter.
     idleTimeoutMs: 1500,
     ignoreInputs: false,
@@ -131,16 +125,21 @@ function ShortcutRow({
     recorder.startRecording()
   }
 
-  // While recording, every other command is muted so the pressed keys are
-  // captured instead of executed.
-  useScope("shortcut-recorder", recorder.isRecording)
-
   function apply(replaceOthers: boolean) {
     if (!pending) return
+    // Only an explicit Keep both or Replace may override the conflict guard.
+    // Publish one snapshot so other tabs never see a half-applied replacement.
+    const next = { ...customHotkeys }
     if (replaceOthers) {
-      for (const other of pending.conflicts) setBinding(other.id, null)
+      for (const other of conflicts) {
+        if (isCommandId(other.id)) next[other.id] = null
+      }
     }
-    setBinding(command.id, pending.binding)
+    const original = COMMANDS[command.id].defaultHotkey
+    if (original && areHotkeysEqual(pending.binding, original))
+      delete next[command.id]
+    else next[command.id] = pending.binding
+    saveHotkeys(next)
     setPending(null)
   }
 
@@ -148,7 +147,7 @@ function ShortcutRow({
     <div className="grid gap-3 px-4 py-3">
       <div className="flex items-center gap-4">
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <span className="text-sm font-medium">{command.title}</span>
+          <span className="text-sm font-medium">{command.name}</span>
           <span className="truncate text-xs text-muted-foreground">
             {command.description}
             {command.scope !== "global"
@@ -167,15 +166,15 @@ function ShortcutRow({
               ? "animate-pulse border-primary text-muted-foreground"
               : "hover:bg-muted"
           )}
-          aria-label={`Change shortcut for ${command.title}`}
+          aria-label={`Change shortcut for ${command.name}`}
         >
           {recorder.isRecording ? (
             recorder.steps.length > 0 ? (
               <BindingKeys
                 binding={
                   recorder.steps.length === 1
-                    ? hotkey(recorder.steps[0])
-                    : sequence(...recorder.steps)
+                    ? recorder.steps[0]
+                    : recorder.steps
                 }
               />
             ) : (
@@ -191,8 +190,8 @@ function ShortcutRow({
           variant="ghost"
           size="icon-sm"
           className={cn(!customized && "invisible")}
-          onClick={() => resetBinding(command.id)}
-          aria-label={`Reset shortcut for ${command.title}`}
+          onClick={() => resetCustomHotkey(command.id)}
+          aria-label={`Reset shortcut for ${command.name}`}
         >
           <RotateCcwIcon />
         </Button>
@@ -205,7 +204,7 @@ function ShortcutRow({
               {formatBinding(pending.binding)}
             </span>{" "}
             is already used by{" "}
-            {pending.conflicts.map((other) => other.title).join(", ")}.
+            {conflicts.map((other) => other.meta?.name ?? other.id).join(", ")}.
           </span>
           <Button size="xs" variant="outline" onClick={() => setPending(null)}>
             Cancel

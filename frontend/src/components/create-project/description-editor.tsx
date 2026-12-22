@@ -3,13 +3,6 @@ import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBlockquote } from "reactjs-tiptap-editor/blockquote"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
-import { RichTextBubbleCodeBlock } from "reactjs-tiptap-editor/bubble/codeblock"
-import { RichTextBubbleColumns } from "reactjs-tiptap-editor/bubble/columns"
-import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
-import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
-import { RichTextBubbleImage } from "reactjs-tiptap-editor/bubble/media"
-import { RichTextBubbleTable } from "reactjs-tiptap-editor/bubble/table"
-import { RichTextBubbleText } from "reactjs-tiptap-editor/bubble/text"
 import { RichTextBulletList } from "reactjs-tiptap-editor/bulletlist"
 import { RichTextClear } from "reactjs-tiptap-editor/clear"
 import { RichTextCode } from "reactjs-tiptap-editor/code"
@@ -39,13 +32,13 @@ import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
 import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
-import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
 import { ExcalidrawToolbarButton } from "@/components/editor-excalidraw/excalidraw-toolbar-button"
 import {
   EditorImageDialog,
   ImageToolbarButton,
 } from "@/components/editor-image/editor-image-dialog"
 import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
+import { EditorSelectionBubbles } from "@/components/editor-selection-bubbles"
 import { useTheme } from "@/components/theme-provider"
 import { Kbd } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
@@ -60,7 +53,7 @@ import {
   storedDescription,
 } from "./description-html"
 import { GitHubMarkButtons, TableColumnAlignButtons } from "./github-toolbar"
-import { descriptionSlashCommands, githubSlashCommands } from "./slash-commands"
+import { slashCommands } from "./slash-commands"
 
 // The description field of the Create Project form, in both of its layouts:
 // a bordered box in the compact dialog and the full writing surface of Paper's
@@ -98,9 +91,6 @@ function GitHubSelectionControls({ editor }: { editor: Editor }) {
     </>
   )
 }
-
-// Merged cells have no Markdown; GitHub's tables are a plain grid.
-const GITHUB_HIDDEN_TABLE_ACTIONS = ["mergeCells", "splitCells"]
 
 export default function DescriptionEditor({
   value,
@@ -322,33 +312,14 @@ export default function DescriptionEditor({
               : undefined
           }
         />
-        <RichTextBubbleText
-          buttonBubble={
-            github ? (
-              <GitHubSelectionControls editor={editor} />
-            ) : (
-              selectionControls
-            )
-          }
-        />
-        <RichTextBubbleLink />
-        <RichTextBubbleImage />
-        <ExcalidrawImageBubble editor={editor} />
-        {github ? (
-          <>
-            <RichTextBubbleTable hiddenActions={GITHUB_HIDDEN_TABLE_ACTIONS} />
-            <RichTextBubbleKatex />
-          </>
-        ) : (
-          <>
-            <RichTextBubbleTable />
-            <RichTextBubbleColumns />
-          </>
-        )}
-        <RichTextBubbleCodeBlock />
-        <SlashCommandList
-          commandList={github ? githubSlashCommands : descriptionSlashCommands}
-        />
+        <EditorSelectionBubbles editor={editor} github={github}>
+          {github ? (
+            <GitHubSelectionControls editor={editor} />
+          ) : (
+            selectionControls
+          )}
+        </EditorSelectionBubbles>
+        <SlashCommandList commandList={slashCommands} />
       </RichTextProvider>
       <EditorImageDialog
         editor={editor}

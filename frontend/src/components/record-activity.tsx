@@ -377,7 +377,9 @@ function RecordCommentsSection({
                 onEdit={() => requestEditChange(entry.id)}
                 onCancelEdit={() => requestEditChange(null)}
                 onEditDirtyChange={(dirty) => {
-                  editDirty.current = { id: entry.id, dirty }
+                  if (editDirty.current.id === entry.id) {
+                    editDirty.current = { id: entry.id, dirty }
+                  }
                 }}
                 onSavedEdit={async (updated) => {
                   const key = source.key(record)
@@ -408,9 +410,15 @@ function RecordCommentsSection({
                       }
                     }
                   )
-                  editDirty.current = { id: "", dirty: false }
-                  setPendingEdit(null)
-                  setEditing(null)
+                  // A later edit (possibly on another comment) still needs its editor.
+                  if (
+                    editDirty.current.id === entry.id &&
+                    !editDirty.current.dirty
+                  ) {
+                    editDirty.current = { id: "", dirty: false }
+                    setPendingEdit(null)
+                    setEditing(null)
+                  }
                   void refresh()
                 }}
                 onDelete={() => setDeleting(entry)}
@@ -532,7 +540,7 @@ function RecordCommentsSection({
           }
           onCancelReply={() => setReply(null)}
           onPosted={() => {
-            setReply(null)
+            setReply((current) => (current === reply ? null : current))
             void refresh()
           }}
         />
@@ -649,10 +657,10 @@ function CommentComposer({
 }) {
   const { currentUser } = useCurrentUser()
   const { access } = useAccess(currentUser)
-  const [content, setContent] = React.useState("")
+  // The editor stays writable while posting. Only remount the submitted draft.
+  const [draft, setDraft] = React.useState({ key: 0, content: "" })
+  const { content } = draft
   const [focused, setFocused] = React.useState(false)
-  // A new key mounts an empty editor once a comment is posted.
-  const [draft, setDraft] = React.useState(0)
   const post = useFrappePost<{ message: { name: string } }>(
     source.commentMethod
   )
@@ -665,8 +673,9 @@ function CommentComposer({
       .call({ name: record, content, reply_to: replyTo?.quote.id })
       .catch(() => null)
     if (!response) return
-    setContent("")
-    setDraft((value) => value + 1)
+    setDraft((current) =>
+      current === draft ? { key: current.key + 1, content: "" } : current
+    )
     onPosted()
     toast.success("Comment posted")
   }
@@ -696,7 +705,7 @@ function CommentComposer({
       <div className="flex min-w-0 grow flex-col gap-2">
         <React.Suspense fallback={<Skeleton className="h-11 rounded-lg" />}>
           <CommentEditor
-            key={draft}
+            key={draft.key}
             ref={editor}
             privateImagesOnly={source.privateImagesOnly}
             project={project}
@@ -718,7 +727,9 @@ function CommentComposer({
                 </div>
               ) : null
             }
-            onChange={setContent}
+            onChange={(content) =>
+              setDraft((current) => ({ ...current, content }))
+            }
             onFocusChange={setFocused}
           />
         </React.Suspense>
@@ -793,7 +804,14 @@ function CommentEditBox({
   onSaved: (updated: UpdatedComment) => void | Promise<void>
 }) {
   const [content, setContent] = React.useState(entry.content ?? "")
+  const latestContent = React.useRef(content)
+  // Once a save lands, compare further changes with it, not the mount-time HTML.
+  const savedContent = React.useRef<string | null>(null)
   const [dirty, setDirty] = React.useState(false)
+  function markDirty(value: boolean) {
+    setDirty(value)
+    onDirtyChange(value)
+  }
   const [focused, setFocused] = React.useState(false)
   const update = useFrappePost<{ message: UpdatedComment }>(
     source.updateCommentMethod
@@ -807,6 +825,8 @@ function CommentEditBox({
       .call({ name: record, comment: entry.id, content })
       .catch(() => null)
     if (!response) return
+    savedContent.current = content
+    markDirty(latestContent.current !== content)
     await onSaved(response.message)
     toast.success("Comment updated")
   }
@@ -841,8 +861,12 @@ function CommentEditBox({
           publicImagesOnly={publicImagesOnly}
           flavour={flavour}
           onChange={(html, isDirty) => {
-            setDirty(isDirty)
-            onDirtyChange(isDirty)
+            latestContent.current = html
+            markDirty(
+              savedContent.current === null
+                ? isDirty
+                : html !== savedContent.current
+            )
             setContent(html)
           }}
           onFocusChange={setFocused}

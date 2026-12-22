@@ -1,5 +1,6 @@
 "use client"
 
+import { normalizeHotkey, useHotkeys } from "@tanstack/react-hotkeys"
 import type { DatePreset } from "@/components/data-table/types"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -38,14 +39,12 @@ export function DateRangePickerContent({
   setDate,
   presets = defaultPresets,
 }: DateRangePickerContentProps) {
-  React.useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      const preset = presets.find((preset) => preset.shortcut === e.key)
-      if (preset) setDate({ from: preset.from, to: preset.to })
-    }
-    document.addEventListener("keydown", down)
-    return () => document.removeEventListener("keydown", down)
-  }, [setDate, presets])
+  useHotkeys(
+    presets.map(({ shortcut, from, to }) => ({
+      hotkey: normalizeHotkey(shortcut),
+      callback: () => setDate({ from, to }),
+    }))
+  )
 
   return (
     <>

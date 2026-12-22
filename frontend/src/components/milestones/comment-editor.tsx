@@ -2,9 +2,6 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import * as React from "react"
 import { RichTextProvider } from "reactjs-tiptap-editor"
 import { RichTextBold } from "reactjs-tiptap-editor/bold"
-import { RichTextBubbleKatex } from "reactjs-tiptap-editor/bubble/katex"
-import { RichTextBubbleLink } from "reactjs-tiptap-editor/bubble/link"
-import { RichTextBubbleText } from "reactjs-tiptap-editor/bubble/text"
 import { RichTextCode } from "reactjs-tiptap-editor/code"
 import { RichTextItalic } from "reactjs-tiptap-editor/italic"
 import { RichTextLink } from "reactjs-tiptap-editor/link"
@@ -21,14 +18,11 @@ import {
   storedDescription,
 } from "@/components/create-project/description-html"
 import { GitHubMarkButtons } from "@/components/create-project/github-toolbar"
-import {
-  descriptionSlashCommands,
-  githubSlashCommands,
-} from "@/components/create-project/slash-commands"
+import { slashCommands } from "@/components/create-project/slash-commands"
 import { EditorExcalidrawDialog } from "@/components/editor-excalidraw/editor-excalidraw-dialog"
-import { ExcalidrawImageBubble } from "@/components/editor-excalidraw/excalidraw-image-bubble"
 import { EditorImageDialog } from "@/components/editor-image/editor-image-dialog"
 import { makeDraftImagesPublic } from "@/components/editor-image/image-file"
+import { EditorSelectionBubbles } from "@/components/editor-selection-bubbles"
 import { useTheme } from "@/components/theme-provider"
 import { useFrappe } from "@/lib/frappe-query"
 
@@ -204,21 +198,14 @@ export default function CommentEditor({
       {header}
       <RichTextProvider editor={editor}>
         <EditorContent editor={editor} className="envision-rte-content" />
-        <RichTextBubbleText
-          buttonBubble={
-            github ? (
-              <GitHubSelectionControls editor={editor} />
-            ) : (
-              selectionControls
-            )
-          }
-        />
-        <RichTextBubbleLink />
-        {github ? <RichTextBubbleKatex /> : null}
-        <ExcalidrawImageBubble editor={editor} />
-        <SlashCommandList
-          commandList={github ? githubSlashCommands : descriptionSlashCommands}
-        />
+        <EditorSelectionBubbles editor={editor} github={github} comment>
+          {github ? (
+            <GitHubSelectionControls editor={editor} />
+          ) : (
+            selectionControls
+          )}
+        </EditorSelectionBubbles>
+        <SlashCommandList commandList={slashCommands} />
       </RichTextProvider>
       {/* "/image" and "/excalidraw": stored when the comment is posted. */}
       <EditorImageDialog

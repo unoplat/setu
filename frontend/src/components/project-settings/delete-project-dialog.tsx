@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { FieldError, FieldLabel } from "@/components/ui/field"
+import { useScope } from "@/lib/commands"
 
 import { confirmsDeletion } from "./form"
 
@@ -39,6 +40,8 @@ export function DeleteProjectDialog({
   onConfirm: () => void
   onOpenTasks: () => void
 }) {
+  useScope("confirm", kind !== null)
+
   return (
     <Dialog
       open={kind !== null}

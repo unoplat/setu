@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.tests.tsbuildinfo"
+  },
+  "include": ["./**/*.tsx", "../vitest.config.ts"]
+}

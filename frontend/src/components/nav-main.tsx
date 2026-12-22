@@ -1,5 +1,5 @@
 import { Link, useMatchRoute, type LinkProps } from "@tanstack/react-router"
-import { useKeyHold } from "@tanstack/react-hotkeys"
+import { useHotkeyScopesState, useKeyHold } from "@tanstack/react-hotkeys"
 
 import { HotkeyHint } from "@/components/hotkey-hint"
 import {
@@ -9,12 +9,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import {
-  isScopeEnabled,
-  useIsTyping,
-  useScopeStack,
-  type CommandId,
-} from "@/lib/commands"
+import { useIsTyping, type CommandId } from "@/lib/commands"
 
 export interface NavItem {
   title: string
@@ -43,7 +38,7 @@ export function NavMain({ items }: { items: readonly NavItem[] }) {
   // a field, or under a modal scope.
   const holdingG = useKeyHold("G")
   const typing = useIsTyping()
-  const globalEnabled = isScopeEnabled("global", useScopeStack())
+  const globalEnabled = !useHotkeyScopesState().suspended.includes("global")
   const revealHints = holdingG && !typing && globalEnabled
   return (
     <SidebarGroup>

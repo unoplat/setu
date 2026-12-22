@@ -113,6 +113,42 @@ export function SubtasksSection({
     ])
   }
 
+  // Why the last Enter added nothing, shown under the row as Create
+  // subtask's sheet shows it inside its form; any edit to the row clears it.
+  const [failed, setFailed] = React.useState<{
+    draft: SubtaskDraft
+    message: string
+  } | null>(null)
+  const failure = failed?.draft === draft ? failed.message : null
+  const { call: createTask, loading: creating } = useFrappePost<{
+    message: { name: string; subject: string }
+  }>("setu.api.task.create_task")
+
+  async function create() {
+    const subject = draft.subject.trim()
+    if (!subject || creating || expanded !== null) return
+    const response = await createTask({
+      project,
+      parent_task: task.name,
+      subject,
+      status: draft.status,
+      priority: draft.priority,
+      task_type: draft.type,
+      assignees: draft.assignees.length ? draft.assignees : undefined,
+      due_date: draft.due_date || undefined,
+    }).catch((error: FrappeError) => {
+      // The row keeps every pick, with the reason under it.
+      setFailed({ draft, message: frappeErrorMessage(error) })
+      return null
+    })
+    if (!response) return
+    // The picks stay for the next one, as a list is often typed in a row.
+    setDraft((current) =>
+      current.subject === draft.subject ? { ...current, subject: "" } : current
+    )
+    await refresh().catch(() => undefined)
+  }
+
   function startAdding() {
     // A phone has no room for the table's inline row: the sheet opens.
     if (isMobile) {
@@ -129,11 +165,12 @@ export function SubtasksSection({
   }
 
   function expand() {
+    if (creating) return
     setExpanded({ ...draft, subject: draft.subject.trim() })
   }
 
   useCommand("task.expandSubtask", expand, {
-    enabled: canAdd && !blocked && adding && expanded === null,
+    enabled: canAdd && !blocked && !creating && adding && expanded === null,
   })
 
   // A Task marked Done or Cancelled while the row was open takes no Subtask.
@@ -141,11 +178,12 @@ export function SubtasksSection({
     adding && !blocked && !isMobile ? (
       <InlineSubtaskRow
         project={project}
-        parent={task.name}
         parentDue={task.due_date ?? undefined}
         draft={draft}
         onDraftChange={setDraft}
-        onCreated={refresh}
+        onCreate={create}
+        failure={failure}
+        creating={creating}
         onCancel={cancelAdding}
         onExpand={expand}
       />
@@ -172,6 +210,7 @@ export function SubtasksSection({
           done={done}
           canAdd={canAdd}
           blocked={blocked}
+          creating={creating}
           onExpand={expand}
           onAdd={startAdding}
         />
@@ -220,6 +259,7 @@ function SubtasksHeader({
   done,
   canAdd,
   blocked,
+  creating,
   onExpand,
   onAdd,
 }: {
@@ -228,6 +268,7 @@ function SubtasksHeader({
   done: number
   canAdd: boolean
   blocked: boolean
+  creating: boolean
   onExpand: () => void
   onAdd: () => void
 }) {
@@ -248,7 +289,7 @@ function SubtasksHeader({
           <ActionTooltip tip={blocked ? REOPEN_TO_ADD : undefined}>
             <SectionExpandButton
               command="task.expandSubtask"
-              disabled={blocked}
+              disabled={blocked || creating}
               focusableWhenDisabled
               onClick={onExpand}
             />
@@ -440,61 +481,30 @@ function EmptySubtasks({
  */
 function InlineSubtaskRow({
   project,
-  parent,
   parentDue,
   draft,
   onDraftChange,
-  onCreated,
+  onCreate,
+  failure,
+  creating,
   onCancel,
   onExpand,
 }: {
   project: string
-  parent: string
   /** ERPNext lets no Subtask be due after its parent. */
   parentDue: string | undefined
   draft: SubtaskDraft
   /** Takes an updater, so a pick made while a create is in flight holds. */
   onDraftChange: React.Dispatch<React.SetStateAction<SubtaskDraft>>
-  onCreated: () => Promise<unknown>
+  onCreate: () => Promise<void>
+  failure: string | null
+  creating: boolean
   onCancel: () => void
   onExpand: () => void
 }) {
   const { table } = useDataTable<LinkedTask, unknown>()
   const [focused, setFocused] = React.useState(false)
-  // Why the last Enter added nothing, shown under the row as Create
-  // subtask's sheet shows it inside its form; any edit to the row clears it.
-  const [failed, setFailed] = React.useState<{
-    draft: SubtaskDraft
-    message: string
-  } | null>(null)
-  const failure = failed?.draft === draft ? failed.message : null
-  const { call, loading } = useFrappePost<{
-    message: { name: string; subject: string }
-  }>("setu.api.task.create_task")
   useScope("subtask-row", focused)
-
-  async function create() {
-    const subject = draft.subject.trim()
-    if (!subject || loading) return
-    const response = await call({
-      project,
-      parent_task: parent,
-      subject,
-      status: draft.status,
-      priority: draft.priority,
-      task_type: draft.type,
-      assignees: draft.assignees.length ? draft.assignees : undefined,
-      due_date: draft.due_date || undefined,
-    }).catch((error: FrappeError) => {
-      // The row keeps every pick, with the reason under it.
-      setFailed({ draft, message: frappeErrorMessage(error) })
-      return null
-    })
-    if (!response) return
-    // The picks stay for the next one, as a list is often typed in a row.
-    onDraftChange((current) => ({ ...current, subject: "" }))
-    await onCreated().catch(() => undefined)
-  }
 
   function cell(id: string): React.ReactNode {
     switch (id) {
@@ -523,7 +533,7 @@ function InlineSubtaskRow({
                 !event.shiftKey
               ) {
                 event.preventDefault()
-                void create()
+                void onCreate()
               } else if (event.key === "Escape") {
                 event.preventDefault()
                 onCancel()
@@ -602,6 +612,7 @@ function InlineSubtaskRow({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="Expand: open every field"
+                  disabled={creating}
                   onClick={onExpand}
                 />
               }
