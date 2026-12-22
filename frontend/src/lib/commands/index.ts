@@ -1,13 +1,9 @@
 export {
   bindingKey,
-  findConflicts,
   getBinding,
-  isCustomized,
-  resetAllBindings,
-  resetBinding,
-  setBinding,
+  saveHotkeys,
   useBinding,
-  useBindingsVersion,
+  useSavedHotkeys,
 } from "./bindings"
 export {
   COMMAND_GROUPS,
@@ -15,16 +11,14 @@ export {
   COMMANDS,
   SCOPES,
   getCommand,
-  hotkey,
+  isCommandId,
   listCommands,
-  sequence,
-  type Binding,
   type CommandDefinition,
   type CommandGroup,
   type CommandId,
   type CommandScope,
 } from "./registry"
 export { chordTokens, formatBinding } from "./format"
-export { isScopeEnabled, useScope, useScopeStack } from "./scopes"
+export { useScope, useScopeStack } from "./scopes"
 export { useIsTyping } from "./typing"
 export { useCommand } from "./use-command"

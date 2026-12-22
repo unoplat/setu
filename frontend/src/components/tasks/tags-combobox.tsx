@@ -28,7 +28,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { formatBinding, hotkey } from "@/lib/commands"
+import { formatBinding } from "@/lib/commands"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import { isSyncTag } from "@/lib/github"
 import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
@@ -43,7 +43,6 @@ import {
 // Paper 03e: the highlighted tag's own key, alongside Enter (pick) and Escape
 // (close). Local to the picker's search box, so it is not a rebindable command.
 const DELETE_KEYS = "Mod+Backspace"
-const DELETE_HOTKEY = hotkey(DELETE_KEYS)
 
 // Paper 03: "Add tags". Tags are Frappe's site-wide document tags (CONTEXT.md,
 // Tag), so the popup offers every existing one. Creating is the fallback, not
@@ -302,7 +301,7 @@ export function TagsCombobox({
             )}
             {deletable(highlighted) ? (
               <span className="flex shrink-0 items-center gap-1.5">
-                <Kbd>{formatBinding(DELETE_HOTKEY)}</Kbd>
+                <Kbd>{formatBinding(DELETE_KEYS)}</Kbd>
                 Delete
               </span>
             ) : null}
@@ -355,7 +354,7 @@ function DeleteTagButton({ onPress }: { onPress: () => void }) {
       </TooltipTrigger>
       <TooltipContent>
         Delete tag everywhere
-        <Kbd>{formatBinding(DELETE_HOTKEY)}</Kbd>
+        <Kbd>{formatBinding(DELETE_KEYS)}</Kbd>
       </TooltipContent>
     </Tooltip>
   )

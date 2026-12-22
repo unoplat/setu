@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/empty"
 import { useAccess } from "@/lib/access"
 import { useCurrentUser } from "@/lib/auth"
+import { COMMANDS, saveHotkeys, useSavedHotkeys } from "@/lib/commands"
 import {
   frappeErrorMessage,
   frappeExceptionType,
@@ -60,16 +61,34 @@ export function App() {
         siteName={siteName}
         socketPort={window.location.port || undefined}
       >
-        {/* Command bindings (src/lib/commands) are registered through TanStack
-            Hotkeys; the provider only sets shared defaults. */}
-        <HotkeysProvider defaultOptions={{ hotkeySequence: { timeout: 1500 } }}>
+        <CommandProvider>
           <RouterWithAuth />
-        </HotkeysProvider>
+        </CommandProvider>
       </FrappeProvider>
       {import.meta.env.DEV ? (
         <ReactQueryDevtools buttonPosition="bottom-left" />
       ) : null}
     </QueryClientProvider>
+  )
+}
+
+function CommandProvider({ children }: { children: React.ReactNode }) {
+  const customHotkeys = useSavedHotkeys()
+  return (
+    <HotkeysProvider
+      appHotkeys={COMMANDS}
+      customHotkeys={customHotkeys}
+      onCustomHotkeysChange={saveHotkeys}
+      defaultOptions={{
+        hotkey: {
+          timeout: 1500,
+          ignoreDefaultPrevented: true,
+          conflictBehavior: "allow",
+        },
+      }}
+    >
+      {children}
+    </HotkeysProvider>
   )
 }
 

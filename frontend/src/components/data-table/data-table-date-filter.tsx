@@ -1,4 +1,5 @@
 import * as React from "react"
+import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { format, isSameYear } from "date-fns"
 import { PlusCircleIcon, XIcon } from "lucide-react"
 import type { DateRange } from "react-day-picker"
@@ -29,6 +30,7 @@ export function DataTableDateFilter<TData>({
   label,
   presets,
 }: DataTableTimerangeFilterField<TData>) {
+  const pickerScope = React.useId()
   const { table, columnFilters } = useDataTable()
   const column = table.getColumn(value as string)
   const filterValue = columnFilters.find((filter) => filter.id === value)?.value
@@ -76,11 +78,13 @@ export function DataTableDateFilter<TData>({
         ) : null}
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <DateRangePickerContent
-          date={date}
-          setDate={setDate}
-          presets={presets}
-        />
+        <HotkeysProvider scope={pickerScope} exclusive>
+          <DateRangePickerContent
+            date={date}
+            setDate={setDate}
+            presets={presets}
+          />
+        </HotkeysProvider>
         {date?.from ? (
           <>
             <Separator />

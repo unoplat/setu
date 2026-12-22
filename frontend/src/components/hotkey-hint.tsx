@@ -1,4 +1,4 @@
-import { formatForDisplay } from "@tanstack/react-hotkeys"
+import { formatForDisplay, type Hotkey } from "@tanstack/react-hotkeys"
 
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { cn } from "@/lib/utils"
@@ -6,7 +6,6 @@ import {
   chordTokens,
   formatBinding,
   useBinding,
-  type Binding,
   type CommandId,
 } from "@/lib/commands"
 
@@ -17,7 +16,7 @@ import {
 
 // Repeated values (e.g. G then G) need distinct identities. Count occurrences
 // per value, not positions in the list, so unrelated insertions/reorders are safe.
-function keyedKeycaps<T extends string>(values: T[]) {
+function keyedKeycaps<T extends string>(values: readonly T[]) {
   const occurrences = new Map<T, number>()
   return values.map((value) => {
     const occurrence = occurrences.get(value) ?? 0
@@ -31,14 +30,14 @@ export function BindingKeys({
   binding,
   className,
 }: {
-  binding: Binding | null
+  binding: Hotkey | null
   className?: string
 }) {
   if (!binding) return null
-  if (binding.kind === "sequence") {
+  if (typeof binding !== "string") {
     return (
       <KbdGroup className={className}>
-        {keyedKeycaps(binding.keys).map(({ value: key, id }, index) => (
+        {keyedKeycaps(binding).map(({ value: key, id }, index) => (
           <span key={id} className="inline-flex items-center gap-1">
             {index > 0 ? (
               <span className="text-caption text-muted-foreground">then</span>

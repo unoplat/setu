@@ -1,16 +1,14 @@
-import type { Hotkey } from "@tanstack/react-hotkeys"
+import {
+  defineAppHotkeys,
+  type Hotkey,
+  type AppHotkeyOptions,
+} from "@tanstack/react-hotkeys"
 
 /**
  * Command registry.
  *
- * A command is *what* happens ("New project"); a binding is *how* it is
- * triggered (`N`, or the sequence `G` then `P`). The registry only carries the
- * default binding; the effective binding (with user overrides) lives in
- * `bindings.ts`, so users can rebind commands without touching the handlers.
- *
- * Scopes decide when a command may fire (see `scopes.ts`): `global` commands
- * work everywhere except under a modal scope, and modal scopes (dialogs) only
- * expose their own commands.
+ * The catalog defines the shortcuts even for unmounted pages. Components
+ * register the entry itself, so TanStack applies user overrides at runtime.
  */
 
 export type CommandScope =
@@ -40,7 +38,6 @@ export type CommandScope =
   | "todo-list-form"
   | "subtask-row"
   | "confirm"
-  | "shortcut-recorder"
 
 export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   global: { label: "Everywhere", modal: false },
@@ -77,20 +74,6 @@ export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   // Owns no commands: a Delete confirm is open, and nothing
   // behind it should fire.
   confirm: { label: "Confirm dialog", modal: true },
-  // Owns no commands; pushed while recording so nothing else fires.
-  "shortcut-recorder": { label: "Recording a shortcut", modal: true },
-}
-
-export type Binding =
-  | { kind: "hotkey"; hotkey: Hotkey }
-  | { kind: "sequence"; keys: Hotkey[] }
-
-export function hotkey(value: Hotkey): Binding {
-  return { kind: "hotkey", hotkey: value }
-}
-
-export function sequence(...keys: Hotkey[]): Binding {
-  return { kind: "sequence", keys }
 }
 
 export type CommandGroup =
@@ -133,620 +116,778 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
 ]
 
 interface CommandSpec {
-  title: string
-  description: string
-  group: CommandGroup
+  hotkey: Hotkey | null
   scope: CommandScope
-  defaultBinding: Binding | null
-  /**
-   * Override TanStack Hotkeys' smart default. Left unset, single keys and
-   * Shift/Alt chords are ignored while typing in inputs; Mod chords and
-   * Escape still fire there.
-   */
-  ignoreInputs?: boolean
-  /** Listed in the ⌘K palette. Commands tied to a dialog stay out of it. */
-  inPalette?: boolean
-  /** Extra search terms matched in the ⌘K palette without changing visible copy. */
-  keywords?: readonly string[]
+  options?: AppHotkeyOptions
+  meta: {
+    name: string
+    description: string
+    group: CommandGroup
+    /** Listed in the ⌘K palette, with optional extra search terms. */
+    inPalette?: boolean
+    keywords?: readonly string[]
+  }
 }
 
-export const COMMANDS = {
+const declarations = {
   "palette.open": {
-    title: "Search",
-    description:
-      "Search tasks, modules, milestones, links, messages, projects and actions.",
-    group: "General",
+    hotkey: "Mod+K",
     scope: "global",
-    defaultBinding: hotkey("Mod+K"),
+    meta: {
+      name: "Search",
+      description:
+        "Search tasks, modules, milestones, links, messages, projects and actions.",
+      group: "General",
+    },
   },
   "theme.toggle": {
-    title: "Toggle dark mode",
-    description: "Switch between light and dark appearance.",
-    group: "General",
+    hotkey: "D",
     scope: "global",
-    defaultBinding: hotkey("D"),
-    inPalette: true,
+    meta: {
+      name: "Toggle dark mode",
+      description: "Switch between light and dark appearance.",
+      group: "General",
+      inPalette: true,
+    },
   },
   "feedback.open": {
-    title: "Submit feedback",
-    description:
-      "Share an idea, report a bug, or tell us what could be better.",
-    group: "General",
+    hotkey: null,
     scope: "global",
-    defaultBinding: null,
-    inPalette: true,
-    keywords: ["report", "bug", "idea", "suggestion", "support"],
+    meta: {
+      name: "Submit feedback",
+      description:
+        "Share an idea, report a bug, or tell us what could be better.",
+      group: "General",
+      inPalette: true,
+      keywords: ["report", "bug", "idea", "suggestion", "support"],
+    },
   },
   "whatsNew.open": {
-    title: "What’s new",
-    description:
-      "See recent Envision releases and whether an update is available.",
-    group: "General",
+    hotkey: null,
     scope: "global",
-    defaultBinding: null,
-    inPalette: true,
-    keywords: ["release", "notes", "changelog", "version", "update"],
+    meta: {
+      name: "What’s new",
+      description:
+        "See recent Envision releases and whether an update is available.",
+      group: "General",
+      inPalette: true,
+      keywords: ["release", "notes", "changelog", "version", "update"],
+    },
   },
   "feedback.toggleEditor": {
-    title: "Expand or collapse feedback editor",
-    description:
-      "Switch the feedback field between the compact box and the full editor.",
-    group: "General",
+    hotkey: "Mod+Shift+Enter",
     scope: "feedback",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse feedback editor",
+      description:
+        "Switch the feedback field between the compact box and the full editor.",
+      group: "General",
+    },
   },
   "feedback.collapseEditor": {
-    title: "Return to feedback form",
-    description: "Leave the full feedback editor, keeping your draft.",
-    group: "General",
+    hotkey: "Escape",
     scope: "feedback",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to feedback form",
+      description: "Leave the full feedback editor, keeping your draft.",
+      group: "General",
+    },
   },
   "feedback.submit": {
-    title: "Send feedback",
-    description: "Send your feedback from the compact form.",
-    group: "General",
+    hotkey: "Mod+Enter",
     scope: "feedback",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Send feedback",
+      description: "Send your feedback from the compact form.",
+      group: "General",
+    },
   },
   "nav.projects": {
-    title: "Go to Projects",
-    description: "Open the Projects landing page.",
-    group: "Navigation",
+    hotkey: ["G", "P"],
     scope: "global",
-    defaultBinding: sequence("G", "P"),
-    inPalette: true,
+    meta: {
+      name: "Go to Projects",
+      description: "Open the Projects landing page.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "nav.myTasks": {
-    title: "Go to My tasks",
-    description: "Open your task list.",
-    group: "Navigation",
+    hotkey: ["G", "T"],
     scope: "global",
-    defaultBinding: sequence("G", "T"),
-    inPalette: true,
+    meta: {
+      name: "Go to My tasks",
+      description: "Open your task list.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "nav.todos": {
-    title: "Go to My todos",
-    description: "Open your personal todo list.",
-    group: "Navigation",
+    hotkey: ["G", "D"],
     scope: "global",
-    defaultBinding: sequence("G", "D"),
-    inPalette: true,
+    meta: {
+      name: "Go to My todos",
+      description: "Open your personal todo list.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "nav.inbox": {
-    title: "Go to Inbox",
-    description: "Open your inbox.",
-    group: "Navigation",
+    hotkey: ["G", "I"],
     scope: "global",
-    defaultBinding: sequence("G", "I"),
-    inPalette: true,
+    meta: {
+      name: "Go to Inbox",
+      description: "Open your inbox.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "nav.settings": {
-    title: "Go to Settings",
-    description: "Open application settings.",
-    group: "Navigation",
+    hotkey: ["G", "S"],
     scope: "global",
-    defaultBinding: sequence("G", "S"),
-    inPalette: true,
+    meta: {
+      name: "Go to Settings",
+      description: "Open application settings.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "project.new": {
-    title: "New project",
-    description: "Open the Create Project dialog.",
-    group: "Projects",
+    hotkey: "N",
     scope: "global",
-    defaultBinding: hotkey("N"),
-    inPalette: true,
+    meta: {
+      name: "New project",
+      description: "Open the Create Project dialog.",
+      group: "Projects",
+      inPalette: true,
+    },
   },
   "createProject.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the description between the compact field and the full editor.",
-    group: "Create project",
+    hotkey: "Mod+Shift+Enter",
     scope: "create-project",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the description between the compact field and the full editor.",
+      group: "Create project",
+    },
   },
   "createProject.collapseDescription": {
-    title: "Return to the form",
-    description: "Leave the full description editor, keeping the draft.",
-    group: "Create project",
+    hotkey: "Escape",
     scope: "create-project",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the form",
+      description: "Leave the full description editor, keeping the draft.",
+      group: "Create project",
+    },
   },
   "createProject.submitStep": {
-    title: "Create project",
-    description: "Submit the Create Project form from any field.",
-    group: "Create project",
+    hotkey: "Mod+Enter",
     scope: "create-project",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Create project",
+      description: "Submit the Create Project form from any field.",
+      group: "Create project",
+    },
   },
   "projectSettings.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the project description between the field and the full editor.",
-    group: "Project settings",
+    hotkey: "Mod+Shift+Enter",
     scope: "project-settings",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the project description between the field and the full editor.",
+      group: "Project settings",
+    },
   },
   "projectSettings.collapseDescription": {
-    title: "Return to settings",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Project settings",
+    hotkey: "Escape",
     scope: "project-settings",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to settings",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Project settings",
+    },
   },
   "projectSettings.save": {
-    title: "Save changes",
-    description: "Save the project's name and description from any field.",
-    group: "Project settings",
+    hotkey: "Mod+Enter",
     scope: "project-settings",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save changes",
+      description: "Save the project's name and description from any field.",
+      group: "Project settings",
+    },
   },
   "createMilestone.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the milestone description between the field and the full editor.",
-    group: "Create milestone",
+    hotkey: "Mod+Shift+Enter",
     scope: "create-milestone",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the milestone description between the field and the full editor.",
+      group: "Create milestone",
+    },
   },
   "createMilestone.collapseDescription": {
-    title: "Return to the form",
-    description: "Leave the full description editor, keeping the draft.",
-    group: "Create milestone",
+    hotkey: "Escape",
     scope: "create-milestone",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the form",
+      description: "Leave the full description editor, keeping the draft.",
+      group: "Create milestone",
+    },
   },
   "createMilestone.submit": {
-    title: "Create milestone",
-    description: "Submit the Create Milestone form from any field.",
-    group: "Create milestone",
+    hotkey: "Mod+Enter",
     scope: "create-milestone",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Create milestone",
+      description: "Submit the Create Milestone form from any field.",
+      group: "Create milestone",
+    },
   },
   "milestone.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the milestone description between the field and the full editor.",
-    group: "Milestone",
+    hotkey: "Mod+Shift+Enter",
     scope: "milestone",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the milestone description between the field and the full editor.",
+      group: "Milestone",
+    },
   },
   "milestone.collapseDescription": {
-    title: "Return to the milestone",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Milestone",
+    hotkey: "Escape",
     scope: "milestone",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the milestone",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Milestone",
+    },
   },
   "milestone.save": {
-    title: "Save now",
-    description:
-      "Save the milestone's description, and any other edit, right away.",
-    group: "Milestone",
+    hotkey: "Mod+Enter",
     scope: "milestone",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save now",
+      description:
+        "Save the milestone's description, and any other edit, right away.",
+      group: "Milestone",
+    },
   },
   "milestone.comment": {
-    title: "Post comment",
-    description: "Post the comment you are writing on a milestone.",
-    group: "Milestone",
+    hotkey: "Mod+Enter",
     scope: "milestone-comment",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post comment",
+      description: "Post the comment you are writing on a milestone.",
+      group: "Milestone",
+    },
   },
   "createModule.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the module description between the field and the full editor.",
-    group: "Create module",
+    hotkey: "Mod+Shift+Enter",
     scope: "create-module",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the module description between the field and the full editor.",
+      group: "Create module",
+    },
   },
   "createModule.collapseDescription": {
-    title: "Return to the form",
-    description: "Leave the full description editor, keeping the draft.",
-    group: "Create module",
+    hotkey: "Escape",
     scope: "create-module",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the form",
+      description: "Leave the full description editor, keeping the draft.",
+      group: "Create module",
+    },
   },
   "createModule.submit": {
-    title: "Create module",
-    description: "Submit the Create Module form from any field.",
-    group: "Create module",
+    hotkey: "Mod+Enter",
     scope: "create-module",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Create module",
+      description: "Submit the Create Module form from any field.",
+      group: "Create module",
+    },
   },
   "module.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the module description between the field and the full editor.",
-    group: "Module",
+    hotkey: "Mod+Shift+Enter",
     scope: "module",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the module description between the field and the full editor.",
+      group: "Module",
+    },
   },
   "module.collapseDescription": {
-    title: "Return to the module",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Module",
+    hotkey: "Escape",
     scope: "module",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the module",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Module",
+    },
   },
   "module.save": {
-    title: "Save now",
-    description:
-      "Save the module's description, and any other edit, right away.",
-    group: "Module",
+    hotkey: "Mod+Enter",
     scope: "module",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save now",
+      description:
+        "Save the module's description, and any other edit, right away.",
+      group: "Module",
+    },
   },
   "module.comment": {
-    title: "Post comment",
-    description: "Post the comment you are writing on a module.",
-    group: "Module",
+    hotkey: "Mod+Enter",
     scope: "module-comment",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post comment",
+      description: "Post the comment you are writing on a module.",
+      group: "Module",
+    },
   },
   "nav.messageBoard": {
-    title: "Go to Message Board",
-    description: "Open this project’s Message Board.",
-    group: "Navigation",
+    hotkey: ["G", "B"],
     scope: "project",
-    defaultBinding: sequence("G", "B"),
-    inPalette: true,
+    meta: {
+      name: "Go to Message Board",
+      description: "Open this project’s Message Board.",
+      group: "Navigation",
+      inPalette: true,
+    },
   },
   "messageBoard.new": {
-    title: "New message",
-    description: "Start a message or resume your draft.",
-    group: "Message Board",
+    hotkey: "C",
     scope: "message-board",
-    defaultBinding: hotkey("C"),
-    inPalette: true,
+    meta: {
+      name: "New message",
+      description: "Start a message or resume your draft.",
+      group: "Message Board",
+      inPalette: true,
+    },
   },
   "messageBoard.search": {
-    title: "Search messages",
-    description: "Search this board and its replies.",
-    group: "Message Board",
+    hotkey: "/",
     scope: "message-board",
-    defaultBinding: hotkey("/"),
+    meta: {
+      name: "Search messages",
+      description: "Search this board and its replies.",
+      group: "Message Board",
+    },
   },
   "messageBoard.nextRow": {
-    title: "Next message",
-    description: "Move focus through the message list.",
-    group: "Message Board",
+    hotkey: "J",
     scope: "message-board",
-    defaultBinding: hotkey("J"),
+    meta: {
+      name: "Next message",
+      description: "Move focus through the message list.",
+      group: "Message Board",
+    },
   },
   "messageBoard.nextRowArrow": {
-    title: "Next message (alternate)",
-    description: "Move focus through the message list.",
-    group: "Message Board",
+    hotkey: "ArrowDown",
     scope: "message-board",
-    defaultBinding: hotkey("ArrowDown"),
+    meta: {
+      name: "Next message (alternate)",
+      description: "Move focus through the message list.",
+      group: "Message Board",
+    },
   },
   "messageBoard.prevRow": {
-    title: "Previous message",
-    description: "Move focus through the message list.",
-    group: "Message Board",
+    hotkey: "K",
     scope: "message-board",
-    defaultBinding: hotkey("K"),
+    meta: {
+      name: "Previous message",
+      description: "Move focus through the message list.",
+      group: "Message Board",
+    },
   },
   "messageBoard.prevRowArrow": {
-    title: "Previous message (alternate)",
-    description: "Move focus through the message list.",
-    group: "Message Board",
+    hotkey: "ArrowUp",
     scope: "message-board",
-    defaultBinding: hotkey("ArrowUp"),
+    meta: {
+      name: "Previous message (alternate)",
+      description: "Move focus through the message list.",
+      group: "Message Board",
+    },
   },
   "messageBoard.openRow": {
-    title: "Open message",
-    description: "Read the focused message and its replies.",
-    group: "Message Board",
+    hotkey: "Enter",
     scope: "message-board",
-    defaultBinding: hotkey("Enter"),
+    meta: {
+      name: "Open message",
+      description: "Read the focused message and its replies.",
+      group: "Message Board",
+    },
   },
   "messageBoard.toggleUnread": {
-    title: "Toggle unread",
-    description: "Mark the focused message read or unread.",
-    group: "Message Board",
+    hotkey: "U",
     scope: "message-board",
-    defaultBinding: hotkey("U"),
+    meta: {
+      name: "Toggle unread",
+      description: "Mark the focused message read or unread.",
+      group: "Message Board",
+    },
   },
   "messageBoard.togglePin": {
-    title: "Toggle pin",
-    description: "Pin or unpin the focused message.",
-    group: "Message Board",
+    hotkey: "P",
     scope: "message-board",
-    defaultBinding: hotkey("P"),
+    meta: {
+      name: "Toggle pin",
+      description: "Pin or unpin the focused message.",
+      group: "Message Board",
+    },
   },
   "messageBoard.archive": {
-    title: "Archive message",
-    description: "Archive or restore the focused message.",
-    group: "Message Board",
+    hotkey: "Shift+A",
     scope: "message-board",
-    defaultBinding: hotkey("Shift+A"),
+    meta: {
+      name: "Archive message",
+      description: "Archive or restore the focused message.",
+      group: "Message Board",
+    },
   },
   "createMessage.submit": {
-    title: "Post message",
-    description: "Publish the message to this project.",
-    group: "New message",
+    hotkey: "Mod+Enter",
     scope: "create-message",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post message",
+      description: "Publish the message to this project.",
+      group: "New message",
+    },
   },
   "createMessage.toggleBody": {
-    title: "Expand editor",
-    description: "Switch between the panel and full editor.",
-    group: "New message",
+    hotkey: "Mod+Shift+Enter",
     scope: "create-message",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Expand editor",
+      description: "Switch between the panel and full editor.",
+      group: "New message",
+    },
   },
   "createMessage.collapseBody": {
-    title: "Return to board",
-    description: "Collapse the editor or close and keep a draft.",
-    group: "New message",
+    hotkey: "Escape",
     scope: "create-message",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to board",
+      description: "Collapse the editor or close and keep a draft.",
+      group: "New message",
+    },
   },
   "message.back": {
-    title: "Back to Message Board",
-    description: "Return to the list or cancel editing.",
-    group: "Message",
+    hotkey: "Escape",
     scope: "message",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Back to Message Board",
+      description: "Return to the list or cancel editing.",
+      group: "Message",
+    },
   },
   "message.reply": {
-    title: "Reply to message",
-    description: "Focus the reply box.",
-    group: "Message",
+    hotkey: "R",
     scope: "message",
-    defaultBinding: hotkey("R"),
-    inPalette: true,
+    meta: {
+      name: "Reply to message",
+      description: "Focus the reply box.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.edit": {
-    title: "Edit message",
-    description: "Edit the message and its attachments.",
-    group: "Message",
+    hotkey: "E",
     scope: "message",
-    defaultBinding: hotkey("E"),
-    inPalette: true,
+    meta: {
+      name: "Edit message",
+      description: "Edit the message and its attachments.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.save": {
-    title: "Save message",
-    description: "Save changes without notifying followers.",
-    group: "Message",
+    hotkey: "Mod+Enter",
     scope: "message",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save message",
+      description: "Save changes without notifying followers.",
+      group: "Message",
+    },
   },
   "message.toggleBody": {
-    title: "Expand message editor",
-    description: "Switch to or from the full editor.",
-    group: "Message",
+    hotkey: "Mod+Shift+Enter",
     scope: "message",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Expand message editor",
+      description: "Switch to or from the full editor.",
+      group: "Message",
+    },
   },
   "message.toggleFollow": {
-    title: "Follow or unfollow message",
-    description: "Toggle Inbox notifications for new replies.",
-    group: "Message",
+    hotkey: "F",
     scope: "message",
-    defaultBinding: hotkey("F"),
-    inPalette: true,
+    meta: {
+      name: "Follow or unfollow message",
+      description: "Toggle Inbox notifications for new replies.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.togglePin": {
-    title: "Pin or unpin message",
-    description: "Toggle pinning at the top of the board.",
-    group: "Message",
+    hotkey: "P",
     scope: "message",
-    defaultBinding: hotkey("P"),
-    inPalette: true,
+    meta: {
+      name: "Pin or unpin message",
+      description: "Toggle pinning at the top of the board.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.archive": {
-    title: "Archive or restore message",
-    description: "Close the discussion or reopen it.",
-    group: "Message",
+    hotkey: "Shift+A",
     scope: "message",
-    defaultBinding: hotkey("Shift+A"),
-    inPalette: true,
+    meta: {
+      name: "Archive or restore message",
+      description: "Close the discussion or reopen it.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.markUnread": {
-    title: "Mark message unread",
-    description: "Mark unread and return to the list.",
-    group: "Message",
+    hotkey: "U",
     scope: "message",
-    defaultBinding: hotkey("U"),
-    inPalette: true,
+    meta: {
+      name: "Mark message unread",
+      description: "Mark unread and return to the list.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.createTask": {
-    title: "Create task from message",
-    description: "Start a task linked to this message.",
-    group: "Message",
+    hotkey: null,
     scope: "message",
-    defaultBinding: null,
-    inPalette: true,
+    meta: {
+      name: "Create task from message",
+      description: "Start a task linked to this message.",
+      group: "Message",
+      inPalette: true,
+    },
   },
   "message.comment": {
-    title: "Post reply",
-    description: "Post a reply to this message.",
-    group: "Message",
+    hotkey: "Mod+Enter",
     scope: "message-comment",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post reply",
+      description: "Post a reply to this message.",
+      group: "Message",
+    },
   },
   "createLink.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the link description between the field and the full editor.",
-    group: "Add link",
+    hotkey: "Mod+Shift+Enter",
     scope: "create-link",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the link description between the field and the full editor.",
+      group: "Add link",
+    },
   },
   "createLink.collapseDescription": {
-    title: "Return to the form",
-    description: "Leave the full description editor, keeping the draft.",
-    group: "Add link",
+    hotkey: "Escape",
     scope: "create-link",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the form",
+      description: "Leave the full description editor, keeping the draft.",
+      group: "Add link",
+    },
   },
   "createLink.submit": {
-    title: "Add link",
-    description: "Submit the Add link form from any field.",
-    group: "Add link",
+    hotkey: "Mod+Enter",
     scope: "create-link",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Add link",
+      description: "Submit the Add link form from any field.",
+      group: "Add link",
+    },
   },
   "link.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the link description between the field and the full editor.",
-    group: "Link",
+    hotkey: "Mod+Shift+Enter",
     scope: "link",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the link description between the field and the full editor.",
+      group: "Link",
+    },
   },
   "link.collapseDescription": {
-    title: "Return to the link",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Link",
+    hotkey: "Escape",
     scope: "link",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the link",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Link",
+    },
   },
   "link.save": {
-    title: "Save now",
-    description: "Save the link's description, and any other edit, right away.",
-    group: "Link",
+    hotkey: "Mod+Enter",
     scope: "link",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save now",
+      description:
+        "Save the link's description, and any other edit, right away.",
+      group: "Link",
+    },
   },
   "link.comment": {
-    title: "Post comment",
-    description: "Post the comment you are writing on a link.",
-    group: "Link",
+    hotkey: "Mod+Enter",
     scope: "link-comment",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post comment",
+      description: "Post the comment you are writing on a link.",
+      group: "Link",
+    },
   },
   "createTask.submit": {
-    title: "Create task",
-    description: "Submit the Create Task form from any field.",
-    group: "Create task",
+    hotkey: "Mod+Enter",
     scope: "create-task",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Create task",
+      description: "Submit the Create Task form from any field.",
+      group: "Create task",
+    },
   },
   "task.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the task description between the field and the full editor.",
-    group: "Task",
+    hotkey: "Mod+Shift+Enter",
     scope: "task",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the task description between the field and the full editor.",
+      group: "Task",
+    },
   },
   "task.collapseDescription": {
-    title: "Return to the task",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Task",
+    hotkey: "Escape",
     scope: "task",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the task",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Task",
+    },
   },
   "task.save": {
-    title: "Save now",
-    description: "Save the task's description, and any other edit, right away.",
-    group: "Task",
+    hotkey: "Mod+Enter",
     scope: "task",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save now",
+      description:
+        "Save the task's description, and any other edit, right away.",
+      group: "Task",
+    },
   },
   "task.expandSubtask": {
-    title: "Open every field",
-    description:
-      "Open the subtask you are adding in the Create subtask panel, keeping its title.",
-    group: "Task",
+    hotkey: "Mod+Shift+Enter",
     scope: "subtask-row",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Open every field",
+      description:
+        "Open the subtask you are adding in the Create subtask panel, keeping its title.",
+      group: "Task",
+    },
   },
   "task.comment": {
-    title: "Post comment",
-    description: "Post the comment you are writing on a task.",
-    group: "Task",
+    hotkey: "Mod+Enter",
     scope: "task-comment",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Post comment",
+      description: "Post the comment you are writing on a task.",
+      group: "Task",
+    },
   },
   "todo.toggleDescription": {
-    title: "Expand or collapse description",
-    description:
-      "Switch the todo description between the field and the full editor.",
-    group: "Todo",
+    hotkey: "Mod+Shift+Enter",
     scope: "todo",
-    defaultBinding: hotkey("Mod+Shift+Enter"),
+    meta: {
+      name: "Expand or collapse description",
+      description:
+        "Switch the todo description between the field and the full editor.",
+      group: "Todo",
+    },
   },
   "todo.collapseDescription": {
-    title: "Return to the todo",
-    description: "Leave the full description editor, keeping the edits.",
-    group: "Todo",
+    hotkey: "Escape",
     scope: "todo",
-    defaultBinding: hotkey("Escape"),
+    meta: {
+      name: "Return to the todo",
+      description: "Leave the full description editor, keeping the edits.",
+      group: "Todo",
+    },
   },
   "todo.save": {
-    title: "Save now",
-    description: "Save the todo's description, and any other edit, right away.",
-    group: "Todo",
+    hotkey: "Mod+Enter",
     scope: "todo",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Save now",
+      description:
+        "Save the todo's description, and any other edit, right away.",
+      group: "Todo",
+    },
   },
   "todo.quickAdd": {
-    title: "Add todo",
-    description: "Add the todo you are writing in the quick-add box.",
-    group: "Todo",
+    hotkey: "Mod+Enter",
     scope: "todo-quick-add",
-    defaultBinding: hotkey("Mod+Enter"),
-    ignoreInputs: false,
+    options: { ignoreInputs: false },
+    meta: {
+      name: "Add todo",
+      description: "Add the todo you are writing in the quick-add box.",
+      group: "Todo",
+    },
   },
 } as const satisfies Record<string, CommandSpec>
 
-export type CommandId = keyof typeof COMMANDS
+export const COMMANDS = defineAppHotkeys(declarations)
 
-export interface CommandDefinition extends CommandSpec {
+declare module "@tanstack/react-hotkeys" {
+  interface Register {
+    appHotkeys: typeof COMMANDS
+  }
+}
+
+export type CommandId = keyof typeof COMMANDS
+export type CommandDefinition = CommandSpec["meta"] & {
   id: CommandId
+  scope: CommandScope
 }
 
 export const COMMAND_IDS = Object.keys(COMMANDS) as CommandId[]
 
 export function getCommand(id: CommandId): CommandDefinition {
-  return { id, ...(COMMANDS[id] as CommandSpec) }
+  const { scope, meta } = declarations[id]
+  return { id, scope, ...meta }
 }
 
 export function listCommands(): CommandDefinition[] {
