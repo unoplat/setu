@@ -721,6 +721,8 @@ export function useMoveTask<T extends TaskSummary>(listKey: QueryKey) {
           .getMutationCache()
           .build(queryClient, {
             mutationKey,
+            // Share the inline editor's queue. Different tasks can still move in parallel.
+            scope: { id: `task:${task.name}` },
             mutationFn: () =>
               call.post<{ message: TaskDetail }>("setu.api.task.update_task", {
                 name: task.name,

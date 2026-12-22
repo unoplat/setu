@@ -148,7 +148,7 @@ export function SearchPalette() {
         command.group === group &&
         (command.id !== "feedback.open" || feedbackAvailable) &&
         (command.id !== "project.new" || canCreateProjects) &&
-        shows(command.title, [command.description, ...(command.keywords ?? [])])
+        shows(command.name, [command.description, ...(command.keywords ?? [])])
     ),
   })).filter((entry) => entry.commands.length > 0)
 
@@ -163,7 +163,7 @@ export function SearchPalette() {
     [
       ...matchingProjects.map((project) => project.project_name),
       ...commandGroups.flatMap((entry) =>
-        entry.commands.map((command) => command.title)
+        entry.commands.map((command) => command.name)
       ),
     ].some((name) => nameLeads(name, text))
 
@@ -269,7 +269,7 @@ export function SearchPalette() {
               value={`command:${command.id}`}
               onSelect={() => run(command)}
             >
-              <span>{command.title}</span>
+              <span>{command.name}</span>
               <CommandShortcut>
                 <HotkeyHint command={command.id} />
               </CommandShortcut>

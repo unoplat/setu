@@ -1,0 +1,80 @@
+diff --git a/lib/LinkEditBlock-C8XW8TcI.js b/lib/LinkEditBlock-C8XW8TcI.js
+index bf59b706ceceffd479fa1d19016c2210e84f4bfe..3fce1c0a454ab942ac19e2f62ee2563757fc825a 100644
+--- a/lib/LinkEditBlock-C8XW8TcI.js
++++ b/lib/LinkEditBlock-C8XW8TcI.js
+@@ -110,6 +110,9 @@ function w(a) {
+ 	}), [l, d] = g(!1), f = h(null), _ = h(null), b = u(C.name);
+ 	m(() => {
+ 		let e = () => {
++			// Both the toolbar and bubble replace the full link. Read that same range
++			// before prefilling the label, including when the cursor is inside it.
++			if (a.open !== false && a.editor.isActive("link")) a.editor.commands.extendMarkRange("link");
+ 			let { from: e, to: t, empty: n } = a.editor.state.selection, r = b?.options, i = "", o = "", s = r?.HTMLAttributes?.target, l = a.editor.state.doc.nodeAt(e);
+ 			if (l) {
+ 				let r = l.marks.find((e) => e.type.name === "link");
+diff --git a/lib/RichTextBubbleMedia.js b/lib/RichTextBubbleMedia.js
+index 4b9feac8e979eaefa9f89edd03721f235488838f..aa667d8fc60fc3404d4a0ce41c0182df66d90a98 100644
+--- a/lib/RichTextBubbleMedia.js
++++ b/lib/RichTextBubbleMedia.js
+@@ -8,5 +8,5 @@
+ import { t as u } from "./store-Dc4UPNv_.js";
+ import { Fragment as d, useMemo as f } from "react";
+-import { Fragment as p, jsx as m } from "react/jsx-runtime";
++import { Fragment as p, jsx as m, jsxs } from "react/jsx-runtime";
+ import { BubbleMenu as h } from "@tiptap/react/menus";
+ // src/components/Bubble/RichTextBubbleMedia.tsx
+@@ -30,7 +30,7 @@ function v(e) {
+ function y(e) {
+ 	return e.type.name === s.name;
+ }
+-function b() {
++function b({ children }) {
+ 	let { lang: e, t } = c(), r = u(), i = l(), a = ({ editor: e }) => {
+ 		let { selection: t } = e.view.state, { $from: n, to: r } = t, i = !1;
+ 		return e.view.state.doc.nodesBetween(n.pos, r, (e) => {
+@@ -50,12 +50,12 @@ function b() {
+ 		},
+ 		pluginKey: "RichTextBubbleImage",
+ 		shouldShow: a,
+-		children: o?.length ? /* @__PURE__ */ m("div", {
++		children: o?.length || children ? /* @__PURE__ */ jsxs("div", {
+ 			className: "richtext-flex richtext-items-center richtext-gap-2 richtext-rounded-md !richtext-border !richtext-border-solid !richtext-border-border richtext-bg-popover richtext-p-1 richtext-text-popover-foreground richtext-shadow-md richtext-outline-none",
+-			children: o?.map((e, t) => /* @__PURE__ */ m(g, {
++			children: [children, o?.map((e, t) => /* @__PURE__ */ m(g, {
+ 				editor: i,
+ 				item: e
+-			}, `bubbleMenu-image-${t}`))
++			}, `bubbleMenu-image-${t}`))]
+ 		}) : /* @__PURE__ */ m(p, {})
+ 	}) : /* @__PURE__ */ m(p, {});
+ }
+diff --git a/lib/SlashCommand.js b/lib/SlashCommand.js
+index d169b5ecc4b734ceaf29d4693102b6aa11137e4c..bd34bd34e29b50363db97694b51b39fe3f359520 100644
+--- a/lib/SlashCommand.js
++++ b/lib/SlashCommand.js
+@@ -48,6 +48,7 @@ function C(r, o) {
+ 		});
+ 	}, [c, h]);
+ 	function T({ event: e }) {
++		if (!C.length) return false;
+ 		return e.key === "ArrowUp" ? (E(), !0) : e.key === "ArrowDown" ? (D(), !0) : e.key === "Enter" && (O(), !0);
+ 	}
+ 	function E() {
+@@ -132,6 +133,7 @@ var E = /* @__PURE__ */ v.create({
+ 			pluginKey: new y("richtextSlashCommandPlugin"),
+ 			editor: this.editor,
+ 			char: "/",
++			allow: ({ state }) => !state.selection.$from.parent.type.spec.code,
+ 			command: ({ editor: e, range: t, props: n }) => {
+ 				let { view: r } = e;
+ 				n.action({
+diff --git a/lib/components/Bubble/RichTextBubbleMedia.d.ts b/lib/components/Bubble/RichTextBubbleMedia.d.ts
+index ee7c9006b32977c8d7baa16ffda09d5d5e63d3db..36a18708068fd940d6508751500cb2c77bace9f3 100644
+--- a/lib/components/Bubble/RichTextBubbleMedia.d.ts
++++ b/lib/components/Bubble/RichTextBubbleMedia.d.ts
+@@ -1,4 +1,4 @@
+-declare function RichTextBubbleImage(): import('react').JSX.Element;
++declare function RichTextBubbleImage(props: { children?: import('react').ReactNode }): import('react').JSX.Element;
+ declare function RichTextBubbleImageGif(): import('react').JSX.Element;
+ declare function RichTextBubbleVideo(): import('react').JSX.Element;
+ export { RichTextBubbleImage, RichTextBubbleVideo, RichTextBubbleImageGif };

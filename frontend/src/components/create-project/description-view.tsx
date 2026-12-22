@@ -1,6 +1,5 @@
-import { EditorContent, useEditor } from "@tiptap/react"
+import { EditorContent, EditorContext, useEditor } from "@tiptap/react"
 import * as React from "react"
-import { RichTextProvider } from "reactjs-tiptap-editor"
 import { themeActions } from "reactjs-tiptap-editor/theme"
 import "reactjs-tiptap-editor/style.css"
 
@@ -13,8 +12,9 @@ import { editorDescription } from "./description-html"
 // A saved description (or a Task comment), shown as the editor shows it but read-only
 // (`editable: false`, https://tiptap.dev/docs/editor/api/editor#editable).
 // Parsing through the same extensions, rather than setting innerHTML, means
-// only what the editor's schema knows reaches the page. No controls are
-// mounted, so nothing inside the provider can change the document.
+// only what the editor's schema knows reaches the page. Provide Tiptap's
+// context for node views without RichTextProvider: mounting it read-only
+// disables the package's shared toolbar state for every writable editor.
 
 export default function DescriptionView({
   value,
@@ -60,9 +60,11 @@ export default function DescriptionView({
       )}
       data-layout={layout}
     >
-      <RichTextProvider editor={editor}>
-        <EditorContent editor={editor} className="envision-rte-content" />
-      </RichTextProvider>
+      <div className="reactjs-tiptap-editor">
+        <EditorContext.Provider value={{ editor }}>
+          <EditorContent editor={editor} className="envision-rte-content" />
+        </EditorContext.Provider>
+      </div>
     </div>
   )
 }

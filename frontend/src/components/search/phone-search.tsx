@@ -409,7 +409,7 @@ function SearchLists({
           icon={COMMAND_ICONS[command.id] ?? <ArrowRightIcon />}
           onSelect={() => onRunCommand(command)}
         >
-          {command.title}
+          {command.name}
         </NameRow>
       )),
     })),
