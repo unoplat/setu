@@ -331,12 +331,19 @@ export function useAutosaveForm<T extends object>({
         setSavedAt(Date.now())
       } catch (error) {
         const message = frappeErrorMessage(error as FrappeError)
-        const fields = refusedFields(error, sent)
-        if (fields === null) {
+        const refusedByServer = refusedFields(error, sent)
+        if (refusedByServer === null) {
           // Nothing wrong with the values: the header offers Retry.
           setFailure(message)
         } else {
           setFailure(null)
+          // A rejection only applies to the submitted values. Leave newer edits
+          // for the queued save, without reverting them or showing stale errors.
+          const current = latest.current.prepare(formApi.state.values)
+          const fields = refusedByServer.filter((field) =>
+            sameValue(current[field], sent[field])
+          )
+          if (fields.length === 0) return
           const pickers = fields.filter(
             (field) => !latest.current.typed.includes(field)
           )

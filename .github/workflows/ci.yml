@@ -12,6 +12,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Independent of Bench: only this runner installs a browser or runs Vitest.
+  frontend:
+    name: Frontend (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install Setu dependencies
+        # Same root postinstall as Bench: use the pinned Bun and frontend/bun.lock.
+        run: yarn install --frozen-lockfile
+      - name: Type-check browser tests
+        working-directory: frontend
+        run: ../node_modules/.bin/bun run test:typecheck
+      - name: Install Playwright Chromium and system libraries
+        working-directory: frontend
+        run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Run Vitest in Chromium
+        working-directory: frontend
+        run: ../node_modules/.bin/bun run test
+
   tests:
     runs-on: ubuntu-latest
     strategy:

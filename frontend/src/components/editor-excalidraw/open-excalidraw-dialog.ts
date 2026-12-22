@@ -8,6 +8,22 @@ export interface ExcalidrawEditTarget {
   src: string
 }
 
+// A range that merely includes an image belongs to the text toolbar.
+export function selectedImage(editor: Editor): ExcalidrawEditTarget | null {
+  const { $from, from, to, empty } = editor.state.selection
+  if (empty || $from.textOffset) return null
+  const node = $from.nodeAfter
+  if (
+    !node ||
+    (node.type.name !== "image" && node.type.name !== "imageBlock") ||
+    to !== from + node.nodeSize ||
+    typeof node.attrs.src !== "string"
+  ) {
+    return null
+  }
+  return { pos: from, src: node.attrs.src }
+}
+
 type Opener = (target?: ExcalidrawEditTarget) => void
 
 const openers = new WeakMap<Editor, Opener>()

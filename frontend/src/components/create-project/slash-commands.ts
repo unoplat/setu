@@ -24,7 +24,7 @@ type Command = CommandList[number]["commands"][number]
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const
 
-export const descriptionSlashCommands: CommandList = [
+const descriptionSlashCommands: CommandList = [
   {
     name: "format",
     title: "Format",
@@ -141,6 +141,7 @@ export const descriptionSlashCommands: CommandList = [
       },
       {
         name: "columns",
+        shouldBeHidden: (editor) => !editor.schema.nodes.columns,
         label: "Columns",
         aliases: ["cols", "layout"],
         iconName: "Columns2",
@@ -204,10 +205,6 @@ const ALERT_LABELS: Record<AlertType, string> = {
 
 const DEFAULT_FORMULA = "E = mc^2"
 
-// The Task editor's "/" menu (githubExtensions): only what GitHub draws.
-// Columns are left out; alerts, formulas and footnotes are added.
-const GITHUB_LEFT_OUT = new Set(["columns"])
-
 const githubOnlyCommands: Command[] = [
   ...ALERT_TYPES.map((kind): Command => ({
     name: `alert-${kind}`,
@@ -267,12 +264,21 @@ const githubOnlyCommands: Command[] = [
   },
 ]
 
-export const githubSlashCommands: CommandList = descriptionSlashCommands.map(
-  (group) => ({
-    ...group,
-    commands: [
-      ...group.commands.filter((command) => !GITHUB_LEFT_OUT.has(command.name)),
-      ...(group.name === "insert" ? githubOnlyCommands : []),
-    ],
-  })
+// SlashCommandList is shared across all mounted editors. Filter against the
+// requesting editor, not the last dialog that registered a list. Only the
+// GitHub schema has footnotes, alerts and math.
+export const slashCommands: CommandList = descriptionSlashCommands.map(
+  (group) =>
+    group.name === "insert"
+      ? {
+          ...group,
+          commands: [
+            ...group.commands,
+            ...githubOnlyCommands.map((command): Command => ({
+              ...command,
+              shouldBeHidden: (editor) => !editor.schema.nodes.footnote,
+            })),
+          ],
+        }
+      : group
 )
