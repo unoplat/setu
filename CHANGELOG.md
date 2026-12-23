@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.1](https://github.com/unoplat/setu/compare/v0.12.0...v0.12.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **editor:** prevent overlapping menus and preserve pending edits ([5c59010](https://github.com/unoplat/setu/commit/5c5901057bfb784e8ed1379e01e635b66eaff234))
+* **frontend:** resolve editor conflicts, protect drafts and migrate hotkeys ([8da2519](https://github.com/unoplat/setu/commit/8da2519a62b322e6fa82d097d71153c6b0115d05))
+
+
+### Code Refactoring
+
+* **shortcuts:** migrate commands to TanStack Hotkeys v1 ([e058519](https://github.com/unoplat/setu/commit/e058519758273ab245d190ab4efd3627705f9927))
+
 ## [0.12.0](https://github.com/unoplat/setu/compare/v0.11.1...v0.12.0) (2026-12-19)
 
 

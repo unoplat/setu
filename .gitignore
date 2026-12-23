@@ -54,6 +54,14 @@ jspm_packages/
 # Aider AI Chat
 .aider*
 
+# Keep local skill links out of Marketplace builds. Sources live in .agents/skills/.
+/.claude/skills/
+/.goose/skills/
+/.grok/skills/
+/.hermes/skills/
+/.openhands/skills/
+/.pi/skills/
+
 # Local MCP configuration
 .mcp.json
 
