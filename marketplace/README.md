@@ -1,0 +1,20 @@
+# Envision screenshots
+
+Follow a team from a project board to a decision, a synced GitHub issue and a pull request review. Select a screenshot to see it at full size.
+
+For the Frappe Cloud Marketplace, upload the numbered [PNG files](screenshots/) under **Listing → Screenshots and Videos**, not in the description. For a shorter tour, use **01, 02, 04, 05, 07, 11, 16 and 20**.
+
+| | |
+| --- | --- |
+| **1. Project board** — Track work by module, status and priority.<br><br>![Board with API, Billing and Onboarding tasks in four status columns](screenshots/01-project-board.png) | **2. Message Board** — Pin announcements and filter updates, questions and decisions.<br><br>![Checkout project messages with two pinned posts and unread indicators](screenshots/02-message-board.png) |
+| **3. Team decisions** — Follow a discussion and create a task from a reply.<br><br>![Decision about payment retries with replies and followers](screenshots/03-decisions.png) | **4. GitHub sync** — Check the linked issue, pull request and CI status from a task.<br><br>![Task with synced GitHub issue and passing pull request checks](screenshots/04-github-sync.png) |
+| **5. Code review** — Compare changes side by side and reply inline.<br><br>![Split diff with a review conversation and a pending comment](screenshots/05-pull-request.png) | **6. Review submission** — Comment, approve or request changes on GitHub.<br><br>![Finish review dialog with Approve selected](screenshots/06-submit-review.png) |
+| **7. Milestones** — See progress, deadlines and owners for linked tasks.<br><br>![Milestone with a progress bar and three linked tasks](screenshots/07-milestones.png) | **8. Subtasks** — Break work down and filter subtasks by status, priority or assignee.<br><br>![Task with two subtasks and a linked GitHub issue](screenshots/08-subtasks.png) |
+| **9. Modules** — Group related tasks and explain workflows with Mermaid diagrams.<br><br>![Billing module with a checkout flowchart and task list](screenshots/09-modules-mermaid.png) | **10. My tasks** — Filter work across projects and save private views.<br><br>![My tasks with several projects selected and saved views in the sidebar](screenshots/10-my-tasks.png) |
+| **11. My todos** — Organize private lists, notes and date ranges.<br><br>![Launch checklist with a personal todo open in the details panel](screenshots/11-private-todos.png) | **12. Inbox** — Catch up on assignments and mentions.<br><br>![Inbox filtered to show a mention in a task comment](screenshots/12-inbox.png) |
+| **13. Search** — Find tasks and modules from the keyboard.<br><br>![Command palette with results grouped by record type](screenshots/13-search.png) | **14. Project links** — Keep documentation, code, videos and designs together.<br><br>![Shared project links grouped on cards](screenshots/14-project-links.png) |
+| **15. Rich text** — Insert checklists, tables, code blocks and diagrams with slash commands.<br><br>![Task description with the editor’s insert menu open](screenshots/15-rich-editor.png) | **16. Drawings** — Discuss a design using Excalidraw in descriptions and comments.<br><br>![Webhook retry diagrams in a task and a comment](screenshots/16-drawings.png) |
+| **17. Images** — Add a chart or screenshot alongside the work it explains.<br><br>![Checkout task with an embedded drop-off chart](screenshots/17-images.png) | **18. Project members** — Manage who can open a project.<br><br>![Project settings with a member list and Add member control](screenshots/18-project-members.png) |
+| **19. Feedback** — Send a bug report or idea from the app.<br><br>![Feedback dialog with Idea selected](screenshots/19-feedback.png) | **20. Mobile** — Browse the board, manage todos, search and read task details on a phone.<br><br>![Four phone views showing a board, todos, search results and a task diagram](screenshots/20-mobile.png) |
+
+The gallery uses November and December 2026 captures from `unoplat-marketing`. Screens 02–06 use the December 23 Envision 0.12 demo. Earlier captures show features outside that demo; navigation may differ. The mobile image combines four phone captures.

@@ -17,12 +17,14 @@ Envision is a Frappe app that runs inside your ERPNext site. Browse the [documen
 
 ## Available today
 
+[Explore Envision in 20 screenshots](marketplace/README.md), from planning a milestone to reviewing a pull request on GitHub.
+
 | Area | What you get |
 | --- | --- |
 | **Planning** | Module × status board, milestones with live progress, subtasks, priorities, tags, dates |
-| **Personal work** | My tasks across projects, private saved views, Inbox for assignments and mentions |
-| **GitHub** | Two-way sync of Issues, comments, status, and sub-issues |
-| **Collaboration** | Comments with mentions and quotes, live activity, project Links board |
+| **Personal work** | My tasks across projects, private todos and saved views, Inbox for assignments and mentions |
+| **GitHub** | Two-way issue sync, linked pull requests, CI checks and inline code review |
+| **Collaboration** | Project membership, Message Board, comments with mentions and quotes, live activity, project Links board |
 | **Search** | Raycast-inspired, one-click search across all your data, along with actions (`Cmd/Ctrl+K`) |
 
 ## Coming next
@@ -30,7 +32,7 @@ Envision is a Frappe app that runs inside your ERPNext site. Browse the [documen
 | Area | What's planned |
 | --- | --- |
 | **Code Confluence** | First-class integration with [Unoplat Code Confluence](https://docs.unoplat.io) for agent context and automatic documentation |
-| **Collaboration** | Message board per project, then roles, membership, and per-project permissions |
+| **Collaboration** | More granular project roles and permissions |
 | **Personal work** | Smart notifications |
 | **Releases** | Release integration that connects tasks and milestones with what ships |
 | **Knowledge** | Wiki for product docs, decisions, and team guides |
