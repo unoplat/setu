@@ -109,7 +109,7 @@ export function LinkedTaskActions({ project, name, subject }: TaskRef) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="relative z-10"
+            className="relative z-10 max-md:size-11"
             aria-label={`Actions for ${subject}`}
           />
         }
@@ -180,14 +180,16 @@ export function PriorityOption({ value, label }: CheckboxOptionProps) {
 
 /**
  * The value as a quiet button over the row's stretched link: a box shows on
- * hover, and a ring while its menu is open (Paper 09n).
+ * hover, and a ring while its menu is open (Paper 09n). The box bleeds into
+ * the cell's padding, so its cap is the cell plus both negative margins; a
+ * caller that changes `-mx-*` changes the cap with it.
  */
 function CellTrigger({ className, ...props }: React.ComponentProps<"button">) {
   return (
     <button
       type="button"
       className={cn(
-        "relative z-10 -mx-1.5 flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 text-start outline-none hover:border-border hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:border-sidebar-primary data-popup-open:bg-sidebar-primary/10",
+        "relative z-10 -mx-1.5 flex h-7 max-w-[calc(100%+--spacing(3))] min-w-0 items-center gap-1.5 rounded-md border border-transparent px-1.5 text-start outline-none hover:border-border hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:border-sidebar-primary data-popup-open:bg-sidebar-primary/10 max-md:h-11",
         className
       )}
       {...props}
@@ -213,7 +215,7 @@ export function StatusCell({ task }: { task: LinkedTask }) {
       trigger={
         <CellTrigger
           aria-label={`Status: ${task.status}. Change`}
-          className="-mx-1 px-1 hover:bg-transparent"
+          className="-mx-1 max-w-[calc(100%+--spacing(2))] px-1 hover:bg-transparent"
         >
           {badge}
         </CellTrigger>

@@ -328,7 +328,9 @@ def mark_message_read(name: str) -> dict:
 @envision_endpoint("user")
 def mark_message_unread(name: str) -> dict:
 	doc = message_doc(name, lock=True)
-	set_reads([doc.name], (doc.last_activity_at or doc.creation) - timedelta(microseconds=1))
+	# A whole millisecond: the browser compares times no finer than that when it
+	# places the "New" divider.
+	set_reads([doc.name], (doc.last_activity_at or doc.creation) - timedelta(milliseconds=1))
 	return {"name": doc.name, "is_unread": True}
 
 

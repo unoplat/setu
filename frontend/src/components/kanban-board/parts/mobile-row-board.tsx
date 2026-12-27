@@ -117,7 +117,7 @@ export function MobileRowBoard({
           ref={chips}
           role="tablist"
           aria-label="Status"
-          className="flex [scrollbar-width:none] items-start gap-0.5 overflow-x-auto px-4 pt-0.75 pb-1.25 [&::-webkit-scrollbar]:hidden"
+          className="flex [scrollbar-width:none] items-start gap-0.5 overflow-x-auto px-4 pt-0.75 pb-1.25 max-md:py-0 [&::-webkit-scrollbar]:hidden"
         >
           {data.columns.map((column, index) => {
             const selected = index === active
@@ -131,7 +131,7 @@ export function MobileRowBoard({
                 aria-selected={selected}
                 aria-controls={`status-column-${column.id}`}
                 onClick={() => goTo(index)}
-                className="flex shrink-0 flex-col gap-0.75 outline-none focus-visible:[&>span:first-child]:ring-[3px] focus-visible:[&>span:first-child]:ring-ring/50"
+                className="flex shrink-0 flex-col gap-0.75 outline-none max-md:pt-0.75 max-md:pb-1.25 focus-visible:[&>span:first-child]:ring-[3px] focus-visible:[&>span:first-child]:ring-ring/50"
               >
                 <span
                   className={cn(

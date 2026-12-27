@@ -3,6 +3,7 @@ import { CalendarIcon, ChevronDownIcon } from "lucide-react"
 import { DatePicker as DatePickerParts } from "react-date-range-picker-tailwind4"
 
 import { PickerTrigger } from "@/components/app-ui/field-controls"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { formatDay, formatShortDay } from "@/lib/milestones"
 
 import { fromIsoDay, toIsoDay } from "./form"
@@ -73,6 +74,7 @@ export function DatePicker({
   /** The trigger's accessible name, where no <label> points at it. */
   label?: string
 }) {
+  const isMobile = useIsMobile()
   const range = variant === "range"
   const inline = variant === "inline" || range
   const [open, setOpen] = React.useState(false)
@@ -86,11 +88,10 @@ export function DatePicker({
   const min = React.useMemo(() => fromIsoDay(minDate ?? ""), [minDate])
   const max = React.useMemo(() => fromIsoDay(maxDate ?? ""), [maxDate])
 
-  // By default the calendar renders next to its trigger, where a scrolling
-  // form would clip it. Inside a Sheet or Dialog, render it into that popup
-  // instead: it escapes the scroll box and still counts as inside, so picking
-  // a day is not an outside press. (Rendering to <body> would put it behind
-  // the modal's overlay.)
+  // On a phone the calendar sits at the bottom of the screen: beside its
+  // trigger, a tall month could run off the top. Portal to the body there,
+  // clear of the scroll area's clipping, but always stay inside any modal so
+  // picking a day isn't treated as an outside press.
   const rootRef = React.useCallback((node: HTMLDivElement | null) => {
     setPortalRoot(node?.closest<HTMLElement>(MODAL_POPUP) ?? null)
   }, [])
@@ -157,11 +158,11 @@ export function DatePicker({
         </DatePickerParts.Trigger>
         {/* `undefined`, not null: null renders nothing at all. */}
         <DatePickerParts.Content
-          portalRoot={portalRoot ?? undefined}
-          className="focus-visible:outline-none"
+          portalRoot={portalRoot ?? (isMobile ? document.body : undefined)}
+          className="focus-visible:outline-none max-md:fixed! max-md:inset-x-0! max-md:top-auto! max-md:bottom-4! max-md:mx-auto! max-md:max-h-[calc(100dvh-2rem)] max-md:w-fit max-md:transform-none! max-md:overflow-y-auto max-md:p-2 max-md:[&_.rdrp-day]:h-10 max-md:[&_.rdrp-day]:min-w-10 max-md:[&_.rdrp-header-nav-button]:size-10"
         >
           <OwnActivationKeys>
-            <DatePickerParts.Header>
+            <DatePickerParts.Header className="max-md:mb-1">
               <DatePickerParts.PrevButton />
               <DatePickerParts.Title />
               <DatePickerParts.NextButton />
@@ -170,8 +171,8 @@ export function DatePicker({
           <DatePickerParts.Grid />
           {!required && value ? (
             <OwnActivationKeys>
-              <DatePickerParts.Footer>
-                <DatePickerParts.ClearButton />
+              <DatePickerParts.Footer className="max-md:mt-1 max-md:pt-1">
+                <DatePickerParts.ClearButton className="max-md:min-h-11" />
               </DatePickerParts.Footer>
             </OwnActivationKeys>
           ) : null}

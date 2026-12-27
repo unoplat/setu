@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils"
  * drift apart.
  *
  * - "field": the full-width 44px outlined field.
- * - "inline": a quiet 28px ghost value that only shows its box on hover or
- *   while its picker is open, so the rows read as details rather than a
- *   form. A long value wraps onto more lines rather than widening the rail.
+ * - "inline": a quiet ghost value (at least 44px high on phones). It only
+ *   shows its box on hover or while its picker is open. A long value wraps
+ *   onto more lines rather than widening the rail.
  */
 type PickerAppearance = "field" | "inline"
 
@@ -55,7 +55,7 @@ function PickerTrigger({
       variant={inline ? "ghost" : "outline"}
       className={cn(
         inline
-          ? "h-auto min-h-7 w-auto min-w-0 shrink gap-1.5 rounded-sm px-2 py-1 text-start font-normal whitespace-normal"
+          ? "h-auto min-h-7 w-auto min-w-0 shrink gap-1.5 rounded-sm px-2 py-1 text-start font-normal whitespace-normal max-md:min-h-11"
           : "h-11 w-full justify-between gap-2 rounded-xl px-3.5 font-normal",
         inline && !multiple && "gap-2 [&>svg:last-child]:size-3",
         inline && multiple && "py-0.75 [&>svg:last-child]:hidden",
@@ -89,7 +89,7 @@ function PickerSelectTrigger({
         // oxlint-disable-next-line shadcn/require-static-classes -- buttonVariants is the shared Button contract
         buttonVariants({ variant: inline ? "ghost" : "outline" }),
         inline
-          ? "h-auto min-h-7 w-auto min-w-0 shrink gap-1.5 rounded-sm border-transparent bg-transparent px-2 py-1 text-start text-sm font-normal whitespace-normal data-[size=default]:h-7 *:data-[slot=select-value]:gap-2 dark:bg-transparent [&>svg:last-child]:size-3"
+          ? "h-auto min-h-7 w-auto min-w-0 shrink gap-1.5 rounded-sm border-transparent bg-transparent px-2 py-1 text-start text-sm font-normal whitespace-normal data-[size=default]:h-7 *:data-[slot=select-value]:gap-2 max-md:min-h-11 dark:bg-transparent [&>svg:last-child]:size-3"
           : "h-11 w-full justify-between gap-2 rounded-xl px-3.5 font-normal data-[size=default]:h-11",
         className
       )}

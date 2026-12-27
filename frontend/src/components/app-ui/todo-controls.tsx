@@ -135,7 +135,11 @@ function TodoRangeCalendar({
 }: React.ComponentProps<typeof Calendar> & { mobile?: boolean }) {
   return (
     <Calendar
-      className={cn(mobile && "calendar-touch bg-transparent p-0", className)}
+      className={cn(
+        mobile &&
+          "bg-transparent p-0 max-md:mx-auto max-md:calendar-touch max-md:max-w-77",
+        className
+      )}
       {...props}
     />
   )

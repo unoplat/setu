@@ -1,3 +1,4 @@
+import { Extension } from "@tiptap/react"
 import { Document } from "@tiptap/extension-document"
 import { HardBreak } from "@tiptap/extension-hard-break"
 import { ListItem } from "@tiptap/extension-list"
@@ -10,6 +11,7 @@ import {
   Placeholder,
   TrailingNode,
 } from "@tiptap/extensions"
+import { Plugin } from "@tiptap/pm/state"
 import { Blockquote } from "reactjs-tiptap-editor/blockquote"
 import { Bold } from "reactjs-tiptap-editor/bold"
 import { BulletList } from "reactjs-tiptap-editor/bulletlist"
@@ -46,6 +48,8 @@ import { TaskList } from "reactjs-tiptap-editor/tasklist"
 import { TextAlign } from "reactjs-tiptap-editor/textalign"
 import { TextDirection } from "reactjs-tiptap-editor/textdirection"
 import { TextUnderline } from "reactjs-tiptap-editor/textunderline"
+
+import { markUnclaimedEnter } from "@/lib/commands/unclaimed-enter"
 
 import {
   AlertBlockquote,
@@ -108,6 +112,24 @@ const TitleParagraph = Paragraph.extend({
 const ShiftEnterHardBreak = HardBreak.extend({
   addKeyboardShortcuts() {
     return { "Shift-Enter": () => this.editor.commands.setHardBreak() }
+  },
+})
+
+// Asked last, so it only sees a Mod+Enter no other extension used.
+const UnclaimedEnter = Extension.create({
+  name: "unclaimedEnter",
+  priority: 1,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleKeyDown: (_view, event) => {
+            markUnclaimedEnter(event)
+            return false
+          },
+        },
+      }),
+    ]
   },
 })
 
@@ -195,6 +217,7 @@ export const descriptionExtensions = [
   Emoji,
   SlashCommand,
   MarkdownPaste,
+  UnclaimedEnter,
 ]
 
 /**
@@ -246,6 +269,7 @@ export const githubExtensions = [
   Emoji,
   SlashCommand,
   MarkdownPaste,
+  UnclaimedEnter,
 ]
 
 export function extensionsFor(flavour: EditorFlavour) {

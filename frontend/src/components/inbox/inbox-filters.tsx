@@ -41,7 +41,7 @@ const CHIP_CLASS =
 
 /** A quarter of the phone's segmented control, 44px to the finger. */
 const SEGMENT_CLASS =
-  "relative h-9 min-w-0 flex-auto rounded-lg px-1.5 text-compact text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-1 aria-pressed:text-foreground"
+  "relative h-9 min-w-11 flex-auto rounded-lg px-1.5 text-compact text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-1 aria-pressed:text-foreground"
 
 const FILTER_CHIPS: readonly {
   value: InboxFilter
@@ -223,7 +223,7 @@ function ProjectPicker() {
       <SelectTrigger
         size="sm"
         aria-label="Project"
-        className="h-7 min-w-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-md:h-11 max-md:max-w-60"
+        className="h-7 min-w-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-md:min-h-11 max-md:max-w-60"
       >
         <SelectValue />
       </SelectTrigger>
