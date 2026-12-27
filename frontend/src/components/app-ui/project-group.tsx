@@ -42,6 +42,7 @@ export function ProjectGroup({
   count,
   summary,
   children,
+  flush = false,
   className,
 }: {
   list: GroupedListId
@@ -57,6 +58,8 @@ export function ProjectGroup({
   /** The right side of the header. */
   summary?: React.ReactNode
   children: React.ReactNode
+  /** The header as a bar the width of its rows, which are not indented. */
+  flush?: boolean
   className?: string
 }) {
   const key = groupId ?? project ?? ""
@@ -69,7 +72,13 @@ export function ProjectGroup({
       onOpenChange={(next) => groupToggled(list, key, next)}
       className={cn("flex flex-col", className)}
     >
-      <CollapsibleTrigger className="group/project-group flex min-h-9 w-full items-center gap-2 rounded-md px-1 text-start outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11">
+      <CollapsibleTrigger
+        className={cn(
+          "group/project-group flex min-h-9 w-full items-center gap-2 rounded-md px-1 text-start outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 max-md:min-h-11",
+          flush &&
+            "min-h-10.5 rounded-lg bg-muted/50 px-3.5 hover:bg-muted max-md:rounded-none max-md:px-4"
+        )}
+      >
         <ChevronRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground transition-transform group-data-panel-open/project-group:rotate-90"
@@ -98,7 +107,7 @@ export function ProjectGroup({
           </span>
         ) : null}
       </CollapsibleTrigger>
-      <CollapsibleContent className="ps-6 max-md:ps-3">
+      <CollapsibleContent className={flush ? undefined : "ps-6 max-md:ps-3"}>
         {children}
       </CollapsibleContent>
     </Collapsible>

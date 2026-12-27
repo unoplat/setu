@@ -25,13 +25,14 @@ export type InboxRecordKind =
   | "message"
   | "project"
 
-/** The filter chips: every row, or one type's. */
-export type InboxFilter = "all" | "assigned" | "mentions"
+/** The filter chips: every row, one type's, or those snoozed for later. */
+export type InboxFilter = "all" | "assigned" | "mentions" | "snoozed"
 
 export const INBOX_FILTERS: readonly InboxFilter[] = [
   "all",
   "assigned",
   "mentions",
+  "snoozed",
 ]
 
 export function isInboxFilter(value: string): value is InboxFilter {
@@ -59,9 +60,16 @@ export interface InboxItem {
   name: string
   /** Frappe's Notification Log type: "Assignment", "Mention", … */
   type: string
+  /** False too for a row back from a snooze, until it is read here. */
   read: boolean
   /** ISO datetime with its offset. */
   creation: string
+  /** When a snoozed row returns, or returned; null when it is not snoozed. */
+  snoozed_until: string | null
+  /** Whether that time has come: the row is back in the Inbox. */
+  returned: boolean
+  /** What rows are sorted by: when it returned, otherwise its creation. */
+  activity_at: string
   /** Frappe's own sentence, translated, as plain text. */
   summary: string
   /** Plain text of a mention, message or reply, when available. */
@@ -76,7 +84,7 @@ export interface InboxItem {
 }
 
 export interface InboxPage {
-  /** Unread first, then newest first. */
+  /** Unread first, then newest first; snoozed rows by soonest return. */
   items: InboxItem[]
   has_more: boolean
 }
@@ -87,11 +95,27 @@ export interface InboxCounts {
   /** Records with an unread assignment, and with an unread mention. */
   assigned: number
   mentions: number
+  /** Notifications snoozed for later (rows, not records). */
+  snoozed: number
+  /** Seconds until the next of them returns; null with none. */
+  next_return_in: number | null
+}
+
+/** What a snooze, reschedule, unsnooze or undo left. */
+export interface InboxSnooze {
+  notification: string
+  /** False when there was nothing to do, or another tab got there first. */
+  changed: boolean
+  snoozed_until: string | null
+  /** Whether that time has come, as an item's. */
+  returned: boolean
+  /** Undoes this change, for a few minutes; null when there is nothing to. */
+  undo: string | null
 }
 
 const PAGE_LENGTH = 30
 
-/** setu's realtime event for a read (setu/api/inbox.py INBOX_EVENT). */
+/** setu's realtime event for a read or a snooze (setu/api/inbox.py INBOX_EVENT). */
 const INBOX_EVENT = "envision_inbox"
 
 /** The cached pages of one Inbox view, as useInfiniteQuery keeps them. */
@@ -123,6 +147,7 @@ export function inboxKey({ filter, unreadOnly, project }: InboxView) {
 export function useInbox(view: InboxView) {
   const { call } = useFrappe()
   const { filter, unreadOnly, project } = view
+  const snoozed = filter === "snoozed"
   return useInfiniteQuery({
     queryKey: inboxKey(view),
     queryFn: ({ pageParam }) =>
@@ -138,12 +163,40 @@ export function useInbox(view: InboxView) {
     initialPageParam: 0,
     getNextPageParam: (last, _all, lastStart) =>
       last.has_more ? lastStart + PAGE_LENGTH : undefined,
+    // Only what is shown: the cached pages stay as long as the server sent
+    // them, which the next page is counted from.
+    select: useCallback((data: InboxPages) => onSide(data, snoozed), [snoozed]),
   })
 }
 
-/** Every row a set of pages holds, in order. */
+/** Whether a row is snoozed for later, rather than in the Inbox. */
+export function isPending(item: InboxItem) {
+  return item.snoozed_until !== null && !item.returned
+}
+
+/** The pages without the rows a snooze has moved out of them (withSnooze). */
+function onSide(data: InboxPages, snoozed: boolean): InboxPages {
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.filter((item) => isPending(item) === snoozed),
+    })),
+  }
+}
+
+/**
+ * Every row a set of pages holds, in order. Each once: a row that returned
+ * between two page reads pushes another onto the next page as well.
+ */
 export function inboxItems(pages: readonly InboxPage[] | undefined) {
-  return pages?.flatMap((page) => page.items) ?? []
+  const items = new Map<string, InboxItem>()
+  for (const page of pages ?? []) {
+    for (const item of page.items) {
+      if (!items.has(item.name)) items.set(item.name, item)
+    }
+  }
+  return [...items.values()]
 }
 
 /** Whether "Load more" has anything left to show. */
@@ -153,7 +206,9 @@ export function inboxHasMore(pages: readonly InboxPage[] | undefined) {
 
 /**
  * The pages with one record's rows read, or every row: what `mark_record_read`
- * and `mark_all_read` will have done, shown before the server answers.
+ * and `mark_all_read` will have done, shown before the server answers. A row
+ * back from a snooze is no longer one, and goes back to its own time; one
+ * snoozed for later is left alone.
  */
 export function withRead(
   data: InboxPages | undefined,
@@ -165,8 +220,45 @@ export function withRead(
       pages: data.pages.map((page) => ({
         ...page,
         items: page.items.map((item) =>
-          !record || sameRecord(item.record, record)
-            ? { ...item, read: true }
+          !isPending(item) && (!record || sameRecord(item.record, record))
+            ? {
+                ...item,
+                read: true,
+                snoozed_until: null,
+                returned: false,
+                activity_at: item.creation,
+              }
+            : item
+        ),
+      })),
+    }
+  )
+}
+
+/**
+ * The pages with one row as a snooze, unsnooze or undo left it. A row that
+ * changed sides is then hidden by useInbox, whatever becomes of the refetch
+ * that will take it out: marking another row read cancels one under way.
+ */
+function withSnooze(
+  data: InboxPages | undefined,
+  { notification, snoozed_until, returned }: InboxSnooze
+): InboxPages | undefined {
+  return (
+    data && {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        items: page.items.map((item) =>
+          item.name === notification
+            ? {
+                ...item,
+                read: item.read && !returned,
+                snoozed_until,
+                returned,
+                activity_at:
+                  returned && snoozed_until ? snoozed_until : item.creation,
+              }
             : item
         ),
       })),
@@ -198,7 +290,7 @@ export function useInboxCounts(project: string | null = null) {
 
 /**
  * Refetches every Inbox count on screen, whichever project each is for. The
- * rows are left alone: the Inbox page refreshes its own (useInboxEvents).
+ * rows are left alone: useInboxLive refreshes those.
  */
 export function useRevalidateInboxCounts() {
   const queryClient = useQueryClient()
@@ -208,12 +300,61 @@ export function useRevalidateInboxCounts() {
   )
 }
 
+/** Refetches every Inbox list and count on screen, and marks the rest stale. */
+export function useRevalidateInbox() {
+  const queryClient = useQueryClient()
+  return useCallback(
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.inbox.all }),
+    [queryClient]
+  )
+}
+
+/** Past the return itself, so the server has it back when asked. */
+const RETURN_SLACK_MS = 500
+
+/** Timers sleep with the computer; short steps catch up soon after it wakes. */
+const MAX_TIMER_MS = 5 * 60_000
+
+/**
+ * Keeps every Inbox list and count live. Mounted once, in the sidebar, so the
+ * badge follows wherever the user is.
+ *
+ * Refetches on each Inbox event (useInboxEvents), and when the next snoozed
+ * notification is due: the server decides what is back by its own clock and
+ * sends nothing then. The counts say in how many seconds that is, which is
+ * measured from when they arrived, so a wrong clock here does not matter. A
+ * return missed while the page was suspended is caught up by the refetch on
+ * focus and on reconnect.
+ */
+export function useInboxLive() {
+  const revalidate = useRevalidateInbox()
+  const refresh = useCallback(() => void revalidate(), [revalidate])
+  useInboxEvents(refresh)
+
+  const { data, dataUpdatedAt } = useInboxCounts()
+  const nextReturnIn = data?.message.next_return_in ?? null
+  useEffect(() => {
+    if (nextReturnIn === null) return
+    const due = dataUpdatedAt + nextReturnIn * 1000 + RETURN_SLACK_MS
+    let timer: ReturnType<typeof setTimeout>
+    const wait = () => {
+      const left = due - Date.now()
+      if (left <= 0) refresh()
+      else timer = setTimeout(wait, Math.min(left, MAX_TIMER_MS))
+    }
+    // Never at once: a count already past due when it is mounted is being
+    // refetched as it is.
+    timer = setTimeout(wait, RETURN_SLACK_MS)
+    return () => clearTimeout(timer)
+  }, [nextReturnIn, dataUpdatedAt, refresh])
+}
+
 /**
  * Calls `refresh` whenever the Inbox may have changed: Frappe's
  * `notification` event, sent to the user after a Notification Log is
- * committed, and setu's `envision_inbox`, sent after a read. Both reach every
- * tab the user has open. Also on reconnect, for anything missed meanwhile.
- * Raw socket listeners, as useActivityRealtime (lib/activity.ts) explains.
+ * committed, and setu's `envision_inbox`, sent after a read or a snooze. Both
+ * reach every tab the user has open. Also on reconnect, for anything missed
+ * meanwhile. Raw socket listeners, as useActivityRealtime (lib/activity.ts) explains.
  */
 export function useInboxEvents(refresh: () => void) {
   const { socket } = useFrappe()
@@ -260,6 +401,58 @@ export function useMarkInboxRead() {
     [call, revalidateCounts]
   )
   return { markRecordRead, markAllRead }
+}
+
+/**
+ * Snoozing one notification, bringing it back early, and undoing either. The
+ * server tells every tab about each, and the lists here show it at once. A
+ * failure rejects, for the caller to report; the caller refreshes the lists
+ * too, once it has shown the result.
+ */
+export function useSnoozeInbox() {
+  const { call } = useFrappe()
+  const queryClient = useQueryClient()
+  const revalidate = useRevalidateInbox()
+  const post = useCallback(
+    async (method: string, params: Record<string, string>) => {
+      const { message } = await call.post<{ message: InboxSnooze }>(
+        `setu.api.inbox.${method}`,
+        params
+      )
+      queryClient.setQueriesData<InboxPages>(
+        { queryKey: queryKeys.inbox.lists() },
+        (current) => withSnooze(current, message)
+      )
+      return message
+    },
+    [call, queryClient]
+  )
+  /** Snoozes, or moves a snoozed one to another time. */
+  const snooze = useCallback(
+    (notification: string, until: Date) =>
+      post("snooze_notification", {
+        notification,
+        until: until.toISOString(),
+      }),
+    [post]
+  )
+  const unsnooze = useCallback(
+    (notification: string) => post("unsnooze_notification", { notification }),
+    [post]
+  )
+  /** Puts it back as it was, unless it changed since the change `token` names. */
+  const undo = useCallback(
+    async (notification: string, token: string) => {
+      const { changed } = await post("undo_snooze", {
+        notification,
+        undo: token,
+      })
+      await revalidate()
+      return changed
+    },
+    [post, revalidate]
+  )
+  return { snooze, unsnooze, undo, revalidate }
 }
 
 /**

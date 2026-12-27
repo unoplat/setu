@@ -33,7 +33,8 @@ Select a header to fold it, or use **Collapse all** / **Expand all** when multip
 
 ## Filter the Inbox
 
-- **All**, **Assigned**, **Mentions**: filter by type. Each chip shows unread record counts for that type.
+- **All**, **Assigned**, **Mentions**: filter by type. Each chip shows unread record counts for that type (on a phone, only **Snoozed** shows a count).
+- **Snoozed**: notifications waiting to return. See [Snooze a notification](#snooze-a-notification).
 - **Unread only**: hide read items.
 - **All projects** (right menu): filter to one project.
 
@@ -52,6 +53,32 @@ Select a row to open its record:
 - **Mentions**: scrolls to and highlights the comment.
 - **Deleted records**: shows **Deleted item** and can't be opened.
 
+## Snooze a notification
+
+Set a notification aside and see it again when you can act on it. Hover a row and select **Snooze** (always visible on touch screens), then pick when it returns:
+
+- **In 1 hour**
+- **Later today**: 4:00 PM, offered until then.
+- **Tomorrow** or **Next Monday**: 9:00 AM.
+- **Pick date and time**: any quarter hour in the next 90 days.
+
+Times are in your device's time zone, shown with the choices. Select **Undo** in the confirmation to put the notification back as it was.
+
+While it's snoozed, a notification leaves your Inbox and unread counts on all your devices. Opening its record or selecting **Mark all read** doesn't cancel the snooze, and other notifications on the same record, including new ones, still show up.
+
+At its time it returns to the top as unread, marked **Back from snooze**, even if you'd read it before. It opens the same record or comment as always.
+
+### Manage snoozed notifications
+
+Select **Snoozed** to see what's waiting, soonest first, with the time each returns. **All projects** narrows it to one project.
+
+- **Reschedule**: pick another time.
+- **Unsnooze**: bring it back now, as unread.
+
+<Callout title="Only your Inbox changes">
+Snoozing doesn't affect the task, its due date, other people, email, or the notification bell in Desk. If a notification or its record is deleted, or you lose access to the project, it doesn't come back. If your site clears old notifications, you can't snooze one past the day it's cleared.
+</Callout>
+
 ## Mark notifications as read
 
 Opening a record from anywhere (Inbox, board, search, or link) automatically marks all your notifications on that record read.
@@ -69,7 +96,7 @@ Read state syncs across your other open tabs.
 
 ## When the Inbox is empty
 
-Empty inbox: **You're all caught up**. Everything hidden by filters: **Nothing matches these filters** (switch type or project, or turn off **Unread only**).
+Empty inbox: **You're all caught up**. No snoozed notifications: **Nothing snoozed**. Everything hidden by filters: **Nothing matches these filters** (switch type or project, or turn off **Unread only**).
 
 <Screenshot
   src="/screenshots/guide/inbox-empty-phone.webp"
