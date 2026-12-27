@@ -125,7 +125,7 @@ def add_members(project: str, users: list[str] | str) -> dict:
 @envision_endpoint("admin")
 def remove_member(project: str, user: str) -> dict:
 	"""Remove someone from the project: they can no longer open it, and they
-	are unassigned from its tasks and milestones and stop leading its modules
+	are unassigned from its tasks and milestones and stop leading it or its modules
 	(``unassign_from_project``). Their comments stay. Removing someone who is
 	not a member changes nothing."""
 	envision_project(project)

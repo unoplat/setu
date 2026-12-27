@@ -66,10 +66,12 @@ const SEARCH_DELAY_MS = 200
 export function MembersSection({
   project,
   projectName,
+  onRemoved,
 }: {
   /** The Project's name (its id). */
   project: string
   projectName: string
+  onRemoved: (user: string) => void
 }) {
   const { data, error, isLoading, refetch } = useProjectMembers(project)
   const view = data?.message
@@ -122,6 +124,7 @@ export function MembersSection({
             project={project}
             projectName={projectName}
             members={view.members}
+            onRemoved={onRemoved}
             canManage={canManage}
           />
         )}
@@ -134,11 +137,13 @@ function MembersList({
   project,
   projectName,
   members,
+  onRemoved,
   canManage,
 }: {
   project: string
   projectName: string
   members: ProjectMember[]
+  onRemoved: (user: string) => void
   canManage: boolean
 }) {
   const { currentUser } = useCurrentUser()
@@ -208,6 +213,7 @@ function MembersList({
         project={project}
         projectName={projectName}
         member={removing}
+        onRemoved={onRemoved}
         finalFocus={removeTrigger}
         onClose={() => setRemoving(null)}
       />
@@ -420,18 +426,20 @@ function AddMemberPicker({
 
 /**
  * Paper L2 · 04a: the person's open tasks in this project are counted, so an
- * administrator can reassign them first; removing someone unassigns nothing.
+ * administrator can reassign them before removal.
  */
 function RemoveMemberDialog({
   project,
   projectName,
   member,
+  onRemoved,
   finalFocus,
   onClose,
 }: {
   project: string
   projectName: string
   member: ProjectMember | null
+  onRemoved: (user: string) => void
   finalFocus: React.RefObject<HTMLElement | null>
   onClose: () => void
 }) {
@@ -443,6 +451,7 @@ function RemoveMemberDialog({
   async function confirm() {
     if (!shown) return
     await remove(shown.user)
+    onRemoved(shown.user)
     toast.success(`${shown.full_name} was removed from ${projectName}.`)
   }
 
@@ -485,7 +494,7 @@ function RemoveMemberBody({
         tone="destructive"
         icon={<UserMinusIcon />}
         title={`Remove ${member.full_name} from ${projectName}?`}
-        description={`${first} loses access right away and is unassigned from this project's tasks and milestones, and stops leading its modules. The tasks and their comments stay, and you can add them back any time.`}
+        description={`${first} loses access right away. They’re unassigned from tasks and milestones and removed as project or module lead. Tasks and comments stay. You can add them back any time.`}
       />
       <ConfirmImpact
         icon={<SquareCheckBigIcon />}

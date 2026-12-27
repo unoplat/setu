@@ -9,10 +9,12 @@ import {
 } from "@/components/app-ui/editor-panel"
 import { CompactField } from "@/components/app-ui/field-controls"
 import { HotkeyText } from "@/components/hotkey-hint"
+import { AssigneeCombobox } from "@/components/milestones/assignee-combobox"
 import { FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { bindingKey, getBinding } from "@/lib/commands"
+import type { ProjectSettings } from "@/lib/project-settings"
 import { cn } from "@/lib/utils"
 
 import {
@@ -34,13 +36,12 @@ const DescriptionEditor = React.lazy(
 // with the full editor while the fields stay mounted in the same place in
 // the tree, so the edits, the selection and the undo history carry over.
 
-const EMPTY_VALUES = { project_name: "", description: "" }
+const EMPTY_VALUES = { project_name: "", lead: "", description: "" }
 
 export const ProjectSettingsForm = withForm({
   ...projectSettingsFormOptions(EMPTY_VALUES),
   props: {
-    /** The saved name, for the expanded layout's subtitle. */
-    projectName: "",
+    settings: {} as ProjectSettings,
     state: "pristine" as SaveState,
     expanded: false,
     descriptionRevision: 0,
@@ -50,7 +51,7 @@ export const ProjectSettingsForm = withForm({
   },
   render: function ProjectSettingsFormView({
     form,
-    projectName,
+    settings,
     state,
     expanded,
     descriptionRevision,
@@ -101,7 +102,7 @@ export const ProjectSettingsForm = withForm({
                 Project description
               </h2>
               <p className="text-sm text-muted-foreground">
-                {projectName} · Project settings
+                {settings.project_name} · Project settings
               </p>
             </div>
             <EditorCollapseButton
@@ -122,7 +123,7 @@ export const ProjectSettingsForm = withForm({
             <div className="flex shrink-0 flex-col gap-1.5 md:w-54">
               <h2 className="text-base font-semibold">General</h2>
               <p className="text-compact leading-5 text-muted-foreground">
-                The name and context people see on the board and in the sidebar.
+                Set the project name, lead and description.
               </p>
             </div>
           )}
@@ -167,6 +168,30 @@ export const ProjectSettingsForm = withForm({
                   </CompactField>
                 )
               }}
+            </form.Field>
+
+            <form.Field name="lead">
+              {(field) => (
+                <CompactField className={expanded ? "hidden" : undefined}>
+                  <div className="flex items-center gap-2">
+                    <FieldLabel htmlFor="project-settings-lead">
+                      Project lead
+                    </FieldLabel>
+                    <span className="text-xs text-muted-foreground">
+                      Optional
+                    </span>
+                  </div>
+                  <AssigneeCombobox
+                    id="project-settings-lead"
+                    project={settings.name}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    current={settings.lead}
+                    emptyLabel="No lead"
+                  />
+                </CompactField>
+              )}
             </form.Field>
 
             <form.Field name="description">
