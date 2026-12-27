@@ -37,7 +37,12 @@ export function Property({
   if (error) {
     return (
       <div className="flex shrink-0 items-start py-1">
-        <dt className="w-24 shrink-0 text-compact/7 text-muted-foreground">
+        <dt
+          className={cn(
+            "w-24 shrink-0 text-compact/7 text-muted-foreground",
+            !plain && "max-md:leading-11"
+          )}
+        >
           {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
         </dt>
         <dd className="flex min-w-0 flex-col gap-0.5 text-sm">
@@ -91,7 +96,12 @@ export function DatesProperty({
 }) {
   return (
     <div className="flex items-start py-1">
-      <dt className="w-24 shrink-0 text-compact/7 text-muted-foreground">
+      <dt
+        className={cn(
+          "w-24 shrink-0 text-compact/7 text-muted-foreground",
+          !plain && "max-md:leading-11"
+        )}
+      >
         Dates
       </dt>
       <dd className="flex min-w-0 flex-col gap-0.5 text-sm">

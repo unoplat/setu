@@ -312,17 +312,28 @@ export function TitleInput({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <input
+      <textarea
+        rows={1}
         id={id}
         name={name}
         aria-label={label}
         placeholder={label}
         autoComplete="off"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) =>
+          onChange(event.target.value.replace(/\r?\n/g, " "))
+        }
+        onKeyDown={(event) => {
+          // Wrap visually, but keep the input's single-line submit behavior.
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return
+          event.preventDefault()
+          // Mod+Enter is the page's own "Save now" command.
+          if (event.ctrlKey || event.metaKey) return
+          event.currentTarget.form?.requestSubmit()
+        }}
         onBlur={onBlur}
         aria-invalid={error ? true : undefined}
-        className="-mx-2.5 -my-1 field-sizing-content w-[calc(100%+1.25rem)] max-w-[calc(100%+1.25rem)] min-w-24 truncate rounded-md bg-transparent px-2.5 py-1 text-3xl/9 font-semibold tracking-tight transition-[color,background-color,box-shadow] outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:ring-3 aria-invalid:ring-destructive/20 supports-[field-sizing:content]:w-auto max-md:text-2xl/8"
+        className="-mx-2.5 -my-1 field-sizing-content w-[calc(100%+1.25rem)] max-w-[calc(100%+1.25rem)] min-w-24 resize-y rounded-md bg-transparent px-2.5 py-1 text-3xl/9 font-semibold tracking-tight wrap-anywhere transition-[color,background-color,box-shadow] outline-none hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/30 aria-invalid:ring-3 aria-invalid:ring-destructive/20 supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:resize-none max-md:text-2xl/8"
       />
       <FieldError>{error}</FieldError>
     </div>

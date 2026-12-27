@@ -38,7 +38,7 @@ function SectionExpandButton({
       size="xs"
       disabled={disabled}
       className={cn(
-        "h-7 gap-1.5 rounded-sm px-2 text-muted-foreground",
+        "h-7 gap-1.5 rounded-sm px-2 text-muted-foreground max-md:relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:h-11",
         disabled && OFF,
         className
       )}

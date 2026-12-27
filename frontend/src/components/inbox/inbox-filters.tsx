@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils"
  * data-pressed, so the pressed look is keyed on aria-pressed.
  */
 const CHIP_CLASS =
-  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background max-md:h-9 max-md:px-2 max-md:text-compact"
+  "h-7 text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:hover:text-background max-md:relative max-md:h-9 max-md:min-w-11 max-md:px-2 max-md:text-compact max-md:after:absolute max-md:after:inset-x-0 max-md:after:h-11"
 
 const FILTER_CHIPS: readonly {
   value: InboxFilter
@@ -147,7 +147,7 @@ function ProjectPicker() {
       <SelectTrigger
         size="sm"
         aria-label="Project"
-        className="h-7 min-w-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-md:h-11 max-md:max-w-60"
+        className="h-7 min-w-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-md:min-h-11 max-md:max-w-60"
       >
         <SelectValue />
       </SelectTrigger>

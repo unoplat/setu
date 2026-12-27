@@ -136,6 +136,8 @@ export function SubtasksSection({
       task_type: draft.type,
       assignees: draft.assignees.length ? draft.assignees : undefined,
       due_date: draft.due_date || undefined,
+      // As in Create subtask: part of its parent's milestone.
+      milestone: task.milestone || undefined,
     }).catch((error: FrappeError) => {
       // The row keeps every pick, with the reason under it.
       setFailed({ draft, message: frappeErrorMessage(error) })
@@ -353,7 +355,7 @@ function MobileSubtasksHeader({
         {canAdd ? (
           <Button
             type="button"
-            size="icon-sm"
+            size="icon-touch"
             aria-label={blocked ? REOPEN_TO_ADD : "Add subtask"}
             disabled={blocked}
             onClick={onAdd}

@@ -161,6 +161,10 @@ export default function DescriptionEditor({
 
   const editor = useEditor({
     ...editorOptions,
+    // Create the editor once mounted. One made during render is destroyed if
+    // that render takes a moment to commit, as it does when this opens
+    // straight into the expanded layout, and the toolbar then crashes on it.
+    immediatelyRender: false,
     content: initialContent,
     editorProps,
     // Only real edits emit an update, so an untouched editor never dirties
@@ -236,7 +240,7 @@ export default function DescriptionEditor({
           <div
             role="toolbar"
             aria-label="Text formatting"
-            className="envision-rte-toolbar"
+            className="envision-rte-toolbar max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
           >
             <RichTextUndo />
             <RichTextRedo />

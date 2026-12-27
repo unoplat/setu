@@ -474,7 +474,7 @@ export function TodosPage() {
                     Only you can see them.
                   </PageEmptyDescription>
                 </PageEmptyHeader>
-                <PageEmptyActions>
+                <PageEmptyActions className="max-md:*:relative max-md:*:after:absolute max-md:*:after:inset-x-0 max-md:*:after:h-11">
                   <ActionButton
                     size="md"
                     onClick={() => {

@@ -132,6 +132,58 @@ type RecordCommentsProps = {
   flavour?: EditorFlavour
 }
 
+// The description and earlier comments can grow after the first layout as
+// editors, diagrams and images load. Watch their shared containers, not just
+// the target: its position can change without its own size changing.
+function followWhileLoading(target: HTMLElement, onCenter: () => void) {
+  const controller = new AbortController()
+  let scrollY = window.scrollY
+  let documentTop: number
+  const observer = new ResizeObserver(() => {
+    if (!target.isConnected) return stop()
+    // An instant jump can't keep moving after the reader takes over.
+    target.scrollIntoView({ block: "center", behavior: "instant" })
+    scrollY = window.scrollY
+    documentTop = target.getBoundingClientRect().top + scrollY
+    onCenter()
+  })
+  for (let el: HTMLElement | null = target; el; el = el.parentElement) {
+    observer.observe(el)
+  }
+
+  const timeout = window.setTimeout(stop, 8000)
+  function stop() {
+    observer.disconnect()
+    controller.abort()
+    window.clearTimeout(timeout)
+  }
+  const options = { capture: true, passive: true, signal: controller.signal }
+  for (const event of [
+    "wheel",
+    "touchstart",
+    "pointerdown",
+    "keydown",
+    "click",
+  ]) {
+    window.addEventListener(event, stop, options)
+  }
+  // A scrollbar drag can skip pointer events. A pending layout shift can
+  // also fire scroll, but it moves the target within the document.
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (
+        window.scrollY !== scrollY &&
+        target.getBoundingClientRect().top + window.scrollY === documentTop
+      ) {
+        stop()
+      }
+    },
+    options
+  )
+  return stop
+}
+
 /** The timeline's comments and the comment box, closing the content column. */
 export function RecordComments(props: RecordCommentsProps) {
   // Keyed on doctype + record so reply, inline edit, delete, and composer state
@@ -254,11 +306,21 @@ function RecordCommentsSection({
   const flashTimer = React.useRef<number>(undefined)
   React.useEffect(() => () => window.clearTimeout(flashTimer.current), [])
 
-  function jumpTo(id: string, flashFor = 1600) {
-    const target = list.current?.querySelector<HTMLElement>(
+  function findComment(id: string) {
+    return list.current?.querySelector<HTMLElement>(
       `[data-comment-id="${CSS.escape(id)}"]`
     )
-    if (!target) return false
+  }
+
+  function flash(id: string, duration: number) {
+    setFlashed(id)
+    window.clearTimeout(flashTimer.current)
+    flashTimer.current = window.setTimeout(() => setFlashed(null), duration)
+  }
+
+  function jumpTo(id: string) {
+    const target = findComment(id)
+    if (!target) return
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
@@ -267,10 +329,7 @@ function RecordCommentsSection({
       behavior: reduceMotion ? "auto" : "smooth",
     })
     target.focus({ preventScroll: true })
-    setFlashed(id)
-    window.clearTimeout(flashTimer.current)
-    flashTimer.current = window.setTimeout(() => setFlashed(null), flashFor)
-    return true
+    flash(id, 1600)
   }
 
   // A link to one comment (an Inbox mention: `#comment-<name>`) scrolls to it
@@ -291,24 +350,28 @@ function RecordCommentsSection({
   const scrolled = React.useRef(false)
   React.useEffect(() => {
     if (!firstNew || linked || scrolled.current || !divider.current) return
-    const frame = requestAnimationFrame(() => {
-      divider.current?.scrollIntoView({ block: "center" })
+    return followWhileLoading(divider.current, () => {
       scrolled.current = true
     })
-    return () => cancelAnimationFrame(frame)
   }, [firstNew, linked])
   React.useEffect(() => {
     if (!linked || !loaded) return
     const key = `${record}:${linked}`
     if (followed.current === key) return
-    followed.current = key
-    // After the list has been laid out.
-    window.requestAnimationFrame(() => {
-      if (!jumpTo(linked, 2400)) {
-        toast.info("That comment is no longer available", {
-          description: "It may have been deleted.",
-        })
+    const target = findComment(linked)
+    if (!target) {
+      followed.current = key
+      toast.info("That comment is no longer available", {
+        description: "It may have been deleted.",
+      })
+      return
+    }
+    return followWhileLoading(target, () => {
+      if (followed.current !== key) {
+        followed.current = key
+        target.focus({ preventScroll: true })
       }
+      flash(linked, 2400)
     })
   }, [linked, loaded, record])
 

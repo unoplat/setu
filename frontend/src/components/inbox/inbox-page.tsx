@@ -114,7 +114,7 @@ export function InboxPage() {
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
-        <SidebarTrigger />
+        <SidebarTrigger className="max-md:relative max-md:after:absolute max-md:after:size-11" />
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>

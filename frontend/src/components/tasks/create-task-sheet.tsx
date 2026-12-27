@@ -213,7 +213,11 @@ export function CreateTaskSheet({
         EMPTY_TASK.type,
         values.type
       )
-      form.reset(description === null ? values : { ...values, description })
+      // Without keepDefaultValues, useForm sees its defaults changed on the
+      // next render and puts the empty form back over these values.
+      form.reset(description === null ? values : { ...values, description }, {
+        keepDefaultValues: true,
+      })
     }
   }, [open, status, module, milestone, parent, initial, form])
 

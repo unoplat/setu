@@ -33,13 +33,15 @@ export function ProjectNotAvailable({ project }: { project: string }) {
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4 md:h-16">
         <SidebarTrigger />
         <Breadcrumb className="min-w-0">
-          <BreadcrumbList>
+          <BreadcrumbList className="flex-nowrap whitespace-nowrap">
             <BreadcrumbItem>
               <BreadcrumbLink render={<Link to="/" />}>Projects</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem className="min-w-0">
-              <BreadcrumbPage className="truncate">{project}</BreadcrumbPage>
+              <BreadcrumbPage className="truncate" title={project}>
+                {project}
+              </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
