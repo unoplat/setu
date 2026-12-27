@@ -5,7 +5,7 @@ import * as React from "react"
  * `ignoreInputs` applies this rule to hotkeys, but `useKeyHold` tracks keys
  * everywhere, so held-key UI has to check it for itself.
  */
-function isTypingTarget(element: Element | null): boolean {
+export function isTypingTarget(element: Element | null): boolean {
   if (!(element instanceof HTMLElement)) return false
   if (element.isContentEditable) return true
   if (element instanceof HTMLInputElement) {

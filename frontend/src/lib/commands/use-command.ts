@@ -19,7 +19,9 @@ export function useCommand(
   // these chords only, look past that when the editor marked the press as
   // unused; a slash menu or calendar that took the key keeps it. The key is
   // prevented here, not by the manager, so `defaultPrevented` still says
-  // whether someone else did.
+  // whether someone else did. A held key counts once: its repeats would post
+  // what the first press only picked. (`requireReset` can't see a first press
+  // that a menu took.)
   const key = bindingKey(useBinding(id))
   const editorEnter = key === "Mod+Enter" || key === "Mod+Shift+Enter"
   useHotkey(
@@ -28,7 +30,7 @@ export function useCommand(
       ? (event) => {
           if (event.defaultPrevented && !isUnclaimedEnter(event)) return
           event.preventDefault()
-          handler(event)
+          if (!event.repeat) handler(event)
         }
       : handler,
     editorEnter

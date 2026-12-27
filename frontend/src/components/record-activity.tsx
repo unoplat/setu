@@ -55,6 +55,7 @@ import {
   type CommandId,
   type CommandScope,
 } from "@/lib/commands"
+import { isTypingTarget } from "@/lib/commands/typing"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import { EDIT_ON_GITHUB_MESSAGE } from "@/lib/github"
 import { useFrappePost, useInvalidate } from "@/lib/frappe-query"
@@ -184,15 +185,6 @@ function followWhileLoading(target: HTMLElement, onCenter: () => void) {
     options
   )
   return stop
-}
-
-/** Whether the reader is already typing somewhere. */
-function isTyping() {
-  const el = document.activeElement
-  return (
-    el instanceof HTMLElement &&
-    (el.isContentEditable || el.matches("input, textarea, select"))
-  )
 }
 
 /** The timeline's comments and the comment box, closing the content column. */
@@ -378,7 +370,7 @@ function RecordCommentsSection({
       return
     }
     // On a slow load the reader may have started writing: leave them there.
-    if (isTyping()) {
+    if (isTypingTarget(document.activeElement)) {
       followed.current = key
       return
     }
