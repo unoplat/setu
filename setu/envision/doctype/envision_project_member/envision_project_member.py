@@ -58,14 +58,19 @@ class EnvisionProjectMember(Document):
 
 def unassign_from_project(project: str, user: str) -> None:
 	"""Someone leaving a project leaves its work: they are unassigned from its
-	Tasks and Milestones and stop leading its Modules. Their comments and the
-	records themselves stay.
+	Tasks and Milestones and stop leading the Project or its Modules. Their
+	comments and the records themselves stay.
 
 	Each open assignment (ToDo) is cancelled as Desk's "Remove" does, so the
 	Task's assignee list updates and its timeline records it, but without
 	Frappe's per-task notification to a person who can no longer open the
 	project.
 	"""
+	if frappe.db.get_value("Project", project, "envision_lead", for_update=True) == user:
+		doc = frappe.get_doc("Project", project)
+		doc.set("envision_lead", None)
+		doc.save(ignore_permissions=True)
+
 	ToDo = frappe.qb.DocType("ToDo")
 	Task = frappe.qb.DocType("Task")
 	todos = (

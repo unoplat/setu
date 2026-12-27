@@ -249,7 +249,10 @@ _inline_image_events = {
 doc_events = {
 	"Project": {
 		"before_rename": "setu.github.projects.guard_project_rename",
-		"validate": "setu.api.project.guard_envision_enabled_change",
+		"validate": [
+			"setu.api.project.guard_envision_enabled_change",
+			"setu.api.project.validate_project_lead",
+		],
 		"on_trash": "setu.api.project.guard_project_delete",
 		"on_change": "setu.search_maintenance.on_project_change",
 		**_inline_image_events,

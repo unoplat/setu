@@ -17,6 +17,7 @@ export {
 
 export interface ProjectSettingsValues {
   project_name: string
+  lead: string
   /** The rich text editor's HTML, or "" when there is none. */
   description: string
 }
@@ -26,6 +27,7 @@ export function settingsValues(
 ): ProjectSettingsValues {
   return {
     project_name: settings.project_name,
+    lead: settings.lead?.name ?? "",
     description: settings.description,
   }
 }

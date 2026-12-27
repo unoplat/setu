@@ -1,19 +1,20 @@
 import frappe
 from frappe import _
 
-from setu.access import envision_endpoint, is_envision_admin
+from setu.access import envision_endpoint, is_envision_admin, project_users
 from setu.api.board_message import delete_project_messages
 from setu.api.link import delete_project_links
 from setu.api.member import delete_project_members
 from setu.api.milestone import envision_projects
 from setu.api.module import delete_project_modules
 from setu.api.task import LIVE_TASKS
+from setu.api.timeline import people_details
 from setu.api.view import delete_project_views
 from setu.github.projects import delete_project_route
 from setu.project_access import is_envision_project
 
 # Envision's Project endpoints. Projects are standard ERPNext Projects (ADR
-# 0001); Envision adds the ``envision_enabled`` flag, keeps the description in
+# 0001); Envision adds a management flag and optional lead, keeps the description in
 # ERPNext's own ``notes``, and puts its two rules for deleting a project in the
 # Project's ``on_trash`` (see ``guard_project_delete``) so they also hold for
 # Desk and the REST API. Who may open an Envision project is Layer 2's
@@ -84,13 +85,17 @@ def get_project_settings(name: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @envision_endpoint("user")
-def update_project(name: str, project_name: str, description: str | None = None) -> dict:
-	"""Save the General section of Project Settings. Returns the settings as
-	saved, since Frappe's HTML cleaning may change the description slightly."""
+def update_project(
+	name: str, project_name: str, description: str | None = None, lead: str | None = None
+) -> dict:
+	"""Save General settings. Omit lead to keep it, or send "" to clear it.
+	Return the saved values since Frappe may clean the description HTML."""
 	doc = frappe.get_doc("Project", name)
 	doc.check_permission("write")
 	doc.project_name = require_project_name(project_name)
 	doc.notes = (description or "").strip()
+	if lead is not None:
+		doc.set("envision_lead", lead.strip() or None)
 	doc.save()
 	return project_settings(doc)
 
@@ -161,11 +166,29 @@ def guard_envision_enabled_change(doc, method=None) -> None:
 	)
 
 
+def validate_project_lead(doc, method=None) -> None:
+	"""Validate changes from Envision, Desk and REST against the project being saved."""
+	lead = doc.get("envision_lead")
+	if not lead or not (doc.is_new() or doc.has_value_changed("envision_lead")):
+		return
+	if not doc.get("envision_enabled"):
+		frappe.throw(_("Only Envision projects can have a project lead."))
+	# Use the incoming project's scope even on insert or when enabling it:
+	# the stored flag used by validate_member_users isn't set yet.
+	for user in project_users(doc.name):
+		if user.casefold() == lead.casefold():
+			doc.set("envision_lead", user)
+			return
+	frappe.throw(_("Choose a project lead who can open this project."))
+
+
 def project_settings(doc) -> dict:
+	lead = doc.get("envision_lead")
 	return {
 		"name": doc.name,
 		"project_name": doc.project_name,
 		"description": doc.notes or "",
+		"lead": people_details({lead}).get(lead) if lead else None,
 		"task_count": task_count(doc.name),
 		"can_delete": user_may_delete(doc) and frappe.has_permission("Project", "delete", doc),
 	}

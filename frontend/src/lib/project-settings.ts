@@ -1,3 +1,4 @@
+import type { Assignee } from "@/lib/assignees"
 import { useFrappeGetQuery } from "@/lib/frappe-query"
 import { queryKeys } from "@/lib/query-keys"
 
@@ -5,6 +6,7 @@ import { queryKeys } from "@/lib/query-keys"
 export interface ProjectSettings {
   name: string
   project_name: string
+  lead: Assignee | null
   /** Saved description HTML, or "" when there is none. */
   description: string
   /** Tasks and subtasks still on the project; deleting is refused above 0. */
