@@ -105,16 +105,16 @@ Keep personal lists of work outside projects. <Since />
 
 Two badges:
 
-- `<Since />` renders **New in v0.10**: the feature is in the stable v0.10.0 release
-  (up to `0.10.0-dev.9`). `version` defaults to `0.10`.
+- `<Since />` renders **New in v0.12**: the feature is in the latest stable release
+  (`version` defaults to `0.12`).
 - `<Since dev />` renders **Development builds**, with the tooltip "Only in development builds
-  (0.10.0-dev.10 and later); not yet in a stable release."
+  (0.12.2-dev.1 and later); not yet in a stable release."
 
 **Rules:**
 
 - The docs describe the `develop` branch. Check which release first has a feature with
-  `git merge-base --is-ancestor <commit> v0.10.0`: in v0.10.0 → `<Since />`; only on develop →
-  `<Since dev />`. Features from v0.9 or earlier get no badge.
+  `git merge-base --is-ancestor <commit> v0.12.0`: in v0.12.0 → `<Since />`; only on develop →
+  `<Since dev />`. Features from v0.11 or earlier get no badge.
 - Put the badge right after the specific new thing: the page's first `##` heading when the whole
   page is new, or the heading, sentence or table row of a new feature inside an older page. Don't
   badge a section that already existed because one item in it is new; badge that item. (The phone

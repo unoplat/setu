@@ -10,7 +10,7 @@ icon: Settings
 
 Select **Settings** in the sidebar, press <Kbd>G</Kbd> then <Kbd>S</Kbd>, or open it from the menu under your name at the bottom of the sidebar.
 
-Everyone sees all four tabs, but only Envision Administrators can change **GitHub** and **Feedback**.
+Everyone sees all four tabs. Envision Administrators manage the site's GitHub App and **Feedback**; anyone can connect their own personal GitHub account under **GitHub** and customize **Keyboard shortcuts**.
 
 <Screenshot
   src="/screenshots/guide/settings-tabs.webp"
@@ -20,12 +20,12 @@ Everyone sees all four tabs, but only Envision Administrators can change **GitHu
 
 | Tab | What it's for | Who can change it |
 | --- | --- | --- |
-| **Administrators** <Since /> | Lists the site's Envision Administrators (default tab). | Read-only (role assigned in Frappe Desk) |
-| **GitHub** | Connects the site's GitHub App and picks accessible repos. | Envision Administrators |
-| **Feedback** <Since /> | Connects to Unoplat Support for in-app feedback. | Envision Administrators |
+| **Administrators** | Lists the site's Envision Administrators (default tab). | Read-only (role assigned in Frappe Desk) |
+| **GitHub** | Connects the site's GitHub App and your personal GitHub account for pull request reviews. | Envision Administrators (site app); you (personal account <Since />) |
+| **Feedback** | Connects to Unoplat Support for in-app feedback. | Envision Administrators |
 | **Keyboard shortcuts** | Changes command shortcuts in this browser. | You, for yourself |
 
-## Administrators <Since />
+## Administrators
 
 Read-only list of everyone with the **Envision Administrator** role (name and email; you're marked **(you)** if included).
 
@@ -33,13 +33,12 @@ Envision Administrators can open every project, create projects, and add or remo
 
 ## GitHub
 
-<Requires role="Envision Administrator" />
+The **GitHub** tab has two parts:
 
-Connect the site's GitHub App and choose which repositories it can access; each project then links one repo in its own settings. Non-administrators see *"An Envision Administrator can connect GitHub for this site."*
+- **Site's GitHub App** (<Requires role="Envision Administrator" />): connects the site's private GitHub App and chooses which repositories it can access; each project then links one repo in its own settings. Non-administrators see *"An Envision Administrator can connect GitHub for this site."* See [Connect the GitHub App](/docs/github/connect-github-app).
+- **Your GitHub account** <Since />: available to everyone once the site app is set up. Connect your own GitHub account to review linked pull requests and reply to review threads under your GitHub identity; disconnecting only affects your reviews, never Issue sync. See [Pull requests and code review](/docs/github/pull-requests#connect-your-personal-github-account).
 
-See [Connect the GitHub App](/docs/github/connect-github-app).
-
-## Feedback <Since />
+## Feedback
 
 <Requires role="Envision Administrator" />
 
@@ -60,7 +59,7 @@ There's no theme setting on the Settings page. Press <Kbd>D</Kbd> or run **Toggl
 Open a project in the sidebar and select **Settings** under it:
 
 - **General**: **Project name** and **Description**. Select **Save changes** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac). Envision prompts if you leave with unsaved changes.
-- **Members** <Since />: who can open the project. Envision Administrators add and remove members; others view the list ([Project members](/docs/admin/project-members)).
+- **Members**: who can open the project. Envision Administrators add and remove members; others view the list ([Project members](/docs/admin/project-members)).
 - **GitHub**: the single repository whose Issues sync with project tasks. Envision Administrators connect it and turn sync on ([Connect a repository](/docs/github/connect-a-repository)).
 - **Danger zone**: **Delete project**. Shown only to people who can delete it. Only an Envision Administrator can delete a project, and only when it has no tasks.
 
@@ -69,8 +68,8 @@ Open a project in the sidebar and select **Settings** under it:
 Select your name at the bottom of the sidebar for:
 
 - **Settings**
-- **What’s new** <Since dev />: recent releases and whether an update is available ([Updates](/docs/admin/updates)).
-- **Switch to Desk** <Since />: opens Frappe Desk (shown only to Desk users).
+- **What’s new**: recent releases and whether an update is available ([Updates](/docs/admin/updates)).
+- **Switch to Desk**: opens Frappe Desk (shown only to Desk users).
 - **Log out**
 
 ## Related

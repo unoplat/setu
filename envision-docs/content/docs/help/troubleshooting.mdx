@@ -8,7 +8,7 @@ Match what you see on screen to its cause and fix. Still stuck? [Send feedback](
 
 ## Access
 
-### "You don't have access to Envision" <Since />
+### "You don't have access to Envision"
 
 **Why:** Only **Envision User** or **Envision Administrator** accounts can open Envision. Website (portal) users and disabled accounts cannot.
 
@@ -24,7 +24,7 @@ Upgrading to a version with Envision roles auto-grants **Envision Administrator*
 
 **Fix:** Check your connection and select **Try again**. If it persists, ask your administrator to verify the site is running.
 
-### "Project not available" <Since />
+### "Project not available"
 
 <Screenshot
   src="/screenshots/help/project-not-available.webp"
@@ -66,12 +66,9 @@ Upgrading to a version with Envision roles auto-grants **Envision Administrator*
 
 ### A task moved back to Todo and says Overdue
 
-**Why:** ERPNext's daily job marks open past-due tasks *Overdue*, which Envision displays in **Todo**.
+**Why:** ERPNext's daily job marks open past-due tasks *Overdue*, which Envision displays in **Todo**. From v0.11, **In Progress**, **Review**, and **Blocked** tasks stay in their column (only **Todo** tasks become Overdue), while still showing as overdue on the card and task page. On v0.10.0 and earlier, late **In Progress** and **Review** tasks also moved back to **Todo**.
 
-- **v0.10.0 and earlier:** Only **Blocked** tasks are protected; **In Progress** and **Review** tasks jump back to **Todo** as Overdue.
-- **Development builds from 0.10.0-dev.13:** **In Progress**, **Review**, and **Blocked** tasks stay in their column (only Todo tasks become Overdue), while still showing as overdue on the card and task page.
-
-**Fix:** Drag the task back or push out its due date. Update to a build with the fix to prevent it.
+**Fix:** Drag the task back or push out its due date. Update to v0.11 or later if you're still on v0.10.0.
 
 ### I can't add a subtask
 
@@ -133,11 +130,19 @@ Use `https://erp.example.com` (not `http://…` or `/envision`), then reload **S
 
 **Fix:** Synced tasks require public images. Tagging a task `github` makes existing private images public and blocks new private uploads. If still missing, verify `host_name` is your public URL, then re-save the description.
 
+### I can't review a linked pull request (or no Review button appears)
+
+**Why:** Reviewing pull requests requires your own personal GitHub account connected to Envision, repository access on that GitHub account, and—for GitHub Apps created before v0.12—the personal-review **Callback URL** configured in GitHub App settings.
+
+**Fix:**
+
+1. Open **Settings** → **GitHub** and select **Connect GitHub account** (or **Reconnect** if your authorization expired).
+2. Confirm your GitHub account can open the pull request on GitHub.
+3. If connecting fails with a callback error, ask an Envision Administrator to check **Set up personal pull request reviews** in **Settings** → **GitHub** ([Pull requests and code review](/docs/github/pull-requests#connect-your-personal-github-account)).
+
 ## The app
 
 ### There's no option to install Envision as an app
-
-Development builds from `0.10.0-dev.15` only (not yet in a stable release).
 
 **Why:** Installation requires `https://`, and Safari on iPhone/iPad.
 
@@ -147,7 +152,7 @@ Development builds from `0.10.0-dev.15` only (not yet in a stable release).
 
 **Why:** Mobile browsers (especially installed iPhone apps) pause background pages, dropping live updates for comments, Inbox, and membership.
 
-**Fix:** From `0.10.0-dev.15`, Envision reconnects and catches up automatically. On earlier versions, or if still stale, reload.
+**Fix:** Envision reconnects and catches up automatically when you return. If data still looks stale, reload.
 
 ### My shortcuts or theme reset on another device
 

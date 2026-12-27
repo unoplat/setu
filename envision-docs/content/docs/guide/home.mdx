@@ -8,11 +8,13 @@ Home is your start screen across every project you can open. It pulls together t
 
 Return anytime by selecting **Envision** in the sidebar (or **Home** in the tab bar on a phone). Envision Administrators also see **New project** (<Kbd>N</Kbd>) in the header.
 
-<Callout title="Home is in development builds">
-Available from 0.10.0-dev.11, not yet in a stable release. On v0.10.0, Envision opens on **Projects** instead.
-</Callout>
+<Screenshot
+  src="/screenshots/guide/home-needs-you.webp"
+  alt="Home showing Inbox and My todos cards, Needs you with All, Overdue, Due soon, Review, Blocked and Bugs filter chips across Checkout and Mobile app projects, and Milestones due on the right."
+  caption="Home brings together tasks that need you—including open bugs—alongside upcoming milestones."
+/>
 
-## What's on Home <Since dev />
+## What's on Home
 
 From top to bottom:
 
@@ -23,7 +25,7 @@ From top to bottom:
 
 ## Needs you
 
-**Needs you** shows tasks assigned to you that are late, due soon, waiting for review, or blocked. Each task appears once and opens when selected.
+**Needs you** shows tasks assigned to you that are late, due soon, waiting for review, blocked, or open bugs. Each task appears once and opens when selected.
 
 | Reason | Shown when |
 | --- | --- |
@@ -31,14 +33,17 @@ From top to bottom:
 | **Due soon** | Open and due today or within six days. |
 | **Review** | In Review status. Unread assignments or mentions show who asked and when—this includes unassigned Review tasks until you read the notification. |
 | **Blocked** | In Blocked status. Shows how long it's been blocked. |
+| **Bug** <Since /> | Any open task with **Type** set to **Bug** assigned to you, even without a due date. |
 
-Done and Cancelled tasks never appear. If multiple reasons match, priority is: Blocked → Overdue → Review → Due soon.
+Done and Cancelled tasks never appear. If multiple reasons match, priority is: Blocked → Overdue → Review → Due soon → Bug.
 
 Projects sort most urgent first. Select a project header to collapse it, or **Collapse all** to collapse every project.
 
-### Show one reason
+### Show one reason or open bugs
 
-Select **All**, **Overdue**, **Due soon**, **Review**, or **Blocked** above the list to filter by reason. Each chip shows its count.
+Select **All**, **Overdue**, **Due soon**, **Review**, **Blocked**, or **Bugs** <Since /> above the list to filter. Each chip shows its count.
+
+**Bugs** matches every open **Bug** in **Needs you** regardless of its reason—so an overdue bug appears under both **Overdue** and **Bugs**.
 
 When nothing matches, **Needs you** shows **You're all caught up**.
 

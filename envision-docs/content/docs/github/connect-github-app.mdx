@@ -8,7 +8,7 @@ Envision connects to GitHub through a private GitHub App owned by your site. You
 
 <Requires role="Envision Administrator" />
 
-Other users see "An Envision Administrator can connect GitHub for this site."
+Other users see *"An Envision Administrator can connect GitHub for this site."* for the site's GitHub App. Once the app is connected, anyone can connect their own personal GitHub account on the same tab to review pull requests ([Pull requests and code review](/docs/github/pull-requests#connect-your-personal-github-account)).
 
 ## Before you start
 
@@ -84,8 +84,16 @@ If an organization owner must approve the installation, Envision shows "GitHub i
 
 ### What the app asks for
 
-- **Permissions:** Read/write for Issues and pull requests; read-only for metadata, contents, checks, statuses, and actions. Current sync uses Issues, sub-issues, and Issue comments; the rest are for planned features.
-- **Webhooks:** `issues`, `sub_issues`, and `issue_comment` (for sync), plus events for planned features.
+- **Permissions:** Read/write for **Issues** and **Pull requests**; read-only for **Metadata**, **Contents**, **Checks**, **Commit statuses**, and **Actions**. Issue sync uses Issues and sub-issues; linked pull requests, CI check status, and personal code reviews use pull requests, contents, checks, statuses, and actions.
+- **Webhooks:** `issues`, `sub_issues`, `issue_comment` (for Issue sync), plus `pull_request`, `check_suite`, `check_run`, and `status` (for live linked pull request and CI check updates).
+
+### Enable personal pull request reviews on an older app <Since />
+
+Apps created from v0.12 register the personal-review callback URL automatically. If you created the app on an earlier version, expand **Set up personal pull request reviews** in **Settings** → **GitHub**:
+
+1. Open **GitHub App settings** under the owner's account or organization.
+2. Under **General**, add the **Callback URL** Envision shows and save (keep the **Setup URL** separate).
+3. Under **Permissions & events**, confirm **Contents** (read-only), **Pull requests** (read and write), and any missing webhook events Envision lists, approve permission updates if prompted, then select **Refresh** in Envision.
 
 ## Change repository access
 
@@ -110,19 +118,20 @@ Envision warns when GitHub blocks sync:
 - **Missing events:** "The app doesn't receive these webhook events: …" (common on apps from older versions). In GitHub app settings → **Permissions & events**, subscribe to the listed events, then select **Refresh** in Envision.
 - **Suspended installation:** "GitHub suspended this installation." Restore access on GitHub, then select **Refresh**.
 
-## Disconnect GitHub
+## Disconnect the site's GitHub App
 
 Use this to switch owners or stop using GitHub sync:
 
-1. In **Settings** → **GitHub**, select **Disconnect GitHub**.
+1. In **Settings** → **GitHub**, select **Disconnect site’s GitHub App**.
 2. Review the confirmation and select **Disconnect**.
 
-This uninstalls the app, deletes site credentials, and removes every project's repository connection (turning sync off). Repositories, Issues, tasks, and existing task-to-Issue links stay intact—reconnecting the same repositories merges both sides. The app registration stays on GitHub; delete it there if no longer needed.
+This uninstalls the app, deletes site credentials (including everyone's personal review tokens), and removes every project's repository connection (turning sync off). Repositories, Issues, tasks, and existing task-to-Issue links stay intact—reconnecting the same repositories merges both sides. The app registration stays on GitHub; delete it there if no longer needed.
 
 ## Related
 
 <Cards>
   <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and what is shared." />
   <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Link a project to a repository and turn on sync." />
+  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Connect personal accounts and review pull requests in Envision." />
   <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="When host_name changes or you restore a copy." />
 </Cards>

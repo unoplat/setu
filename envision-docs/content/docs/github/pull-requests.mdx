@@ -1,0 +1,144 @@
+---
+title: Pull requests and code review
+description: Track linked GitHub pull requests and CI checks on synced tasks, connect your GitHub account, and review diffs in Envision.
+icon: GitPullRequest
+---
+
+When a task is synced with a GitHub Issue, Envision shows every pull request linked to close that Issue—along with its live CI check status—and lets you inspect diffs, reply to review threads, and submit reviews as yourself without leaving Envision.
+
+## How pull requests link to tasks <Since />
+
+Envision follows GitHub's own closing links on the synced Issue. Pull requests appear on a task when they are in the **same repository** and linked on GitHub either by:
+
+- a closing keyword in the pull request description or commit message (such as `Closes #214` or `Fixes #214`), or
+- manually linking the pull request under **Development** on the GitHub Issue.
+
+Linked pull requests appear in the **Pull request** (or **Pull requests**) section of the task's **GitHub** panel for everyone who can open the project.
+
+<Screenshot
+  src="/screenshots/github/task-linked-pr.webp"
+  alt="Task 'Retry failed payments for 24 hours' (Type Story) with the GitHub panel showing Synced to acme-demo/checkout#214, Pull request #218 with Checks passed, and a Review button."
+  caption="Linked pull requests show their state, live CI check status, and a Review button."
+/>
+
+Each row shows:
+
+- **Pull request number and state**: **Open**, **Draft**, **Closed**, or **Merged** (select `#number` to open it on GitHub).
+- **CI checks**: **Checks running**, **Checks passed**, or **Checks failed**, updated live as GitHub reports check runs and commit statuses.
+- **Review** button: shown once you connect your personal GitHub account.
+
+Removing the closing keyword on GitHub unlinks an open pull request from the task. Merged pull requests stay listed on the task as history.
+
+## Connect your personal GitHub account
+
+Viewing linked pull requests and check statuses works automatically through the site's GitHub App. To open diffs, reply to threads, or submit reviews, connect your own GitHub account so GitHub records reviews under your identity.
+
+<Steps>
+<Step>
+### Open your GitHub account settings
+
+Go to **Settings** → **GitHub** and scroll to **Your GitHub account**—or, on any task with a linked pull request, expand **Review code in Envision** in the **GitHub** panel.
+</Step>
+<Step>
+### Select Connect GitHub account
+
+GitHub opens and asks you to authorize the site's GitHub App on your account.
+</Step>
+<Step>
+### Return to Envision
+
+Once authorized, Envision shows **Connected as @_login_**, and the **Review** button appears next to linked pull requests.
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/github/settings-github-account.webp"
+  alt="Settings → GitHub showing the installed site GitHub App (acme-envision), accessible repositories, last verified webhook, Disconnect site's GitHub App, and the personal GitHub account section connected as @sam-lee with Reconnect and Disconnect my account buttons."
+  caption="Connect or disconnect your personal GitHub account in Settings → GitHub."
+/>
+
+- **Your permissions apply:** Envision reads diffs and submits reviews with your personal token, so you can only review repositories your GitHub account can access.
+- **Independent of Issue sync:** Disconnecting your personal account (**Disconnect my account**) only turns off your in-app reviews; site-wide Issue sync keeps running.
+- **Reconnecting:** If your GitHub authorization expires or is revoked, select **Reconnect** in **Settings** → **GitHub**.
+
+<Callout title="Upgrading an older GitHub App?">
+GitHub Apps created before v0.12 need one extra callback URL for personal reviews. An Envision Administrator can open **Settings** → **GitHub** → **Set up personal pull request reviews** to copy the **Callback URL** and check required permissions (**Contents: Read-only**, **Pull requests: Read and write**) and webhook events.
+</Callout>
+
+## Review a pull request
+
+Select **Review** next to any linked pull request on a task to open the full-screen review workspace.
+
+<Screenshot
+  src="/screenshots/github/pr-review-diff.webp"
+  alt="Pull request #218 review workspace in Split view: Changed files sidebar on the left, src/payments/schedule.ts diff with an existing review thread and reply from sam-lee, a You · Pending comment, Unified/Split toggle, and Finish review 1."
+  caption="Compare changes side by side, reply to review threads, and add inline comments."
+/>
+
+### Navigate files and diffs
+
+- **Layout:** Switch between **Split** (side by side) and **Unified** in the **Files changed** bar. On a phone, diffs show unified with a file selector at the top and **Next file** / **First file** at the bottom.
+- **Changed files sidebar:** Filter by file name with **Filter files**, see per-file additions and deletions, and tick **Viewed** on each file to track progress (`N of M viewed`).
+- **All review threads:** Select the comment count button next to the commit SHA in the header to open **Review threads** and read every thread across the pull request.
+- **Open on GitHub:** Select **Open on GitHub** in the top-right corner at any time. Binary or very large diffs also point you there.
+
+### Add inline comments
+
+1. Select any line number in the diff (or select **Add comment** in the file bar) to open **Add review comment**.
+2. Confirm **Old file** / **New file** and **Line**, write your comment, and select **Add to review** (or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd>, <Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+<Screenshot
+  src="/screenshots/github/pr-review-comment-dialog.webp"
+  alt="Add review comment dialog over the PR #218 diff, anchored to src/payments/schedule.ts New file line 9 with a drafted comment and Cancel / Add to review buttons."
+  caption="Select a line number to attach a pending review comment."
+/>
+
+Pending comments appear inline marked **You · Pending** (*"Only you can see this until you submit your review."*). Select **Edit** to change or **Remove** one. A single review can include up to 100 pending inline comments.
+
+### Reply to existing threads
+
+Existing GitHub review conversations appear inline on their line (outdated threads appear below the diff).
+
+1. Select **Reply** under any thread.
+2. Write your reply and select **Reply** (or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd>, <Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+<Callout title="Replies post right away">
+Thread replies post immediately to GitHub under your account—they don't wait for **Finish review**.
+</Callout>
+
+### Finish and submit your review
+
+1. Select **Finish review** (its badge shows your pending comment count).
+2. Enter a **Summary** (required for **Request changes**, and for **Comment** if you have no pending inline comments; optional for **Approve**).
+3. Choose **Comment**, **Approve**, or **Request changes**.
+4. Optionally expand **N pending comments** to jump back to any line before submitting.
+5. Select **Submit review to GitHub** (or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd>, <Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+
+<Screenshot
+  src="/screenshots/github/pr-review-finish.webp"
+  alt="Finish review dialog for PR #218 ('Reviewing as @sam-lee') with an optional Summary, Comment / Approve (selected) / Request changes verdicts, 1 pending comment summary, and Submit review to GitHub."
+  caption="Pick a verdict, review pending comments, and submit directly to GitHub."
+/>
+
+### If new commits arrive while you review
+
+Envision pins your submission to the commit you reviewed. If someone pushes new commits before you submit:
+
+- Select **Reload** in the error notice to fetch the latest diff.
+- Your summary and pending comments stay intact.
+- If a pending comment's line is no longer in the diff, **Finish review** lists it so you can copy what you want and select **Remove** before submitting.
+
+Closing the review workspace while you have a summary or pending comments prompts **Discard this review?** so you don't lose work accidentally.
+
+### Read-only reviews
+
+Closed or merged pull requests—and tasks where you don't have edit permission—open read-only. You can still inspect the diff and read existing threads, without inline commenting or **Finish review**.
+
+## Related
+
+<Cards>
+  <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs between Envision projects and GitHub repositories." />
+  <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Set up the site's GitHub App and webhook events." />
+  <Card title="How sync works" href="/docs/github/how-sync-works" description="Issues, sub-issues, comments, statuses and sync tags." />
+  <Card title="Settings" href="/docs/guide/settings" description="Manage your personal GitHub connection and shortcuts." />
+</Cards>

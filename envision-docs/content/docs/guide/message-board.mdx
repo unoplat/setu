@@ -1,0 +1,126 @@
+---
+title: Message Board
+description: Share project announcements, updates, decisions and questions, keep replies in one thread, and turn discussions into tasks.
+icon: MessageSquareText
+---
+
+Every project has a **Message Board** for team-wide announcements, updates, decisions, and questions—keeping long-form context in one place instead of scattered across chat or task comments.
+
+## Open a project's Message Board <Since />
+
+Select **Message Board** under the project in the sidebar, or press <Kbd>G</Kbd> then <Kbd>B</Kbd> while inside the project. A badge next to **Message Board** shows how many messages have unread posts or replies.
+
+<Screenshot
+  src="/screenshots/guide/message-board-list.webp"
+  alt="Checkout project Message Board with category chips (All, Announcement, Update, Decision, Question), search and filters, Pinned 2 of 5, Latest activity with an unread '2 new' question, Mark all read, and New message."
+  caption="Pinned posts sit at the top; unread messages and new reply counts stand out in the list."
+/>
+
+## Post a message
+
+<Steps>
+<Step>
+### Open the composer
+
+Select **New message** (or press <Kbd>C</Kbd> on the board). If you left an unfinished draft earlier, the button reads **Resume draft**.
+</Step>
+<Step>
+### Write the message
+
+Enter a **Title**, optionally choose a **Category** (**Announcement**, **Update**, **Decision**, or **Question**), and write the **Message** using the rich-text editor (type <Kbd>/</Kbd> for headings, lists, code, tables, private images, Excalidraw drawings, and Mermaid diagrams).
+
+Select **Expand** or press <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> on Mac) for the full-height editor.
+</Step>
+<Step>
+### Choose who to notify and attach files
+
+Adjust **Notify** if needed, add **Tags**, or select **Add file** to attach files.
+</Step>
+<Step>
+### Publish
+
+Select **Post message** or press <Kbd>Ctrl</Kbd> + <Kbd>Enter</Kbd> (<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> on Mac).
+</Step>
+</Steps>
+
+<Screenshot
+  src="/screenshots/guide/message-board-compose.webp"
+  alt="New message panel with Title 'Retry failed payments for 24 hours', Category Decision, Message editor with Expand button, Notify set to Everyone with access (3), Tags, Add file, Local draft on this device, and Post message."
+  caption="Drafts save locally in your browser until you post or discard them."
+/>
+
+### Local drafts
+
+Closing the composer with <Kbd>Esc</Kbd> or **Cancel** keeps your text, category, tags, and notification choice in a local draft on this device (**Local draft on this device**). Select **Discard draft** to clear it. Attached files aren't saved in drafts—add them again before posting.
+
+### Choose who to notify
+
+Select **Change** on **Notify** to pick who gets an [Inbox](/docs/guide/inbox) notification when you post:
+
+- **Everyone with access**: notifies everyone who can open the project. Default when **Category** is **Announcement** and the project has 25 or fewer people.
+- **Only people I choose**: search and tick specific project members; chosen people automatically follow the thread.
+- **No one**: posts quietly without alerting anyone (default for non-announcements).
+
+Notification settings don't change who can view the message—everyone who can open the project can read every message on its board.
+
+## Read, reply, and follow
+
+Select any message to read the full post, attachments, replies, **Properties**, **Followers**, and **Activity**.
+
+<Screenshot
+  src="/screenshots/guide/message-board-thread.webp"
+  alt="Message thread 'Retry failed payments for 24 hours' (Decision) with bullet points, two replies each showing Create task… and Reply actions, a comment box, Properties, and Followers (4) with a Following button."
+  caption="Discuss decisions in one thread, follow for Inbox updates, and create tasks straight from messages or replies."
+/>
+
+- **Reply:** Press <Kbd>R</Kbd> or select the comment box. Replies support quoting, @mentions, rich formatting, and editing or deleting your own replies ([Comments and activity](/docs/guide/comments-and-activity)).
+- **Follow / Following:** Select **Follow** (or press <Kbd>F</Kbd>) to receive new replies in your [Inbox](/docs/guide/inbox). The author and anyone notified via **Only people I choose** follow automatically.
+- **Edit:** Authors and Envision Administrators can select **Edit** (or press <Kbd>E</Kbd>) to update the title, category, body, tags, or attachments. Edits don't notify followers and mark the post **· Edited**.
+- **Unread state:** Opening a message marks it read. Use **⋯** → **Mark unread** (or press <Kbd>U</Kbd>) to come back to it later, or **Mark all read** on the board list.
+
+## Turn a message or reply into a task
+
+Create a task directly from a discussion without losing context:
+
+- **From the whole message:** Open **⋯** in the header and select **Create task…** (or run **Create task from message** in search).
+- **From a specific reply:** Select **Create task…** under that reply.
+
+Both open **Create task** pre-filled with the message title, an excerpt of the message or reply, and a link back to the discussion on the Message Board.
+
+## Filter, search, and sort
+
+- **Category chips:** Filter by **All**, **Announcement**, **Update**, **Decision**, or **Question**.
+- **Search messages and replies:** Press <Kbd>/</Kbd> and type to match titles, bodies, and replies (reply matches show a `Reply:` excerpt). Messages also appear in global search (<Kbd>Ctrl</Kbd> + <Kbd>K</Kbd>, or <Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac).
+- **Refinements:** Filter by **Tag**, **Author**, or **Posted** date (**Any time**, **Past 7 days**, **Past 30 days**, **Past 90 days**, or **Custom**), switch **Sort by** between **Latest activity** and **Newest posted**, and toggle **Show archived**.
+
+On a phone, tap the filter button beside the search bar to open **Filter and sort** in a bottom sheet.
+
+## Pin, archive, or delete
+
+Open **⋯** on any message row or thread header:
+
+- **Pin / Unpin** (<Kbd>P</Kbd>): pins up to **5** messages at the top of the board (**Pinned**). If all 5 spots are full, Envision asks which pinned message to unpin and replace.
+- **Archive / Restore** (<Kbd>Shift</Kbd> + <Kbd>A</Kbd>): closes discussion and hides the message unless **Show archived** is turned on. Archived messages stay readable and can be restored anytime; pinning requires restoring first.
+- **Delete permanently…**: removes the message, all replies, and attachments permanently.
+
+### Who can do what
+
+| Action | Project member | Message author | Envision Administrator |
+| --- | --- | --- | --- |
+| Read, post, reply, follow, create task | Yes | Yes | Yes |
+| Pin, unpin, archive, restore | Yes | Yes | Yes |
+| Edit message and attachments | No | Yes | Yes |
+| Delete permanently | No | Yes | Yes |
+
+## Keyboard shortcuts
+
+Use <Kbd>J</Kbd> / <Kbd>K</Kbd> (or <Kbd>↑</Kbd> / <Kbd>↓</Kbd>) and <Kbd>Enter</Kbd> to move through the board, <Kbd>C</Kbd> for a new message, <Kbd>/</Kbd> to search, <Kbd>P</Kbd> to pin, <Kbd>U</Kbd> to toggle unread, and <Kbd>Shift</Kbd> + <Kbd>A</Kbd> to archive. See the full list in [Keyboard shortcuts](/docs/keyboard-shortcuts#message-board).
+
+## Related
+
+<Cards>
+  <Card title="Inbox" href="/docs/guide/inbox" description="See new message notifications, followed replies, and @mentions." />
+  <Card title="Comments and activity" href="/docs/guide/comments-and-activity" description="Quote replies, @mentions, and editing comments." />
+  <Card title="Tasks and subtasks" href="/docs/guide/tasks-and-subtasks" description="Manage tasks created from board discussions." />
+  <Card title="Keyboard shortcuts" href="/docs/keyboard-shortcuts#message-board" description="All Message Board and message thread shortcuts." />
+</Cards>

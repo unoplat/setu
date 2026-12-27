@@ -10,8 +10,8 @@ When sync is on for a project, Envision and GitHub keep linked tasks and Issues 
 
 When sync starts, Envision imports the repository in the background:
 
-- **Open Issues** import as tasks (labelled or not) with their comments; sub-issues become subtasks.
-- **Closed Issues** (including their sub-issues) and pull requests don't import.
+- **Open Issues** import as tasks (labelled or not) with their comments and the `origin-github` tag; sub-issues become subtasks.
+- **Closed Issues** (including their sub-issues) and pull requests don't import as tasks. Pull requests linked to close a synced Issue appear on the task ([Pull requests and code review](/docs/github/pull-requests)).
 - **New Issues** import automatically as GitHub reports them.
 
 Activity starts with "Imported from GitHub issue _owner/repo_#_number_ (opened by @_login_)". The task's **GitHub** side-panel block shows the Issue number, **Synced**, and last sync time.
@@ -22,7 +22,7 @@ Activity starts with "Imported from GitHub issue _owner/repo_#_number_ (opened b
   caption="Issues import as tasks; sub-issues become subtasks."
 />
 
-Imported tasks default to **Medium** priority with no assignees. Priority, assignees, dates, milestones, and modules don't sync—set them in Envision.
+Imported tasks default to **Medium** priority with no assignees. Issues with GitHub's `bug` label or **Bug** Issue type import as **Bug** tasks; all other Issues import as **Task**. Priority, assignees, dates, milestones, and modules don't sync—set them in Envision.
 
 If a GitHub title exceeds Envision's title limit, the overflow is placed in a **GitHub title continuation:** line at the top of the description. Envision never shortens the GitHub title.
 
@@ -47,10 +47,18 @@ Envision creates an Issue with the task's title, description, status, and the `e
 
 Key rules:
 
-- **Subtasks publish automatically.** The entire subtask tree (including Done subtasks and subtasks added or moved under it later) publishes as sub-issues without needing the tag.
-- **Removing the tag doesn't stop sync.** Linked tasks stay linked, and re-adding `github` never creates a duplicate Issue.
+- **Subtasks publish automatically.** The entire subtask tree (including Done subtasks and subtasks added or moved under it later) publishes as sub-issues and receives the `github` tag.
+- **Removing the sync tag stops sync for good.** Removing `github` (or `origin-github` on an imported task) asks to confirm (**Stop syncing with GitHub?** → **Remove tag and stop syncing**) and permanently unlinks the task and its subtasks. Both the task and the Issue are kept, and the task can't be linked again.
 - **Tagging before sync is on** queues the task. Its **GitHub** block shows "Tagged github. It publishes once a manager turns on GitHub sync for this project and reviews the tagged tasks."
 - **Excluded items:** Milestones, templates, and Cancelled tasks never publish.
+
+## Task types
+
+Only **Bug** syncs with GitHub:
+
+- Publishing a **Bug** task (or changing a synced task to **Bug**) adds GitHub's `bug` label to the Issue; changing a **Bug** back to **Task** or **Story** removes the `bug` label.
+- On GitHub, adding the `bug` label or setting the Issue type to **Bug** sets the task to **Bug**; removing both changes a **Bug** task back to **Task**.
+- **Story** and **Task** stay Envision-only—non-bug Issues leave them as they are.
 
 ## Statuses
 
@@ -87,11 +95,11 @@ Parent/child links sync both ways within the same repository—reparenting on ei
   caption="Issue comments and history sync from GitHub."
 />
 
-### Edit and delete synced comments <Since dev />
+### Edit and delete synced comments
 
-GitHub comment edits and deletes always sync to Envision. In development builds, editing or deleting your own comment in Envision also updates or deletes its copy on GitHub.
+Comment edits and deletes sync in both directions: editing or deleting your own comment in Envision updates or removes its copy on GitHub, and edits or deletes on GitHub update Envision.
 
-### Formatting that GitHub can show <Since dev />
+### Formatting that GitHub can show
 
 Task descriptions and comments allow only GitHub-compatible formatting: GitHub-flavoured Markdown, Mermaid diagrams, and Excalidraw drawings (other records keep the full editor). GitHub content using unsupported formatting displays read-only in Envision with "Edit this on GitHub; it uses formatting Envision can't keep".
 
@@ -134,5 +142,6 @@ If you edit a task while a GitHub update for the same field is pending, Envision
 <Cards>
   <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and what is shared." />
   <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Turn sync on or off for a project." />
+  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Track linked pull requests and review diffs in Envision." />
   <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="When sync pauses after a move or restore." />
 </Cards>
