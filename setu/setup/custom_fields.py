@@ -24,6 +24,16 @@ ENVISION_CUSTOM_FIELDS = {
 			"default": "0",
 			"description": "Envision lists this project.",
 		},
+		{
+			"fieldname": "envision_lead",
+			"fieldtype": "Link",
+			"label": "Project Lead",
+			"options": "User",
+			"insert_after": "envision_enabled",
+			"depends_on": "envision_enabled",
+			"no_copy": 1,
+			"description": "A member or administrator who can open this project in Envision.",
+		},
 	],
 	# A Task's Milestone and Module (CONTEXT.md). Both must belong to the Task's
 	# own Project; setu.api.task.validate_task_links enforces that on every save,

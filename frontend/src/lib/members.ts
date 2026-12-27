@@ -151,9 +151,9 @@ export function useMemberActions(project: string) {
         { project, user }
       )
       show(message)
-      // Removing someone unassigns them from the project's tasks and
-      // milestones and clears the modules they led, so those lists change.
+      // Removal clears task and milestone assignments and project and module leads.
       for (const queryKey of [
+        queryKeys.projects.settings(project),
         queryKeys.tasks.all,
         queryKeys.milestones.all,
         queryKeys.modules.list(project),

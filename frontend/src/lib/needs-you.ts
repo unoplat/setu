@@ -176,8 +176,12 @@ export function groupNeedsYou(
         : null,
     })
   }
-  // Unread rows come newest first, so each Task keeps its newest request.
-  for (const item of unread) {
+  // Each Task keeps its newest request. The Inbox puts a row back from a snooze
+  // by when it returned, so its order is not that of the requests.
+  const newestFirst = [...unread].sort(
+    (a, b) => Date.parse(b.creation) - Date.parse(a.creation)
+  )
+  for (const item of newestFirst) {
     const { record } = item
     if (item.read || record.kind !== "task" || record.title === null) continue
     if (record.status !== REVIEW_STATUS || !record.project) continue

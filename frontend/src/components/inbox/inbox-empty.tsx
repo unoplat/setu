@@ -1,4 +1,9 @@
-import { BellIcon, CircleAlertIcon, ListFilterIcon } from "lucide-react"
+import {
+  BellIcon,
+  CircleAlertIcon,
+  ClockIcon,
+  ListFilterIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -39,6 +44,43 @@ export function InboxEmpty({ filtered }: { filtered: boolean }) {
             : "When someone assigns you a task or mentions you in a comment, it shows up here."}
         </EmptyDescription>
       </EmptyHeader>
+    </Empty>
+  )
+}
+
+/** The Snoozed filter with nothing in it (Paper: "Nothing snoozed"). */
+export function InboxSnoozedEmpty({
+  inProject,
+  onBack,
+}: {
+  /** Whether only one project's are shown. */
+  inProject: boolean
+  /** Goes to the All filter. */
+  onBack: () => void
+}) {
+  return (
+    <Empty className={PANEL_CLASS}>
+      <EmptyHeader>
+        <EmptyMedia variant="icon" className={ICON_CLASS}>
+          <ClockIcon />
+        </EmptyMedia>
+        <EmptyTitle className="text-base font-semibold">
+          {inProject ? "Nothing snoozed in this project" : "Nothing snoozed"}
+        </EmptyTitle>
+        <EmptyDescription className="max-w-90">
+          Snooze a notification in All to bring it back later.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button
+          type="button"
+          variant="outline"
+          className="max-md:h-11"
+          onClick={onBack}
+        >
+          Back to All
+        </Button>
+      </EmptyContent>
     </Empty>
   )
 }

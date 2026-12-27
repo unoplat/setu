@@ -141,6 +141,7 @@ function ProjectSettingsScreen({
           name: settings.name,
           project_name: value.project_name.trim(),
           description: value.description,
+          lead: value.lead === defaultValues.lead ? undefined : value.lead,
         })
         .catch(() => null)
       if (!response) return
@@ -158,6 +159,19 @@ function ProjectSettingsScreen({
       toast.success("Changes saved")
     },
   })
+  // Removing a member can clear the saved lead while General has edits.
+  // Follow the new default without discarding a draft replacement or other fields.
+  const savedLead = React.useRef(defaultValues.lead)
+  React.useEffect(() => {
+    const previous = savedLead.current
+    savedLead.current = defaultValues.lead
+    if (previous === defaultValues.lead) return
+    const draft = form.getFieldValue("lead")
+    if (draft === previous || draft === defaultValues.lead) {
+      form.resetField("lead")
+    }
+  }, [form, defaultValues.lead])
+
   const submitting = useStore(form.store, (s) => s.isSubmitting)
   const dirty = useStore(form.store, (s) => !s.isDefaultValue)
   const projectName = useStore(form.store, (s) => s.values.project_name)
@@ -240,7 +254,7 @@ function ProjectSettingsScreen({
           </div>
           <ProjectSettingsForm
             form={form}
-            projectName={settings.project_name}
+            settings={settings}
             state={state}
             expanded={expanded}
             descriptionRevision={descriptionRevision}
@@ -251,6 +265,9 @@ function ProjectSettingsScreen({
           <MembersSection
             project={settings.name}
             projectName={settings.project_name}
+            onRemoved={(user) => {
+              if (form.getFieldValue("lead") === user) form.resetField("lead")
+            }}
           />
           <GitHubSection
             project={settings.name}
