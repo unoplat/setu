@@ -6,7 +6,7 @@ icon: ShieldCheck
 
 Envision is opt-in—an ERPNext account alone isn't enough. Access uses two layers: a **role** to enter Envision, and **project membership** to open projects.
 
-## Two layers of access <Since />
+## Two layers of access
 
 1. **App access**: **Envision User** or **Envision Administrator** role (assigned in Frappe Desk).
 2. **Project access**: Administrators open all Envision projects; Users open only projects where they're a [member](/docs/admin/project-members).
@@ -21,12 +21,15 @@ These rules apply in Desk and the REST API too—Envision Users can't open non-m
 | Open Envision | Yes | Yes |
 | Projects visible | Member projects only | All Envision projects |
 | Create & edit tasks, subtasks, milestones, modules, links | Their projects | Yes |
+| Post, reply, pin & archive on the Message Board | Their projects | Yes |
+| Edit or delete Message Board posts | Their own posts | Yes (any post) |
 | Edit project name & description | Their projects | Yes |
 | Delete projects, tasks, milestones, modules, links | No | Yes |
 | Create projects | No | Yes |
 | Add & remove project members | No | Yes |
 | Toggle **Managed in Envision** | No | Yes |
-| Connect GitHub & sync | No | Yes |
+| Connect site GitHub App & project sync | No | Yes |
+| Connect personal GitHub account for pull request reviews | Yes | Yes |
 | Set up in-app feedback | No | Yes |
 
 Both roles have My tasks, My todos, Inbox, saved views, and search. Users can edit or delete only their own comments.
@@ -97,7 +100,7 @@ All Envision users can view administrators at **Settings** → **Administrators*
 ## What people without access see
 
 - **No Envision role**: **You don't have access to Envision** (**Go to apps**, **Sign out**). Hidden from their apps screen and Desk.
-- **Envision User with no projects**: **No projects yet** on Home (**Projects** on v0.10.0), prompting them to ask an Envision Administrator.
+- **Envision User with no projects**: **No projects yet** on Home, prompting them to ask an Envision Administrator.
 - **Link to a non-member project**: **Project not available**, with a button back to their projects.
 
 <Screenshot

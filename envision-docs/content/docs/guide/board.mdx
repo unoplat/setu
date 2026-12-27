@@ -43,14 +43,11 @@ Only top-level tasks appear on the board; subtasks live on their parent task pag
 
 ## What a card shows
 
-Cards show the task ID, priority, title, milestone, module, tags, start/due dates, and first assignee. Status is omitted since the column shows it. Select a card—or focus it and press <Kbd>Enter</Kbd>—to open it.
+Cards show the task ID, type (**Story**, **Task**, or **Bug**), priority, title, milestone, module, tags, start/due dates, and first assignee. Status is omitted since the column shows it. Select a card—or focus it and press <Kbd>Enter</Kbd>—to open it.
 
 ### Late tasks
 
-ERPNext's daily job sets late open tasks to Overdue, which Envision places in **Todo**. Behavior depends on your version:
-
-- **v0.10.0**: Late tasks in **In Progress** or **Review** become Overdue and move back to **Todo**, showing **Overdue** in red before their dates. **Blocked** tasks stay Blocked.
-- **Development builds from 0.10.0-dev.13** <Since dev />: Late tasks stay in their column. Only **Todo** tasks receive Overdue status; **In Progress**, **Review**, and **Blocked** keep theirs. Any late card not Done or Cancelled shows **Overdue** in red.
+ERPNext's daily job marks late **Todo** tasks as Overdue; **In Progress**, **Review**, and **Blocked** tasks keep their column. Any late card not Done or Cancelled shows **Overdue** in red before its dates.
 
 ## Add a task
 
@@ -78,7 +75,7 @@ Empty rows start collapsed. Collapsed state persists while opening tasks until y
 
 ## Filter the board
 
-Select **Filter** above the board to narrow by milestone, priority, assignee, or tag. Save filter sets in [Saved views](/docs/guide/saved-views).
+Select **Filter** above the board to narrow by type, milestone, priority, assignee, or tag. Save filter sets in [Saved views](/docs/guide/saved-views).
 
 Filters only hide cards—adding or moving tasks while filtered still updates the board for everyone.
 

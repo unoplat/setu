@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 type Entry = {
   file: string;
-  source: string;
+  source: string | null;
   page: string;
   alt: string;
   caption: string;
@@ -72,12 +72,16 @@ const checkOnly = args.has('--check');
 
 const entries: Entry[] = JSON.parse(readFileSync(join(root, 'screenshots.json'), 'utf8'));
 
-const missing = entries.filter((e) => !existsSync(join(marketingDir, e.source)));
+const missing = entries.filter((e) =>
+  e.source === null
+    ? !existsSync(join(publicDir, e.file))
+    : !existsSync(join(marketingDir, e.source)),
+);
 if (missing.length) {
   console.error(
     `Missing ${missing.length} source image(s) under ${marketingDir} (set MARKETING_DIR):`,
   );
-  for (const e of missing) console.error(`  ${e.source}`);
+  for (const e of missing) console.error(`  ${e.source ?? e.file}`);
   process.exit(1);
 }
 const dupes = entries.map((e) => e.file).filter((f, i, a) => a.indexOf(f) !== i);
@@ -161,8 +165,12 @@ for (const e of entries) {
   if (!e.file.startsWith('/screenshots/') || !e.file.endsWith('.webp')) {
     throw new Error(`"${e.file}" must be /screenshots/<section>/<name>.webp`);
   }
-  const src = join(marketingDir, e.source);
   const out = join(publicDir, e.file);
+  if (e.source === null) {
+    skipped++;
+    continue;
+  }
+  const src = join(marketingDir, e.source);
   const key = createHash('sha256')
     .update(readFileSync(src))
     .update(JSON.stringify([e.device, e.transform ?? null, SETTINGS]))
