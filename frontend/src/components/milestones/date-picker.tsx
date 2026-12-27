@@ -88,8 +88,9 @@ export function DatePicker({
   const min = React.useMemo(() => fromIsoDay(minDate ?? ""), [minDate])
   const max = React.useMemo(() => fromIsoDay(maxDate ?? ""), [maxDate])
 
-  // The phone's scroll area clips a tall calendar where it meets the sticky
-  // header. Portal to the body there, but always stay inside any modal so
+  // On a phone the calendar sits at the bottom of the screen: beside its
+  // trigger, a tall month could run off the top. Portal to the body there,
+  // clear of the scroll area's clipping, but always stay inside any modal so
   // picking a day isn't treated as an outside press.
   const rootRef = React.useCallback((node: HTMLDivElement | null) => {
     setPortalRoot(node?.closest<HTMLElement>(MODAL_POPUP) ?? null)
@@ -158,7 +159,7 @@ export function DatePicker({
         {/* `undefined`, not null: null renders nothing at all. */}
         <DatePickerParts.Content
           portalRoot={portalRoot ?? (isMobile ? document.body : undefined)}
-          className="focus-visible:outline-none max-md:p-2 max-md:[&_.rdrp-day]:h-10 max-md:[&_.rdrp-day]:min-w-10 max-md:[&_.rdrp-header-nav-button]:size-10"
+          className="focus-visible:outline-none max-md:fixed! max-md:inset-x-0! max-md:top-auto! max-md:bottom-4! max-md:mx-auto! max-md:max-h-[calc(100dvh-2rem)] max-md:w-fit max-md:transform-none! max-md:overflow-y-auto max-md:p-2 max-md:[&_.rdrp-day]:h-10 max-md:[&_.rdrp-day]:min-w-10 max-md:[&_.rdrp-header-nav-button]:size-10"
         >
           <OwnActivationKeys>
             <DatePickerParts.Header className="max-md:mb-1">

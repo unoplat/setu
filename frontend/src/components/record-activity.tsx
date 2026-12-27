@@ -174,7 +174,9 @@ function followWhileLoading(target: HTMLElement, onCenter: () => void) {
     () => {
       if (
         window.scrollY !== scrollY &&
-        target.getBoundingClientRect().top + window.scrollY === documentTop
+        Math.abs(
+          target.getBoundingClientRect().top + window.scrollY - documentTop
+        ) < 1
       ) {
         stop()
       }
@@ -182,6 +184,15 @@ function followWhileLoading(target: HTMLElement, onCenter: () => void) {
     options
   )
   return stop
+}
+
+/** Whether the reader is already typing somewhere. */
+function isTyping() {
+  const el = document.activeElement
+  return (
+    el instanceof HTMLElement &&
+    (el.isContentEditable || el.matches("input, textarea, select"))
+  )
 }
 
 /** The timeline's comments and the comment box, closing the content column. */
@@ -364,6 +375,11 @@ function RecordCommentsSection({
       toast.info("That comment is no longer available", {
         description: "It may have been deleted.",
       })
+      return
+    }
+    // On a slow load the reader may have started writing: leave them there.
+    if (isTyping()) {
+      followed.current = key
       return
     }
     return followWhileLoading(target, () => {

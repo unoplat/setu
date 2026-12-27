@@ -319,16 +319,19 @@ export function TitleInput({
         aria-label={label}
         placeholder={label}
         autoComplete="off"
+        enterKeyHint="done"
         value={value}
         onChange={(event) =>
           onChange(event.target.value.replace(/\r?\n/g, " "))
         }
         onKeyDown={(event) => {
           // Wrap visually, but keep the input's single-line submit behavior.
-          if (event.key !== "Enter" || event.nativeEvent.isComposing) return
-          event.preventDefault()
+          // Some IMEs confirm a word with keyCode 229 and isComposing false.
+          const { isComposing, keyCode } = event.nativeEvent
+          if (event.key !== "Enter" || isComposing || keyCode === 229) return
           // Mod+Enter is the page's own "Save now" command.
           if (event.ctrlKey || event.metaKey) return
+          event.preventDefault()
           event.currentTarget.form?.requestSubmit()
         }}
         onBlur={onBlur}

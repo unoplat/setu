@@ -196,30 +196,32 @@ export function CreateTaskSheet({
   }
 
   // Each open starts from an empty form in the column's Status. Before paint,
-  // so the Status field never shows the previous column's.
-  React.useLayoutEffect(() => {
-    if (open) {
-      const values = {
-        ...EMPTY_TASK,
-        status,
-        module: module ?? "",
-        milestone: milestone ?? "",
-        parent_task: parent ?? "",
-        ...initial,
-      }
-      // A Story brought from the Subtasks' row starts from its template too.
-      const description = descriptionForType(
-        values.description,
-        EMPTY_TASK.type,
-        values.type
-      )
-      // Without keepDefaultValues, useForm sees its defaults changed on the
-      // next render and puts the empty form back over these values.
-      form.reset(description === null ? values : { ...values, description }, {
-        keepDefaultValues: true,
-      })
+  // so the Status field never shows the previous column's. Only opening resets
+  // it: a live update to the parent or its milestone must not drop the draft.
+  const startDraft = React.useEffectEvent(() => {
+    const values = {
+      ...EMPTY_TASK,
+      status,
+      module: module ?? "",
+      milestone: milestone ?? "",
+      parent_task: parent ?? "",
+      ...initial,
     }
-  }, [open, status, module, milestone, parent, initial, form])
+    // A Story brought from the Subtasks' row starts from its template too.
+    const description = descriptionForType(
+      values.description,
+      EMPTY_TASK.type,
+      values.type
+    )
+    // Without keepDefaultValues, useForm sees its defaults changed on the
+    // next render and puts the empty form back over these values.
+    form.reset(description === null ? values : { ...values, description }, {
+      keepDefaultValues: true,
+    })
+  })
+  React.useLayoutEffect(() => {
+    if (open) startDraft()
+  }, [open])
 
   function close() {
     onOpenChange(false)
