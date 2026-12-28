@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.2](https://github.com/unoplat/setu/compare/v0.12.1...v0.12.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **marketplace:** remove skill symlinks and add Envision screenshots ([e96a834](https://github.com/unoplat/setu/commit/e96a834bf9d672d5f34254205b65c43ce5a4346f))
+
 ## [0.12.1](https://github.com/unoplat/setu/compare/v0.12.0...v0.12.1) (2026-12-22)
 
 
