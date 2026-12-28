@@ -36,6 +36,8 @@ const buttonVariants = cva(
         touch:
           "h-11 gap-2 px-4 has-data-[icon=inline-end]:pe-3 has-data-[icon=inline-start]:ps-3",
         "icon-touch": "size-11",
+        // Envision: a 44px target that shares a narrow phone row.
+        "touch-compact": "h-11 gap-1 px-1",
       },
     },
     defaultVariants: {

@@ -164,7 +164,7 @@ export function TodoDateRangePicker({
       return
     }
 
-    if (currentStart && initialSlot === "end" && iso >= currentStart) {
+    if (currentStart && iso >= currentStart) {
       if (iso === currentStart) {
         updateRange({ start_date: "", end_date: iso })
       } else {
@@ -227,13 +227,16 @@ export function TodoDateRangePicker({
     </div>
   )
 
-  const shortcutSize = isMobile ? "sm" : "xs"
+  const shortcutSize = isMobile ? "touch-compact" : "xs"
+  // Phones share one row, so the calendar is not pushed down.
+  const shortcutClass = isMobile ? "flex-1" : undefined
   const shortcutButtons = (
     <>
       <Button
         type="button"
         variant="secondary"
         size={shortcutSize}
+        className={shortcutClass}
         onClick={() => applyShortcut(toIsoDay(new Date()))}
       >
         Today
@@ -242,6 +245,7 @@ export function TodoDateRangePicker({
         type="button"
         variant="secondary"
         size={shortcutSize}
+        className={shortcutClass}
         onClick={() => applyShortcut(toIsoDay(addDays(new Date(), 1)))}
       >
         Tomorrow
@@ -250,6 +254,7 @@ export function TodoDateRangePicker({
         type="button"
         variant="secondary"
         size={shortcutSize}
+        className={shortcutClass}
         onClick={() => applyShortcut(toIsoDay(nextMonday(new Date())))}
       >
         Next week
@@ -272,7 +277,7 @@ export function TodoDateRangePicker({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="touch"
               onClick={handleClear}
               disabled={!draftStart && !draftEnd && !startDate && !endDate}
             >
@@ -291,7 +296,7 @@ export function TodoDateRangePicker({
               month={month}
               onMonthChange={setMonth}
               selected={selected}
-              onDayClick={handleDayClick}
+              onSelect={(_, day) => handleDayClick(day)}
             />
           </div>
           <div className="mt-auto pt-2 pb-safe-bottom">
@@ -314,13 +319,18 @@ export function TodoDateRangePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={trigger} />
-      <PopoverContent align={align} className="w-fit">
-        <div
-          className="flex flex-col gap-3"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") event.stopPropagation()
-          }}
-        >
+      <PopoverContent
+        align={align}
+        className="w-fit"
+        onKeyDown={(event) => {
+          // Stopping the key keeps page shortcuts from also acting on it, but
+          // it then never reaches the popover's own listener, so close here.
+          if (event.key !== "Escape") return
+          event.stopPropagation()
+          setOpen(false)
+        }}
+      >
+        <div className="flex flex-col gap-3">
           {slotTiles}
 
           <TodoRangeCalendar
@@ -329,7 +339,7 @@ export function TodoDateRangePicker({
             month={month}
             onMonthChange={setMonth}
             selected={selected}
-            onDayClick={handleDayClick}
+            onSelect={(_, day) => handleDayClick(day)}
           />
 
           <div className="flex items-center gap-1.5 border-t pt-3">

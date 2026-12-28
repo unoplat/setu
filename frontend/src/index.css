@@ -724,6 +724,10 @@ body > .react-renderer:has(> [data-richtext-portal]) {
 @utility calendar-touch {
 	width: 100%;
 	--cell-size: --spacing(11);
+	/* Seven 44px days don't fit a 320px phone, so days may shrink. */
+	& button[data-day] {
+		min-width: 0;
+	}
 }
 /* A Status ring's stroke (components/app-ui/status-dot.tsx). */
 @utility border-dot {
