@@ -74,18 +74,18 @@ export function Kbd({ className, ...props }: ComponentProps<'kbd'>) {
 const badgeClass =
   'not-prose inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium align-middle whitespace-nowrap';
 
-/** First development build after the stable v0.10.0 release. */
-const firstDevBuild = '0.10.0-dev.10';
+/** First development build after the latest stable release. */
+const firstDevBuild = '0.12.2-dev.1';
 
 /**
  * Marks a new feature, right after the heading or sentence that introduces it.
- * - `<Since />`: in the stable release `version` (default 0.10). Renders "New in v0.10".
+ * - `<Since />`: in the stable release `version` (default 0.12). Renders "New in v0.12".
  * - `<Since dev />`: only in development builds, not in a stable release yet. Renders
  *   "Development builds".
  * Rules in content/AUTHORING.md.
  */
 export function Since({
-  version = '0.10',
+  version = '0.12',
   dev = false,
   className,
 }: {

@@ -1,6 +1,6 @@
 ---
 title: Search and commands
-description: Find tasks, modules, milestones, links and projects, and run commands, from one search box.
+description: Find tasks, modules, milestones, links, messages, and projects, and run commands, from one search box.
 icon: Search
 ---
 
@@ -20,7 +20,7 @@ Press <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> (<Kbd>⌘</Kbd> + <Kbd>K</Kbd> on Mac), sel
 
 Type to search, navigate with <Kbd>↑</Kbd> / <Kbd>↓</Kbd>, and press <Kbd>Enter</Kbd> to open.
 
-Results group by kind—**Tasks**, **Modules**, **Milestones**, **Links**, then **Projects** and commands—each showing its project. Projects or commands starting with your query appear first.
+Results group by kind—**Tasks**, **Modules**, **Milestones**, **Links**, **Messages**, then **Projects** and commands—each showing its project. Projects or commands starting with your query appear first.
 
 <Screenshot
   src="/screenshots/guide/search-grouped-results.webp"
@@ -35,6 +35,7 @@ Results group by kind—**Tasks**, **Modules**, **Milestones**, **Links**, then 
 | Tasks and milestones | Title and description |
 | Modules | Name and description |
 | Links | Name, description, link type, and host name (e.g., `youtube.com`), not the rest of the URL |
+| Messages <Since /> | Title, body, and replies on a project's [Message Board](/docs/guide/message-board), including archived messages |
 | Projects | Project name |
 | Commands | Command name and description |
 
@@ -48,9 +49,8 @@ Description matches show an excerpt with matched words in bold.
 
 ### Good to know
 
-- **2-character minimum**: tasks, modules, milestones, and links require at least 2 characters; projects and commands match from the first letter.
+- **2-character minimum**: tasks, modules, milestones, links, and messages require at least 2 characters; projects and commands match from the first letter.
 - **Permissions apply**: results include only projects you're a member of (Envision Administrators see all projects).
-- **Typo tolerance**: if nothing matches, Envision tries a corrected spelling and shows **Showing results for "…"**.
 - **30-result cap**: add another word if you don't see what you need.
 - **Todos excluded**: [My todos](/docs/guide/my-todos) are private and never searched.
 
@@ -66,15 +66,16 @@ Type part of a command name and press <Kbd>Enter</Kbd>, or pick one when the box
 
 | Command | What it does |
 | --- | --- |
-| **Go to Projects** | Opens Home (**Projects** on v0.10.0). |
+| **Go to Projects** | Opens [Home](/docs/guide/home). |
 | **Go to My tasks** | Opens [My tasks](/docs/guide/my-tasks). |
-| **Go to My todos** <Since /> | Opens [My todos](/docs/guide/my-todos). |
+| **Go to My todos** | Opens [My todos](/docs/guide/my-todos). |
 | **Go to Inbox** | Opens [Inbox](/docs/guide/inbox). |
 | **Go to Settings** | Opens [Settings](/docs/guide/settings). |
+| **Go to Message Board** <Since /> | Opens the current project's [Message Board](/docs/guide/message-board). |
 | **New project** | Opens the new-project dialog (Envision Administrators only). |
 | **Toggle dark mode** | Switches between light and dark. |
-| **Submit feedback** <Since /> | Opens the feedback form (shown once connected, and always to people who can set it up). |
-| **What’s new** <Since dev /> | Shows recent releases and whether an update is available. |
+| **Submit feedback** | Opens the feedback form (shown once connected, and always to people who can set it up). |
+| **What’s new** | Shows recent releases and whether an update is available. |
 
 See [Keyboard shortcuts](/docs/keyboard-shortcuts) for the full list.
 

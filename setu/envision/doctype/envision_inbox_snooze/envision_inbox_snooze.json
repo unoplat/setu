@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-27 12:00:00.000000",
+ "description": "When one user's snoozed Inbox notification returns. Private, written by the server, and removed once the returned notification is read.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "notification_log",
+  "returns_at_utc",
+  "returns_at_local",
+  "undo_token",
+  "undo_returns_at_utc",
+  "undo_expires_at_utc"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "notification_log",
+   "fieldtype": "Link",
+   "label": "Notification Log",
+   "options": "Notification Log",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Hidden from the Inbox until then; from then on, unread until read in Envision. In UTC, so a clock change never moves it.",
+   "fieldname": "returns_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Returns At (UTC)",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The same moment in the site's time zone, only to sort beside Notification Log's creation.",
+   "fieldname": "returns_at_local",
+   "fieldtype": "Datetime",
+   "label": "Returns At (Site Time)",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "Names the last change, for its Undo.",
+   "fieldname": "undo_token",
+   "fieldtype": "Data",
+   "label": "Undo Token",
+   "read_only": 1
+  },
+  {
+   "description": "The return time before the last change; empty when it was not snoozed.",
+   "fieldname": "undo_returns_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Undo Returns At (UTC)",
+   "read_only": 1
+  },
+  {
+   "description": "When the last change can no longer be undone.",
+   "fieldname": "undo_expires_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Undo Expires At (UTC)",
+   "read_only": 1
+  }
+ ],
+ "hide_toolbar": 1,
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-27 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Envision",
+ "name": "Envision Inbox Snooze",
+ "owner": "Administrator",
+ "permissions": [],
+ "read_only": 1,
+ "show_name_in_global_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

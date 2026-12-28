@@ -32,7 +32,7 @@ Envision is a Frappe app that runs inside your ERPNext site. Browse the [documen
 | Area | What's planned |
 | --- | --- |
 | **Code Confluence** | First-class integration with [Unoplat Code Confluence](https://docs.unoplat.io) for agent context and automatic documentation |
-| **Collaboration** | More granular project roles and permissions |
+| **Collaboration** | More granular project roles and permissions | (done)
 | **Personal work** | Smart notifications |
 | **Releases** | Release integration that connects tasks and milestones with what ships |
 | **Knowledge** | Wiki for product docs, decisions, and team guides |

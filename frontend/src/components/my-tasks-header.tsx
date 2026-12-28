@@ -26,8 +26,8 @@ export function MyTasksHeader({
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4">
       <SidebarTrigger />
-      <Breadcrumb>
-        <BreadcrumbList>
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap whitespace-nowrap">
           <BreadcrumbItem>
             {page ? (
               <BreadcrumbLink render={<Link to="/my-tasks" />}>
@@ -41,7 +41,9 @@ export function MyTasksHeader({
             <>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="truncate">{page}</BreadcrumbPage>
+                <BreadcrumbPage className="truncate" title={page}>
+                  {page}
+                </BreadcrumbPage>
               </BreadcrumbItem>
             </>
           ) : null}

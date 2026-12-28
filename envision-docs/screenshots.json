@@ -901,5 +901,113 @@
     "uiVersion": "v0.10",
     "staleNotes": "Captured mid close-animation (dialog semi-transparent). Rendered from frontend source with demo data (static mock in unoplat-marketing/videos/envision-0.10/mocks), not a live capture.",
     "edits": null
+  },
+  {
+    "file": "/screenshots/github/settings-github-account.webp",
+    "source": null,
+    "page": "github/pull-requests",
+    "alt": "Settings → GitHub showing the installed site GitHub App (acme-envision), accessible repositories, last verified webhook, Disconnect site's GitHub App, and the personal GitHub account section connected as @sam-lee with Reconnect and Disconnect my account buttons.",
+    "caption": "Connect your own GitHub account in Settings → GitHub to review pull requests as yourself.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data, not a live capture.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/github/task-linked-pr.webp",
+    "source": "videos/envision-0.12/public/captures/task-passed.png",
+    "page": "github/pull-requests",
+    "alt": "Task 'Retry failed payments for 24 hours' (Type Story) with the GitHub panel showing Synced to acme-demo/checkout#214, Pull request #218 with Checks passed, and a Review button.",
+    "caption": "Linked pull requests appear in the task's GitHub panel with live check status and a Review button.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/github/pr-review-diff.webp",
+    "source": "videos/envision-0.12/public/captures/review-replied.png",
+    "page": "github/pull-requests",
+    "alt": "Pull request #218 review workspace in Split view: Changed files sidebar on the left, src/payments/schedule.ts diff with an existing review thread and reply from sam-lee, a You · Pending comment, Unified/Split toggle, and Finish review 1.",
+    "caption": "Compare diffs side by side, reply to existing threads, and queue pending comments.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/github/pr-review-comment-dialog.webp",
+    "source": "videos/envision-0.12/public/captures/comment-1.png",
+    "page": "github/pull-requests",
+    "alt": "Add review comment dialog over the PR #218 diff, anchored to src/payments/schedule.ts New file line 9 with a drafted comment and Cancel / Add to review buttons.",
+    "caption": "Select any line number in the diff to add a pending review comment.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/github/pr-review-finish.webp",
+    "source": "videos/envision-0.12/public/captures/finish-1.png",
+    "page": "github/pull-requests",
+    "alt": "Finish review dialog for PR #218 ('Reviewing as @sam-lee') with an optional Summary, Comment / Approve (selected) / Request changes verdicts, 1 pending comment summary, and Submit review to GitHub.",
+    "caption": "Choose Comment, Approve, or Request changes and submit your review to GitHub.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/guide/message-board-list.webp",
+    "source": "videos/envision-0.12/public/captures/board.png",
+    "page": "guide/message-board",
+    "alt": "Checkout project Message Board with category chips (All, Announcement, Update, Decision, Question), search and filters, Pinned 2 of 5, Latest activity with an unread '2 new' question, Mark all read, and New message.",
+    "caption": "Pin up to five important messages and filter discussions by category, tag, author, or date.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/guide/message-board-compose.webp",
+    "source": "videos/envision-0.12/public/captures/compose-1.png",
+    "page": "guide/message-board",
+    "alt": "New message panel with Title 'Retry failed payments for 24 hours', Category Decision, Message editor with Expand button, Notify set to Everyone with access (3), Tags, Add file, Local draft on this device, and Post message.",
+    "caption": "Drafts save locally in your browser while you pick a category, audience, tags, and files.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/guide/message-board-thread.webp",
+    "source": "videos/envision-0.12/public/captures/thread-2.png",
+    "page": "guide/message-board",
+    "alt": "Message thread 'Retry failed payments for 24 hours' (Decision) with bullet points, two replies each showing Create task… and Reply actions, a comment box, Properties, and Followers (4) with a Following button.",
+    "caption": "Follow a message for Inbox updates, and turn any message or reply into a task.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data.",
+    "edits": null
+  },
+  {
+    "file": "/screenshots/guide/home-needs-you.webp",
+    "source": null,
+    "page": "guide/home",
+    "alt": "Home showing Inbox and My todos cards, Needs you with All, Overdue, Due soon, Review, Blocked and Bugs filter chips across Checkout and Mobile app projects, and Milestones due on the right.",
+    "caption": "Home brings together tasks that need you—including open bugs—alongside upcoming milestones.",
+    "device": "desktop",
+    "theme": "dark",
+    "uiVersion": "v0.12",
+    "staleNotes": "Rendered from frontend source with demo data, not a live capture.",
+    "edits": null
   }
 ]

@@ -144,7 +144,11 @@ export function MobileTaskRow({
   // Editable values are buttons that say what they change; read-only ones
   // are plain text.
   const Chip = editable ? "button" : "span"
-  const chipClass = cn(CHIP, compact && "h-7 gap-1.25 px-2.25")
+  const chipClass = cn(
+    CHIP,
+    compact && "h-7 gap-1.25 px-2.25",
+    editable && "max-md:min-h-11"
+  )
   const chipProps = (label: string) =>
     editable
       ? { type: "button" as const, "aria-label": `${label}. Change` }
@@ -366,7 +370,7 @@ export function SubtaskStatusFilter({
         render={
           <Button
             variant={value.length > 0 ? "secondary" : "outline"}
-            size="icon-sm"
+            size="icon-touch"
             aria-label={
               value.length
                 ? `Filter subtasks (${value.length} on)`

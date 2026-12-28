@@ -93,7 +93,7 @@ function TaskTags({ tags }: { tags: string[] }) {
                   type="button"
                   className={cn(
                     badgeVariants({ variant: "outline" }),
-                    "h-6 border-0 bg-sidebar-primary/15 px-2 text-xs font-semibold text-sidebar-primary md:hidden"
+                    "h-6 border-0 bg-sidebar-primary/15 px-2 text-xs font-semibold text-sidebar-primary max-md:relative max-md:overflow-visible max-md:after:absolute max-md:after:size-11 md:hidden"
                   )}
                 />
               }

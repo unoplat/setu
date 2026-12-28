@@ -340,13 +340,18 @@ export function MessageBoard({
                 {empty ? (
                   create
                 ) : (
-                  <Button variant="outline" onClick={() => onChange({})}>
+                  <Button
+                    variant="outline"
+                    className="max-md:min-h-11"
+                    onClick={() => onChange({})}
+                  >
                     Clear filters
                   </Button>
                 )}
                 {!filters.archived && (
                   <Button
                     variant="link"
+                    className="max-md:min-h-11"
                     onClick={() => onChange({ ...filters, archived: true })}
                   >
                     Include archived messages

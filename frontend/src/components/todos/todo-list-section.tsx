@@ -154,7 +154,7 @@ export function TodoListSection({
               type="button"
               aria-expanded={!collapsed}
               onClick={onToggleCollapse}
-              className="group/list-toggle flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+              className="group/list-toggle flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/30 max-md:min-h-11"
             >
               {collapsed ? (
                 <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover/list-toggle:text-foreground" />
@@ -220,6 +220,7 @@ export function TodoListSection({
                               type="button"
                               variant="ghost"
                               size="icon-xs"
+                              className="max-md:size-11"
                               aria-label={`Actions for ${list.title}`}
                             />
                           }
@@ -349,7 +350,7 @@ export function TodoListSection({
             <button
               type="button"
               onClick={handleAddClick}
-              className="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-1.5 text-compact font-medium text-primary transition-colors outline-none hover:bg-primary/8 focus-visible:ring-3 focus-visible:ring-ring/30 max-md:px-1"
+              className="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-1.5 text-compact font-medium text-primary transition-colors outline-none hover:bg-primary/8 focus-visible:ring-3 focus-visible:ring-ring/30 max-md:min-h-11 max-md:px-1"
             >
               <PlusIcon className="size-4" />
               <span>Add a todo</span>

@@ -59,7 +59,23 @@
     1600,
     1000
   ],
+  "/screenshots/github/pr-review-comment-dialog.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/pr-review-diff.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/pr-review-finish.webp": [
+    1600,
+    1000
+  ],
   "/screenshots/github/project-sync-on.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/github/settings-github-account.webp": [
     1600,
     1000
   ],
@@ -74,6 +90,10 @@
   "/screenshots/github/task-imported-from-issue.webp": [
     1600,
     800
+  ],
+  "/screenshots/github/task-linked-pr.webp": [
+    1600,
+    1000
   ],
   "/screenshots/github/task-published-to-github.webp": [
     1600,
@@ -135,6 +155,10 @@
     1600,
     1000
   ],
+  "/screenshots/guide/home-needs-you.webp": [
+    1600,
+    1000
+  ],
   "/screenshots/guide/inbox-empty-phone.webp": [
     600,
     1298
@@ -168,6 +192,18 @@
     1000
   ],
   "/screenshots/guide/links-new-type.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/message-board-compose.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/message-board-list.webp": [
+    1600,
+    1000
+  ],
+  "/screenshots/guide/message-board-thread.webp": [
     1600,
     1000
   ],

@@ -276,6 +276,7 @@ export function BoardControls({ filters, onChange, options }: Props) {
               <SheetTitle>Filter and sort</SheetTitle>
               <Button
                 variant="ghost"
+                className="max-md:min-h-11"
                 onClick={() => setPending({ q, category: filters.category })}
               >
                 Reset

@@ -3,15 +3,23 @@ import { Link } from "@tanstack/react-router"
 
 import {
   Breadcrumb,
+  BreadcrumbEllipsis,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { ChevronLeftIcon, MenuIcon } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { useDetailHeadHidden } from "@/lib/detail-head"
 import type { ProjectSection } from "@/components/project-sections"
 import type { TaskAncestor } from "@/lib/tasks"
@@ -58,78 +66,143 @@ export function ProjectHeader({
       </PhoneHeader>
       <header className="flex h-16 shrink-0 items-center gap-3 border-b px-4 max-md:hidden">
         <SidebarTrigger />
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/" />}>Projects</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                render={<Link to="/projects/$name" params={{ name }} />}
-              >
-                {projectName}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              {page ? (
-                <BreadcrumbLink
-                  render={
-                    <Link
-                      to={page.sectionTo}
-                      params={{ name }}
-                      search={
-                        page.sectionTo === "/projects/$name/messages"
-                          ? true
-                          : undefined
-                      }
-                    />
-                  }
-                >
-                  {section}
-                </BreadcrumbLink>
-              ) : (
-                <BreadcrumbPage>{section}</BreadcrumbPage>
+        <div className="@container flex min-w-0 flex-1 items-center gap-3">
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList
+              className={cn(
+                "flex-nowrap whitespace-nowrap @max-2xs:gap-0 @2xs:@max-sm:gap-1",
+                (badge || ancestors.length > 0) && "@sm:@max-lg:gap-1"
               )}
-            </BreadcrumbItem>
-            {page
-              ? ancestors.map((ancestor) => (
-                  <React.Fragment key={ancestor.name}>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem className="min-w-0">
-                      <BreadcrumbLink
-                        className="max-w-48 truncate"
-                        render={
-                          <Link
-                            to="/projects/$name/tasks/$task"
-                            params={{ name, task: ancestor.name }}
-                          />
+            >
+              <BreadcrumbItem>
+                <BreadcrumbLink render={<Link to="/" />}>
+                  Projects
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className="shrink-0">
+                <BreadcrumbLink
+                  className={cn(
+                    "max-w-[min(22cqw,16rem)] truncate",
+                    badge && page && "@max-lg:max-w-16"
+                  )}
+                  title={projectName}
+                  render={<Link to="/projects/$name" params={{ name }} />}
+                >
+                  {projectName}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem className={page ? "shrink-0" : "min-w-0"}>
+                {page ? (
+                  <BreadcrumbLink
+                    className="truncate @max-2xs:max-w-9"
+                    title={section}
+                    render={
+                      <Link
+                        to={page.sectionTo}
+                        params={{ name }}
+                        search={
+                          page.sectionTo === "/projects/$name/messages"
+                            ? true
+                            : undefined
                         }
-                      >
-                        {ancestor.subject}
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                  </React.Fragment>
-                ))
-              : null}
-            {page ? (
-              <>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem className="min-w-0">
-                  <BreadcrumbPage className="truncate">
-                    {page.title}
+                      />
+                    }
+                  >
+                    {section}
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage className="truncate" title={section}>
+                    {section}
                   </BreadcrumbPage>
-                </BreadcrumbItem>
-              </>
-            ) : null}
-          </BreadcrumbList>
-        </Breadcrumb>
-        {badge}
+                )}
+              </BreadcrumbItem>
+              {page && ancestors.length > 0 ? (
+                <ParentTasks name={name} ancestors={ancestors} />
+              ) : null}
+              {page ? (
+                <>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbPage className="truncate" title={page.title}>
+                      {page.title}
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </>
+              ) : null}
+            </BreadcrumbList>
+          </Breadcrumb>
+          {badge}
+        </div>
         {children ? (
-          <div className="ms-auto flex items-center gap-2">{children}</div>
+          <div className="ms-auto flex shrink-0 items-center gap-2">
+            {children}
+          </div>
         ) : null}
       </header>
+    </>
+  )
+}
+
+function ParentTasks({
+  name,
+  ancestors,
+}: {
+  name: string
+  ancestors: TaskAncestor[]
+}) {
+  // On narrow headers (or very deep tasks), keep the whole parent trail
+  // reachable without spending the current title's space on separators.
+  const showInlineParents = ancestors.length <= 3
+  const menuClass = showInlineParents ? "@4xl:hidden" : undefined
+
+  return (
+    <>
+      {showInlineParents &&
+        ancestors.map((ancestor) => (
+          <React.Fragment key={ancestor.name}>
+            <BreadcrumbSeparator className="@max-4xl:hidden" />
+            <BreadcrumbItem className="shrink-0 @max-4xl:hidden">
+              <BreadcrumbLink
+                title={ancestor.subject}
+                className="max-w-[min(9cqw,12rem)] truncate"
+                render={
+                  <Link
+                    to="/projects/$name/tasks/$task"
+                    params={{ name, task: ancestor.name }}
+                  />
+                }
+              >
+                {ancestor.subject}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+          </React.Fragment>
+        ))}
+      <BreadcrumbSeparator className={menuClass} />
+      <BreadcrumbItem className={menuClass}>
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="Parent tasks">
+            <BreadcrumbEllipsis />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-72">
+            {ancestors.map((ancestor) => (
+              <DropdownMenuItem
+                key={ancestor.name}
+                className="wrap-anywhere"
+                render={
+                  <Link
+                    to="/projects/$name/tasks/$task"
+                    params={{ name, task: ancestor.name }}
+                  />
+                }
+              >
+                {ancestor.subject}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </BreadcrumbItem>
     </>
   )
 }
@@ -203,7 +276,9 @@ function PhoneHeader({
         </span>
       </div>
       {children ? (
-        <div className="flex shrink-0 items-center pe-1.5">{children}</div>
+        <div className="flex shrink-0 items-center pe-1.5 *:data-[slot=dropdown-menu-trigger]:relative *:data-[slot=dropdown-menu-trigger]:after:absolute *:data-[slot=dropdown-menu-trigger]:after:size-11">
+          {children}
+        </div>
       ) : null}
     </header>
   )

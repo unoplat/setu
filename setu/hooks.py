@@ -249,7 +249,10 @@ _inline_image_events = {
 doc_events = {
 	"Project": {
 		"before_rename": "setu.github.projects.guard_project_rename",
-		"validate": "setu.api.project.guard_envision_enabled_change",
+		"validate": [
+			"setu.api.project.guard_envision_enabled_change",
+			"setu.api.project.validate_project_lead",
+		],
 		"on_trash": "setu.api.project.guard_project_delete",
 		"on_change": "setu.search_maintenance.on_project_change",
 		**_inline_image_events,
@@ -328,11 +331,15 @@ doc_events = {
 			"setu.api.member.delete_user_memberships",
 			"setu.github.user_auth.on_user_trash",
 			"setu.envision.doctype.envision_board_read.envision_board_read.delete_user_reads",
+			"setu.envision.doctype.envision_inbox_snooze.envision_inbox_snooze.delete_user_snoozes",
 		],
 		"after_rename": [
 			"setu.api.view.rename_user_filters",
 			"setu.api.member.clear_member_cache_on_rename",
 		],
+	},
+	"Notification Log": {
+		"on_trash": "setu.envision.doctype.envision_inbox_snooze.envision_inbox_snooze.delete_log_snoozes",
 	},
 	# A share would open an Envision project to someone who is not a member
 	# (Frappe grants shared documents after a permission hook denies them).
@@ -406,6 +413,9 @@ sqlite_search = ["setu.search.EnvisionSearch"]
 scheduler_events = {
 	"hourly": [
 		"setu.api.media.sweep_unused_images",
+	],
+	"daily": [
+		"setu.envision.doctype.envision_inbox_snooze.envision_inbox_snooze.sweep_orphans",
 	],
 	"cron": {
 		"*/5 * * * *": [
