@@ -1086,8 +1086,15 @@ def remove_tag(tag: str, dt: str, dn: str) -> None:
 		from setu.project_access import guard_board_edit
 
 		guard_board_edit(dn)
+	# Frappe also accepts removal of an absent tag. Only a real removal can
+	# cancel a pending publication and permanently disconnect its subtree.
+	removed_sync_tag = (
+		dt == "Task"
+		and github_links.is_sync_tag(tag)
+		and tag.strip().casefold() in github_links.tag_keys(frappe.db.get_value("Task", dn, "_user_tags"))
+	)
 	frappe_remove_tag(tag, dt, dn)
-	if dt == "Task" and github_links.is_sync_tag(tag):
+	if removed_sync_tag:
 		github_links.unlink_untagged(dn)
 
 

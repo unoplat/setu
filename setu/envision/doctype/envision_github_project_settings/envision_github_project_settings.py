@@ -37,6 +37,8 @@ class EnvisionGitHubProjectSettings(Document):
 		privacy_acknowledged_on: DF.Datetime | None
 		project: DF.Link
 		publication_acknowledged: DF.Check
+		recovery_cursor: DF.Data | None
+		recovery_sweep_end: DF.Data | None
 		repository: DF.Link
 		sync_enabled: DF.Check
 	# end: auto-generated types

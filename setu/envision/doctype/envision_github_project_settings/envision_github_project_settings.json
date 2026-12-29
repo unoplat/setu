@@ -25,6 +25,8 @@
   "section_progress",
   "activation_import_state",
   "activation_import_page",
+  "recovery_cursor",
+  "recovery_sweep_end",
   "column_break_progress",
   "last_error"
  ],
@@ -155,6 +157,24 @@
    "read_only": 1
   },
   {
+   "description": "Last task examined by this project's GitHub tag recovery scan.",
+   "fieldname": "recovery_cursor",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Recovery Cursor",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "description": "Last task name in the current recovery sweep. Cleared when the sweep finishes.",
+   "fieldname": "recovery_sweep_end",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Recovery Sweep End",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "column_break_progress",
    "fieldtype": "Column Break"
   },
@@ -167,7 +187,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-17 23:30:00.000000",
+ "modified": "2026-12-29 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision GitHub Project Settings",
