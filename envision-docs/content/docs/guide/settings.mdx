@@ -4,23 +4,24 @@ description: What each Settings tab does, who can change it, and where to find a
 icon: Settings
 ---
 
-**Settings** in the sidebar holds site-wide settings and your keyboard shortcuts. Each project also has its own **Settings** for its name, members, and GitHub repository.
+**Settings** in the sidebar holds site-wide settings, your notifications and your keyboard shortcuts. Each project also has its own **Settings** for its name, members, and GitHub repository.
 
 ## Open Settings
 
 Select **Settings** in the sidebar, press <Kbd>G</Kbd> then <Kbd>S</Kbd>, or open it from the menu under your name at the bottom of the sidebar.
 
-Everyone sees all four tabs. Envision Administrators manage the site's GitHub App and **Feedback**; anyone can connect their own personal GitHub account under **GitHub** and customize **Keyboard shortcuts**.
+Everyone sees all five tabs. Envision Administrators manage the site's GitHub App and **Feedback**; anyone can turn on **Notifications**, connect their own personal GitHub account under **GitHub** and customize **Keyboard shortcuts**.
 
 <Screenshot
   src="/screenshots/guide/settings-tabs.webp"
   alt="Top of the Settings page with tabs Administrators, GitHub, Feedback (selected) and Keyboard shortcuts, and the sidebar with My tasks, My todos, Inbox and Settings."
-  caption="Settings tabs: Administrators, GitHub, Feedback, and Keyboard shortcuts."
+  caption="Settings tabs. (Capture predates the Notifications tab.)"
 />
 
 | Tab | What it's for | Who can change it |
 | --- | --- | --- |
 | **Administrators** | Lists the site's Envision Administrators (default tab). | Read-only (role assigned in Frappe Desk) |
+| **Notifications** <Since dev /> | Turns notifications on or off on this device and lists your devices. | You, for yourself; Envision Administrators can reset a paused site |
 | **GitHub** | Connects the site's GitHub App and your personal GitHub account for pull request reviews. | Envision Administrators (site app); you (personal account <Since />) |
 | **Feedback** | Connects to Unoplat Support for in-app feedback. | Envision Administrators |
 | **Keyboard shortcuts** | Changes command shortcuts in this browser. | You, for yourself |
@@ -30,6 +31,13 @@ Everyone sees all four tabs. Envision Administrators manage the site's GitHub Ap
 Read-only list of everyone with the **Envision Administrator** role (name and email; you're marked **(you)** if included).
 
 Envision Administrators can open every project, create projects, and add or remove members—ask someone on this list if you need project access. A System Manager assigns or removes the role in Frappe Desk ([Access and roles](/docs/admin/access-and-roles)).
+
+## Notifications <Since dev />
+
+- **Notifications on this device**: get mentions, assignments, board alerts and returning snoozed notifications here, even when Envision is closed.
+- **Your devices**: every device you get notifications on. Select **Remove** to stop them on one.
+
+See [Turn on notifications](/docs/pwa#turn-on-notifications) and [I'm not getting notifications](/docs/pwa/troubleshooting#im-not-getting-notifications).
 
 ## GitHub
 

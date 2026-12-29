@@ -137,6 +137,11 @@ export const queryKeys = {
     count: (project: string | null) => ["inbox", "counts", project] as const,
   },
 
+  push: {
+    /** Whether push works on this site, and the user's devices. */
+    state: (user: string) => ["push", "state", user] as const,
+  },
+
   search: {
     all: ["search"] as const,
     query: (text: string) => ["search", text] as const,

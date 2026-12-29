@@ -11,6 +11,7 @@
   "notification_log",
   "returns_at_utc",
   "returns_at_local",
+  "pushed_return_at_utc",
   "undo_token",
   "undo_returns_at_utc",
   "undo_expires_at_utc"
@@ -49,6 +50,13 @@
    "reqd": 1
   },
   {
+   "description": "The return time already handled for push notifications, so each return is sent at most once.",
+   "fieldname": "pushed_return_at_utc",
+   "fieldtype": "Datetime",
+   "label": "Pushed Return At (UTC)",
+   "read_only": 1
+  },
+  {
    "description": "Names the last change, for its Undo.",
    "fieldname": "undo_token",
    "fieldtype": "Data",
@@ -74,7 +82,7 @@
  "in_create": 1,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-27 12:00:00.000000",
+ "modified": "2026-12-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Envision",
  "name": "Envision Inbox Snooze",
