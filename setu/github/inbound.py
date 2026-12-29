@@ -341,6 +341,13 @@ class KeyRun:
 	"""What this run changed on ``task``, for its Activity comment."""
 	imported: tuple[str, IssueData] | None = None
 	"""The link this run's ``issue: sync`` imported, and its Issue."""
+	description: convert.HtmlResult | None = None
+
+	def description_html(self, issue: IssueData) -> convert.HtmlResult:
+		"""A merged delta can request both ``issue: sync`` and ``description: sync``."""
+		if self.description is None:
+			self.description = convert.markdown_to_html(issue["body"])
+		return self.description
 
 
 def apply_keys(
@@ -500,7 +507,7 @@ def apply_issue_sync(run: KeyRun) -> None:
 	if issue_gone(run):
 		return
 	route, issue = read_issue(run)
-	result = sync_issue(route, issue)
+	result = sync_issue(route, issue, run)
 	if result.imported and result.link_name:
 		run.imported = (result.link_name, issue)
 	elif result.existing and result.existing.sync_state not in link_state.MARKS:
@@ -576,7 +583,7 @@ def import_issue(route: dict, issue: IssueData) -> str | None:
 	return sync_issue(route, issue).link_name
 
 
-def sync_issue(route: dict, issue: IssueData) -> SyncResult:
+def sync_issue(route: dict, issue: IssueData, run: KeyRun | None = None) -> SyncResult:
 	if issue["is_pull_request"]:
 		return SyncResult(None)
 	marker = convert.find_marker(issue["body"])
@@ -591,15 +598,18 @@ def sync_issue(route: dict, issue: IssueData) -> SyncResult:
 		# A closed Issue with no link is never imported, by a webhook or at turn-on.
 		# Reopening it imports it.
 		return SyncResult(None)
-	return insert_imported(route, issue)
+	if run is None:
+		run = KeyRun(target_for(route["repository"], issue))
+	return insert_imported(run, route, issue)
 
 
-def insert_imported(route: dict, issue: IssueData) -> SyncResult:
+def insert_imported(run: KeyRun, route: dict, issue: IssueData) -> SyncResult:
 	"""The Task and its link, in one transaction. A concurrent import that got there
 	first takes the Task with it back to the savepoint, and this becomes an update."""
 	frappe.db.savepoint(IMPORT_SAVEPOINT)
 	with bot.as_bot():
-		task = insert_task(route, issue)
+		description = run.description_html(issue)
+		task = insert_task(route, issue, description["html"])
 	name = store.insert_unique(
 		{
 			"doctype": store.ISSUE_SYNC,
@@ -611,7 +621,7 @@ def insert_imported(route: dict, issue: IssueData) -> SyncResult:
 			"sync_state": link_state.SYNCED,
 			"last_synced_at": now_datetime(),
 			**issue_identity(issue),
-			**convert.inbound_loss(description_html(issue)),
+			**convert.inbound_loss(description),
 		}
 	)
 	if name:
@@ -630,14 +640,14 @@ def insert_imported(route: dict, issue: IssueData) -> SyncResult:
 	return SyncResult(winner.name, winner)
 
 
-def insert_task(route: dict, issue: IssueData) -> Document:
+def insert_task(route: dict, issue: IssueData, html: str) -> Document:
 	"""The normal Task insert, so every validation runs. A title longer than a subject
 	continues in the description (setu.github.titles)."""
 	subject, rest = titles.split(whole_title(issue), subject_limit())
 	task = frappe.new_doc("Task")
 	task.project = route["project"]
 	task.subject = subject
-	task.description = titles.compose(None, description_html(issue)["html"], titles.note(rest), False)
+	task.description = titles.compose(None, html, titles.note(rest), False)
 	task.priority = "Medium"
 	task.type = imported_type(issue)
 	# As create_task does, so imported Tasks can hold Subtasks.
@@ -704,12 +714,21 @@ def apply_fields(run: KeyRun, link: frappe._dict, issue: IssueData, resources: t
 	"""Save what differs in one normal save. A refusal is raised, so the key stays."""
 	with bot.as_bot():
 		task = frappe.get_doc("Task", link.task)
-		changed = [resource for resource in resources if FIELD_WRITERS[resource](task, issue)]
+		changed = []
+		description = None
+		for resource in resources:
+			if resource == "description":
+				description = run.description_html(issue)
+				written = write_description(task, description["html"])
+			else:
+				written = FIELD_WRITERS[resource](task, issue)
+			if written:
+				changed.append(resource)
 		if changed:
 			task.save(ignore_permissions=True)
-	if "description" in resources:
+	if description is not None:
 		frappe.db.set_value(
-			store.ISSUE_SYNC, link.name, convert.inbound_loss(description_html(issue)), update_modified=False
+			store.ISSUE_SYNC, link.name, convert.inbound_loss(description), update_modified=False
 		)
 	if changed:
 		run.task = link.task
@@ -736,19 +755,14 @@ def write_title(task: Document, issue: IssueData) -> bool:
 	return True
 
 
-def write_description(task: Document, issue: IssueData) -> bool:
+def write_description(task: Document, html: str) -> bool:
 	"""The body as HTML, keeping the title's note. Compared as the Task will store it,
 	Text Editor sanitizing included, so an unchanged body writes nothing."""
-	html = description_html(issue)["html"]
 	current = convert.html_digest(titles.content(task.description, False))
 	if current == convert.html_digest(sanitize_html(html, linkify=True)):
 		return False
 	task.description = titles.compose(task.description, html, None, False)
 	return True
-
-
-def description_html(issue: IssueData) -> convert.HtmlResult:
-	return convert.markdown_to_html(issue["body"])
 
 
 def write_status(task: Document, issue: IssueData) -> bool:
@@ -801,7 +815,6 @@ def write_type(task: Document, issue: IssueData) -> bool:
 
 FIELD_WRITERS: dict[str, Callable[[Document, IssueData], bool]] = {
 	"title": write_title,
-	"description": write_description,
 	"status": write_status,
 	"type": write_type,
 }
