@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import {
+  BellIcon,
   GitBranchIcon,
   KeyboardIcon,
   MessageSquareTextIcon,
@@ -11,12 +12,14 @@ import { AdministratorSettings } from "@/components/settings/administrator-setti
 import { FeedbackSettings } from "@/components/settings/feedback-settings"
 import { GitHubAccount } from "@/components/github/github-account"
 import { GitHubSettings } from "@/components/settings/github-settings"
+import { NotificationSettings } from "@/components/settings/notification-settings"
 import { ShortcutSettings } from "@/components/settings/shortcut-settings"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const settingsTab = z.enum([
   "administrators",
+  "notifications",
   "github",
   "feedback",
   "shortcuts",
@@ -71,6 +74,10 @@ function SettingsPage() {
               <ShieldIcon />
               Administrators
             </TabsTrigger>
+            <TabsTrigger value="notifications">
+              <BellIcon />
+              Notifications
+            </TabsTrigger>
             <TabsTrigger value="github">
               <GitBranchIcon />
               GitHub
@@ -86,6 +93,9 @@ function SettingsPage() {
           </TabsList>
           <TabsContent value="administrators" className="mt-4">
             <AdministratorSettings />
+          </TabsContent>
+          <TabsContent value="notifications" className="mt-4">
+            <NotificationSettings />
           </TabsContent>
           <TabsContent value="github" className="mt-4">
             <GitHubSettings result={github_result} />

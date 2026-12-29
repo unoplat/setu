@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type { AccessState } from "@/lib/access"
 import { useFrappe } from "@/lib/frappe-query"
+import { endPushOnThisDevice } from "@/lib/push-device"
 import { queryKeys } from "@/lib/query-keys"
 
 /**
@@ -31,7 +32,7 @@ export function frappeLoginHref(redirectTo: string): string {
  * Read on each check, so a sign-in or sign-out in another tab shows on the
  * next window focus.
  */
-function userIdCookie(): string | null {
+export function userIdCookie(): string | null {
   const entry = document.cookie
     .split(";")
     .map((part) => part.trim())
@@ -70,14 +71,17 @@ export function useCurrentUser() {
 }
 
 /**
- * Signs out with Frappe, then drops every cached answer: the next user of
- * this tab must not see the last one's data.
+ * Signs out with Frappe, ends push on this device, then drops every cached
+ * answer: the next user of this tab must not see the last one's data.
  */
 export function useLogout() {
   const { auth } = useFrappe()
   const queryClient = useQueryClient()
   return React.useCallback(async () => {
     await auth.logout()
+    // Before the guards leave for the login page, which would cut it short.
+    // Never fails, and takes two seconds at most.
+    await endPushOnThisDevice()
     // As queryClient.clear(), but the session query stays, set to Guest, so
     // the observer in App.tsx sees the sign-out and the guards redirect.
     await queryClient.cancelQueries()

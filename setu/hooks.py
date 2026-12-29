@@ -108,6 +108,7 @@ after_install = [
 	"setu.github.bot.ensure_bot_user",
 	"setu.setup.access_bootstrap.after_install",
 	"setu.setup.permissions.grant_envision_docperms_on_install",
+	"setu.push.keys.ensure_keys",
 ]
 after_migrate = [
 	"setu.setup.roles.sync_envision_roles",
@@ -117,6 +118,7 @@ after_migrate = [
 	"setu.setup.task_types.create_envision_task_types",
 	"setu.github.bot.ensure_bot_user",
 	"setu.setup.permissions.grant_envision_docperms_on_migrate",
+	"setu.push.keys.ensure_keys",
 ]
 
 # Uninstallation
@@ -214,6 +216,10 @@ has_permission = {
 	"Envision GitHub Project Settings": "setu.envision.doctype.envision_github_project_settings.envision_github_project_settings.has_permission",
 	"Envision GitHub Issue Sync": "setu.envision.doctype.envision_github_issue_sync.envision_github_issue_sync.has_permission",
 }
+
+# Signing out, from Desk too, ends push on that browser, which a cookie of its
+# own names to the server.
+on_logout = "setu.push.devices.on_logout"
 
 # Document Events
 # ---------------
@@ -332,13 +338,17 @@ doc_events = {
 			"setu.github.user_auth.on_user_trash",
 			"setu.envision.doctype.envision_board_read.envision_board_read.delete_user_reads",
 			"setu.envision.doctype.envision_inbox_snooze.envision_inbox_snooze.delete_user_snoozes",
+			"setu.push.devices.delete_user_devices",
 		],
 		"after_rename": [
 			"setu.api.view.rename_user_filters",
 			"setu.api.member.clear_member_cache_on_rename",
 		],
 	},
+	# Every notification Frappe writes is a push candidate; the Inbox's rules
+	# decide in a job (setu.push.deliver).
 	"Notification Log": {
+		"after_insert": "setu.push.deliver.on_notification_insert",
 		"on_trash": "setu.envision.doctype.envision_inbox_snooze.envision_inbox_snooze.delete_log_snoozes",
 	},
 	# A share would open an Envision project to someone who is not a member
@@ -408,8 +418,8 @@ sqlite_search = ["setu.search.EnvisionSearch"]
 
 # Webhook receipts whose job was lost, the retry cron (which only enqueues itself in the
 # long queue: setu.retry_jobs), the scan for what no event brings back, and GitHub's
-# failed deliveries. Hourly: delete editor images unused past their grace period
-# (setu.api.media).
+# failed deliveries. Also push the notifications whose snooze ended (setu.push.deliver).
+# Hourly: delete editor images unused past their grace period (setu.api.media).
 scheduler_events = {
 	"hourly": [
 		"setu.api.media.sweep_unused_images",
@@ -423,6 +433,7 @@ scheduler_events = {
 			"setu.github.recovery.run_recovery",
 			"setu.github.pulls.reconcile",
 			"setu.retry_jobs.enqueue_cron",
+			"setu.push.deliver.push_returned",
 		],
 		"*/15 * * * *": [
 			"setu.github.redelivery.run_redelivery",

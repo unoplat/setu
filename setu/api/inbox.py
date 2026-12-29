@@ -214,40 +214,23 @@ def list_inbox(
 			.orderby(SNOOZED.returns_at_utc, order=Order.desc)
 		)
 	rows: list[InboxRow] = execute_query(
-		query.select(
-			LOG.name,
-			LOG.type,
-			LOG.read,
-			LOG.creation,
-			SNOOZED.returns_at_utc,
-			LOG.subject,
-			LOG.email_content,
-			LOG.from_user,
-			LOG.document_type,
-			LOG.document_name,
-			LOG.source_doctype,
-			LOG.source_name,
-			TASK.is_milestone,
-			TASK.subject.as_("task_title"),
-			TASK.status.as_("task_status"),
-			MODULE.module_name.as_("module_title"),
-			LINK.link_name.as_("link_title"),
-			MESSAGE.title.as_("message_title"),
-			PROJECT.name.as_("project"),
-			PROJECT.project_name.as_("project_title"),
-		)
-		.orderby(LOG.name, order=Order.asc)
-		.limit(limit + 1)
-		.offset(start),
+		with_item_fields(query).orderby(LOG.name, order=Order.asc).limit(limit + 1).offset(start),
 		as_dict=True,
 	)
-	page = rows[:limit]
-	actors = {user for user in (row["from_user"] for row in page) if user is not None}
-	people = {name: inbox_person(user) for name, user in people_details(actors).items()}
 	return {
-		"items": [inbox_item(row, people, now) for row in page],
+		"items": inbox_items(rows[:limit], now),
 		"has_more": len(rows) > limit,
 	}
+
+
+def inbox_item_for(notification: str, now: datetime) -> InboxItem | None:
+	"""One of the session user's Inbox rows as ``list_inbox`` would show it,
+	snoozed for later or not; None when it is gone or outside their Inbox. For
+	server code (setu.push.deliver), which checks Envision access itself."""
+	rows: list[InboxRow] = execute_query(
+		with_item_fields(inbox_query().where(LOG.name == notification)), as_dict=True
+	)
+	return inbox_items(rows, now)[0] if rows else None
 
 
 @frappe.whitelist()
@@ -390,7 +373,8 @@ def unsnooze_notification(notification: str) -> InboxSnooze:
 		return snooze_result(notification, None, None)
 	if row.returns_at_utc <= now:
 		return snooze_result(notification, row.returns_at_utc, None)
-	return snooze_result(notification, now, move_snooze(row, now))
+	# Brought back by hand, so its return is not also pushed to their devices.
+	return snooze_result(notification, now, move_snooze(row, now, by_hand=True))
 
 
 @frappe.whitelist(methods=["POST"])
@@ -583,6 +567,39 @@ def inbox_query(project: str | None = None) -> QueryBuilder:
 	if project:
 		query = query.where(PROJECT.name == project)
 	return query
+
+
+def with_item_fields(query: QueryBuilder) -> QueryBuilder:
+	"""``inbox_query`` with the columns ``inbox_items`` reads (InboxRow)."""
+	return query.select(
+		LOG.name,
+		LOG.type,
+		LOG.read,
+		LOG.creation,
+		SNOOZED.returns_at_utc,
+		LOG.subject,
+		LOG.email_content,
+		LOG.from_user,
+		LOG.document_type,
+		LOG.document_name,
+		LOG.source_doctype,
+		LOG.source_name,
+		TASK.is_milestone,
+		TASK.subject.as_("task_title"),
+		TASK.status.as_("task_status"),
+		MODULE.module_name.as_("module_title"),
+		LINK.link_name.as_("link_title"),
+		MESSAGE.title.as_("message_title"),
+		PROJECT.name.as_("project"),
+		PROJECT.project_name.as_("project_title"),
+	)
+
+
+def inbox_items(rows: list[InboxRow], now: datetime) -> list[InboxItem]:
+	"""Inbox rows as the page shows them, with who caused each."""
+	actors = {user for user in (row["from_user"] for row in rows) if user is not None}
+	people = {name: inbox_person(user) for name, user in people_details(actors).items()}
+	return [inbox_item(row, people, now) for row in rows]
 
 
 def inbox_item(row: InboxRow, people: dict[str, InboxPerson], now: datetime) -> InboxItem:
