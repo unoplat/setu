@@ -303,15 +303,31 @@ def publish_under_parent(task_name: str, parent: str, project: str) -> None:
 	prepare_subtree(task_name, route)
 
 
-def subtree_rows(task_name: str) -> list[frappe._dict]:
+def subtree_rows(task_name: str, *, for_update: bool = False) -> list[frappe._dict]:
 	"""The Task and every descendant, parents before children."""
 	descendants = get_descendants_of("Task", task_name, ignore_permissions=True)
-	return frappe.get_all(
+	return frappe.db.get_values(
 		"Task",
 		filters={"name": ["in", [task_name, *descendants]]},
-		fields=TASK_FIELDS,
+		fieldname=TASK_FIELDS,
+		as_dict=True,
 		order_by="lft asc",
+		for_update=for_update,
 	)
+
+
+def outside_disconnected_branches(rows: list[frappe._dict], marked: set[str]) -> list[frappe._dict]:
+	"""In parent-first order, a disconnected Task also shields its descendants.
+	They may not have links of their own yet when a staged branch is cancelled.
+	"""
+	skipped = set()
+	kept = []
+	for row in rows:
+		if row.parent_task in skipped or row.name in marked:
+			skipped.add(row.name)
+		else:
+			kept.append(row)
+	return kept
 
 
 def prepare_subtree(task_name: str, route: dict) -> list[str]:
@@ -319,11 +335,17 @@ def prepare_subtree(task_name: str, route: dict) -> list[str]:
 	if not route["sync_enabled"]:
 		return []
 	rows = subtree_rows(task_name)
-	linked = set(
-		frappe.get_all(store.ISSUE_SYNC, filters={"task": ["in", [row.name for row in rows]]}, pluck="task")
-	)
+	linked = {
+		link.task: link.sync_state
+		for link in frappe.get_all(
+			store.ISSUE_SYNC,
+			filters={"task": ["in", [row.name for row in rows]]},
+			fields=["task", "sync_state"],
+		)
+	}
+	marked = {name for name, state in linked.items() if state in link_state.MARKS}
 	prepared = []
-	for row in rows:
+	for row in outside_disconnected_branches(rows, marked):
 		if row.name in linked or ineligible_reason(row) or row.project != route["project"]:
 			continue
 		if prepare_publication(row, route):
@@ -491,6 +513,41 @@ def mark_unlinked(link_name: str) -> bool:
 	return True
 
 
+def cancel_staged_publication(task_name: str) -> bool:
+	"""A recovered tree has tags before its descendants get publication jobs.
+	Remember an explicit removal in that window too: otherwise publishing an
+	intermediate parent later would add the tag back. An ordinary pre-activation
+	tag has no publishing ancestor and must remain reversible.
+	"""
+	ancestors = get_ancestors_of("Task", task_name)
+	if not ancestors:
+		return False
+	project = frappe.db.get_value("Task", task_name, "project")
+	ancestor = frappe.db.get_value(
+		store.ISSUE_SYNC,
+		{"task": ["in", ancestors], "project": project, "sync_state": ["not in", list(link_state.MARKS)]},
+		["repository_id", "repository_full_name"],
+		as_dict=True,
+		for_update=True,
+	)
+	if not ancestor:
+		return False
+	# Take the usual not_synced -> unlinked transition in this transaction,
+	# without any delta or enqueue. The caller marks the whole tree below.
+	store.insert_unique(
+		{
+			"doctype": store.ISSUE_SYNC,
+			"task": task_name,
+			"project": project,
+			"repository_id": ancestor.repository_id,
+			"repository_full_name": ancestor.repository_full_name,
+			"origin": "Envision",
+			"sync_state": link_state.NOT_SYNCED,
+		}
+	)
+	return True
+
+
 def unlink_untagged(task_name: str) -> None:
 	"""A Task left with no sync label stops syncing, with its whole Subtask tree.
 
@@ -502,15 +559,18 @@ def unlink_untagged(task_name: str) -> None:
 	"""
 	if has_sync_tag(frappe.db.get_value("Task", task_name, "_user_tags")):
 		return
-	link = link_for_task(task_name)
-	if not link or link.sync_state in link_state.MARKS:
+	# The removal may have waited for a recovery page to commit. Read its
+	# newly inserted links, not the snapshot from before the tag edit.
+	state = frappe.db.get_value(store.ISSUE_SYNC, {"task": task_name}, "sync_state", for_update=True)
+	if state in link_state.MARKS or (not state and not cancel_staged_publication(task_name)):
 		return
-	rows = subtree_rows(task_name)
-	for link_name in frappe.get_all(
+	rows = subtree_rows(task_name, for_update=True)
+	for link_name in frappe.db.get_values(
 		store.ISSUE_SYNC,
 		filters={"task": ["in", [row.name for row in rows]]},
-		pluck="name",
+		pluck=True,
 		order_by="name asc",
+		for_update=True,
 	):
 		mark_unlinked(link_name)
 	for row in rows:
@@ -532,11 +592,13 @@ def strip_sync_tags(task_name: str) -> None:
 	"""Remove the labels with no user who can write the Task: Frappe's tag API checks
 	write permission (``update_tags``), and a webhook runs as Guest and the integration
 	user has no roles. These are the two writes it makes, and neither runs a Task hook."""
-	current = frappe.db.get_value("Task", task_name, "_user_tags") or ""
+	# A recovery transaction can have added both the tag and Tag Link since
+	# this request's first read. Use the same current view for both writes.
+	current = frappe.db.get_value("Task", task_name, "_user_tags", for_update=True) or ""
 	kept = [tag for tag in current.split(",") if tag and not is_sync_tag(tag)]
 	frappe.db.set_value("Task", task_name, "_user_tags", ",".join(kept), update_modified=False)
 	row = {"document_type": "Task", "document_name": task_name}
-	for tag in frappe.get_all("Tag Link", filters=row, pluck="tag"):
+	for tag in frappe.db.get_values("Tag Link", row, "tag", pluck=True, for_update=True):
 		if is_sync_tag(tag):
 			frappe.db.delete("Tag Link", {**row, "tag": tag})
 
@@ -998,6 +1060,8 @@ def stop_sync(project: str, repository: str) -> None:
 			"sync_enabled": 0,
 			"activation_import_state": None,
 			"activation_import_page": 0,
+			"recovery_cursor": None,
+			"recovery_sweep_end": None,
 			"last_error": None,
 		},
 	)
