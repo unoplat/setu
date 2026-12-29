@@ -1,6 +1,6 @@
 # Envision
 
-**Open-source product management on top of ERPNext.** Plan work by product area and milestone, follow your own tasks across projects, and keep GitHub Issues in sync without leaving a keyboard-first board. Envision is built for first-class integration with [Unoplat Code Confluence](https://docs.unoplat.io), which will supply agent context and automatic documentation drawn from your code.
+**Open-source product management on top of ERPNext.** Plan work by product area and milestone, follow your own tasks across projects, and keep GitHub Issues in sync without leaving a keyboard-first board. 
 
 [![Docs](https://img.shields.io/badge/docs-envision--docs.unoplat.io-blue)](https://envision-docs.unoplat.io)
 [![Release](https://img.shields.io/github/v/release/unoplat/setu?label=release)](CHANGELOG.md)
