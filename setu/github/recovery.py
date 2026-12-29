@@ -55,10 +55,10 @@ def run_recovery() -> None:
 
 
 def log_failure(exc: Exception, project: str) -> None:
-	"""The Error Log is written after the rollback, so it stays."""
 	frappe.db.rollback()
 	store.log_safe(exc, SCAN_FAILED, "Project", project)
-	frappe.db.commit()
+	# Persist this error before a later recovery step can roll it back.
+	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 
 def resume_import(route: dict) -> None:
@@ -249,7 +249,7 @@ def tag_batch(rows: list[frappe._dict]) -> None:
 	tag = links.GITHUB_TAG
 	if not frappe.db.exists("Tag", tag):
 		frappe.get_doc({"doctype": "Tag", "name": tag}).insert(ignore_permissions=True)
-	updates = {row.name: {"_user_tags": ",".join(filter(None, [row._user_tags, tag]))} for row in rows}
+	updates = {row.name: {"_user_tags": f"{row._user_tags},{tag}" if row._user_tags else tag} for row in rows}
 	frappe.db.bulk_update("Task", updates, update_modified=False)
 	existing = set(
 		frappe.get_all(
