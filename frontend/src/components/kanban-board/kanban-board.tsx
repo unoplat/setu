@@ -75,6 +75,7 @@ export function KanbanBoard({
   renderSwimlaneHeader,
   hideEmptyPlaceholder,
   layout = "sections",
+  mobileStartColumnId,
   onSwimlaneAdd,
   renderDragPreview,
   dropLandsFirst = false,
@@ -276,6 +277,7 @@ export function KanbanBoard({
       >
         {mobileRows ? (
           <MobileRowBoard
+            startColumnId={mobileStartColumnId}
             data={state}
             swimlanes={state.swimlanes}
             rendererMap={rendererMap}
@@ -340,6 +342,7 @@ export function KanbanBoard({
         >
           {mobileRows ? (
             <MobileRowBoard
+              startColumnId={mobileStartColumnId}
               data={state}
               swimlanes={state.swimlanes}
               rendererMap={rendererMap}

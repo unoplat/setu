@@ -37,6 +37,7 @@ import {
   boardStatus,
   BOARD_COLUMNS,
   BOARD_PALETTE,
+  MOBILE_START_COLUMN,
   columnStatus,
   MY_TASKS_KEY,
   projectTasksKey,
@@ -314,6 +315,7 @@ export function MyTasksBoard({
             onItemMove={onItemMove}
             onItemClick={onItemClick}
             layout="rows"
+            mobileStartColumnId={MOBILE_START_COLUMN}
             renderDragPreview={renderDragPreview}
             // A moved Task goes first in its new cell (applyTaskMove).
             dropLandsFirst

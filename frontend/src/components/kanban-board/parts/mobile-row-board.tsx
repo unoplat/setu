@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useDroppable } from "@dnd-kit/core"
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { ChevronDown, CircleDashed, Plus } from "lucide-react"
@@ -39,6 +39,7 @@ export function MobileRowBoard({
   swimlanes,
   rendererMap,
   palette,
+  startColumnId,
   readOnly,
   itemDrag,
   onItemClick,
@@ -53,6 +54,8 @@ export function MobileRowBoard({
   swimlanes: KanbanSwimlane[] | undefined
   rendererMap: Map<string, AnyKanbanCardRenderer>
   palette: KanbanPaletteSwatch[]
+  /** The column in view at first; the first one when absent. */
+  startColumnId?: string
   readOnly: boolean
   itemDrag?: boolean
   onItemClick?: (item: KanbanItem) => void
@@ -65,11 +68,24 @@ export function MobileRowBoard({
 }) {
   const track = useRef<HTMLDivElement>(null)
   const chips = useRef<HTMLDivElement>(null)
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(() =>
+    Math.max(
+      0,
+      data.columns.findIndex((column) => column.id === startColumnId)
+    )
+  )
+  const start = useRef(active)
   const lanes = swimlanes?.length ? swimlanes : undefined
   const current = data.columns[Math.min(active, data.columns.length - 1)]
   const canAddHere =
     onColumnAdd !== undefined && current && current.allowAdd !== false
+
+  // Before paint, so the Board never flashes its first column.
+  useLayoutEffect(() => {
+    const el = track.current
+    const column = el?.children[start.current] as HTMLElement | undefined
+    if (el && column) el.scrollLeft = column.offsetLeft - TRACK_PAD
+  }, [])
 
   function showChip(index: number) {
     const chip = chips.current?.children[index] as HTMLElement | undefined

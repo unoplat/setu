@@ -16,10 +16,11 @@ Open it by selecting a project in the sidebar, then **Tasks**.
 
 ## Columns and statuses
 
-The board always has six columns mapped to ERPNext Task statuses:
+The board always has seven columns mapped to ERPNext Task statuses:
 
 | Column | ERPNext status |
 | --- | --- |
+| **Backlog** <Since dev /> | Backlog (added by Envision) |
 | **Todo** | Open (and Overdue) |
 | **In Progress** | Working |
 | **Review** | Pending Review |
@@ -27,7 +28,7 @@ The board always has six columns mapped to ERPNext Task statuses:
 | **Done** | Completed |
 | **Cancelled** | Cancelled |
 
-Scroll right for **Done** and **Cancelled**.
+Use **Backlog** for work you haven't committed to yet. New tasks start in **Todo** unless you add them from another column. Scroll right for **Done** and **Cancelled**.
 
 <Screenshot
   src="/screenshots/guide/board-done-cancelled-columns.webp"
@@ -43,11 +44,11 @@ Only top-level tasks appear on the board; subtasks live on their parent task pag
 
 ## What a card shows
 
-Cards show the task ID, type (**Story**, **Task**, or **Bug**), priority, title, milestone, module, tags, start/due dates, and first assignee. Status is omitted since the column shows it. Select a card—or focus it and press <Kbd>Enter</Kbd>—to open it.
+Cards show the task ID, type (**Task** or **Bug**), priority, title, milestone, module, tags, start/due dates, and first assignee. Status is omitted since the column shows it. Select a card—or focus it and press <Kbd>Enter</Kbd>—to open it.
 
 ### Late tasks
 
-ERPNext's daily job marks late **Todo** tasks as Overdue; **In Progress**, **Review**, and **Blocked** tasks keep their column. Any late card not Done or Cancelled shows **Overdue** in red before its dates.
+ERPNext's daily job marks late **Todo** tasks as Overdue; **Backlog**, **In Progress**, **Review**, and **Blocked** tasks keep their column. Any late card not Done or Cancelled shows **Overdue** in red before its dates.
 
 ## Add a task
 

@@ -34,7 +34,7 @@ import { TaskTypeIcon } from "./task-type"
 const HEADER = "px-3 text-foreground"
 const CELL = "px-3"
 
-/** Board column order, Todo first, rather than the titles' alphabet. */
+/** Board column order, Backlog first, rather than the titles' alphabet. */
 const byBoardColumn: SortFn<DataTableFeatures, LinkedTask> = (a, b, id) =>
   boardColumnRank(a.getValue(id)) - boardColumnRank(b.getValue(id))
 
@@ -52,7 +52,7 @@ function priorityRank(value: unknown): number {
 
 export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
   {
-    // Only the icon, before the title: Story, Task or Bug at a glance, and
+    // Only the icon, before the title: Task or Bug at a glance, and
     // the Type filter's column.
     id: "type",
     accessorFn: (task) => taskTypeOf(task.type),

@@ -249,7 +249,12 @@ function PhonePager({ noun }: { noun: LinkedTaskNoun }) {
 const SORTS = [
   { id: "due", label: "Due date", asc: "Soonest first", desc: "Latest first" },
   { id: "priority", label: "Priority", asc: "Low first", desc: "Urgent first" },
-  { id: "status", label: "Status", asc: "Todo first", desc: "Cancelled first" },
+  {
+    id: "status",
+    label: "Status",
+    asc: "Backlog first",
+    desc: "Cancelled first",
+  },
   { id: "subject", label: "Title", asc: "A to Z", desc: "Z to A" },
 ] as const
 

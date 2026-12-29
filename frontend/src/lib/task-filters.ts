@@ -80,7 +80,10 @@ export function onlyFields(
   return hasFilters(kept) ? kept : NO_FILTERS
 }
 
-/** Filters from anything stored or sent: known fields, distinct strings. */
+/**
+ * Filters from anything stored or sent: known fields, distinct strings. A type
+ * Envision no longer has (Story, in an old link) reads as Task, as its Tasks do.
+ */
 export function toTaskFilters(input: unknown): TaskFilters {
   const source =
     input && typeof input === "object"
@@ -93,7 +96,9 @@ export function toTaskFilters(input: unknown): TaskFilters {
     if (!Array.isArray(values)) continue
     const distinct = [
       ...new Set(
-        values.filter((v): v is string => typeof v === "string" && v !== "")
+        values
+          .filter((v): v is string => typeof v === "string" && v !== "")
+          .map((v) => (field === "type" ? taskTypeOf(v) : v))
       ),
     ]
     if (distinct.length) {

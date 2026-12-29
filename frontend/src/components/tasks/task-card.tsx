@@ -150,7 +150,7 @@ export function TaskCard({
     >
       <div className="flex items-center gap-3 max-md:h-6 max-md:gap-2">
         <span className="flex min-w-0 grow items-center gap-1.5">
-          {/* A Task is the usual case, so only a Story or a Bug is marked. */}
+          {/* A Task is the usual case, so only a Bug is marked. */}
           {data.type !== "Task" ? (
             <TaskTypeIcon type={data.type} className="max-md:size-4" />
           ) : null}

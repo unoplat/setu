@@ -14,7 +14,7 @@ import {
 } from "@/lib/tasks"
 import { cn } from "@/lib/utils"
 
-// A Task's type (Story, Task or Bug), on ERPNext's own Task.type, drawn with
+// A Task's type (Task or Bug), on ERPNext's own Task.type, drawn with
 // its icon and colour (lib/tasks, TASK_TYPE_ICON). Never shown on a milestone.
 
 /** The type's icon in its colour; labelled for screen readers unless `decorative`. */

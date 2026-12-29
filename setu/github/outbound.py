@@ -358,7 +358,7 @@ def parent_issue_number(link: frappe._dict, task: Document) -> int | None:
 
 
 def push_type(link: frappe._dict, task: Document, found: links.Target) -> None:
-	"""Bug ↔ GitHub's ``bug`` label; Story and Task are Envision's own. Only that one
+	"""Bug ↔ GitHub's ``bug`` label; Task is Envision's own. Only that one
 	label is added or removed (in whatever case the Issue spells it), so the Issue's
 	other labels stay. A Bug Issue type set on GitHub would make the Task a Bug again,
 	so it is cleared with the label. The bot's own label events are dropped as echoes
