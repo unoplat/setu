@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.13.0](https://github.com/unoplat/setu/compare/v0.12.2...v0.13.0) (2026-12-28)
+
+
+### Features
+
+* **inbox:** snooze individual notifications until a chosen time ([8067c13](https://github.com/unoplat/setu/commit/8067c1393a7206571b27256b30841c7b083637b4))
+* **inbox:** snooze individual notifications until a chosen time ([67f3835](https://github.com/unoplat/setu/commit/67f38351fd1a9a47cb756bf80769f758fd4ae079))
+* **projects:** support an optional project lead ([712f238](https://github.com/unoplat/setu/commit/712f23882d75ca086629595722e3e7018f0195c2))
+* **projects:** support an optional project lead ([1d56819](https://github.com/unoplat/setu/commit/1d568198d8267f8188e1d48e6449069bdc5744b6))
+
+
+### Bug Fixes
+
+* **envision:** count a held Ctrl+Enter once ([32e5e39](https://github.com/unoplat/setu/commit/32e5e3914e605ff6091083aab6827060dee377de))
+* **envision:** fix create task defaults, mentions, todo editor and phone touch targets ([152d1a6](https://github.com/unoplat/setu/commit/152d1a629b1c34c546235295a68ad53126bac97d))
+* **envision:** fix create task defaults, mentions, todo editor and phone touch targets ([3b2eb33](https://github.com/unoplat/setu/commit/3b2eb3366a91472a629f37b531aa8b97438510d0))
+* **envision:** fix todo date picker selection, keyboard and phone layout ([091fb9f](https://github.com/unoplat/setu/commit/091fb9f1abef21425d6c0f06d8e5ec9bcf415603))
+* **envision:** fix todo date picker selection, keyboard and phone layout ([cd56e5a](https://github.com/unoplat/setu/commit/cd56e5ad50045290330375dd6292e4d81595e8e6))
+* **envision:** keep Ctrl+Enter with open menus and calendars, and address review findings ([5ab0ac0](https://github.com/unoplat/setu/commit/5ab0ac056bccb151c773ed691daca66d21d65ddd))
+* **message-board:** show the New divider after marking a message unread ([d8ce818](https://github.com/unoplat/setu/commit/d8ce8183d651a20dc222259f144c022b8eccc888))
+
+
+### Documentation
+
+* **envision:** correct feedback setup, message following and search coverage ([bd3bc35](https://github.com/unoplat/setu/commit/bd3bc35bd2fef0b922858cb3d2fc8434271cfaaa))
+* **envision:** document PR reviews, Message Board, open bugs, and v0.12 updates ([58ad984](https://github.com/unoplat/setu/commit/58ad9848788922af01f36384ba686a36356c613b))
+* **envision:** document PR reviews, Message Board, open bugs, and v0.12 updates ([cf4bfa2](https://github.com/unoplat/setu/commit/cf4bfa2e7109e15f9636c22ea83320a861213e71))
+* **envision:** remove the search spelling correction claim ([6dd590e](https://github.com/unoplat/setu/commit/6dd590e49e07cf962d5c4d7b2e41323c8703dcb4))
+
 ## [0.12.2](https://github.com/unoplat/setu/compare/v0.12.1...v0.12.2) (2026-12-23)
 
 
