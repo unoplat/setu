@@ -77,7 +77,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 ### Task Cards
 
 - The Task Card specification requires the ERPNext Task ID, title, Expected Start Date presented as Start Date, and Expected End Date presented as Due Date.
-- Optional planning and ownership context can include Task Type (Story, Task, or Bug), Priority, assignee, associated Milestone Task, and Frappe document tags.
+- Optional planning and ownership context can include Task Type (Task or Bug), Priority, assignee, associated Milestone Task, and Frappe document tags.
 - Cards show no separate Status field because the Board column supplies Status.
 - Tag overflow shows two tags and a `+N` trigger that reveals the full list.
 - Compact and comfortable density change spacing without changing Card content.

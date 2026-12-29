@@ -88,7 +88,7 @@ export interface NeedsYouItem {
   title: string
   project: string
   projectTitle: string
-  /** Story, Task or Bug. */
+  /** Task or Bug. */
   type: TaskType
   /** ISO day it is due; null without a due date. */
   due: string | null

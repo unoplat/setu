@@ -22,7 +22,6 @@ import { useProjectTasks } from "@/lib/tasks"
 import {
   MISSING_TITLE,
   createState,
-  descriptionForType,
   createTaskFormOptions,
   submitOnce,
   validateDateOrder,
@@ -106,9 +105,6 @@ export const CreateTaskForm = withForm({
     const canSubmit = useSelector(form.store, (state) => state.canSubmit)
     const submitting = useSelector(form.store, (state) => state.isSubmitting)
     const state = createState({ subject, canSubmit, submitting })
-    // Moves when the type writes or clears the Story template, so the editor
-    // shows a description it did not write itself.
-    const [descriptionRevision, setDescriptionRevision] = React.useState(0)
 
     const milestones = useMilestones(project)
     const modules = useModules(project)
@@ -228,18 +224,7 @@ export const CreateTaskForm = withForm({
                 <TaskTypeSelect
                   id="task-type"
                   value={field.state.value}
-                  onChange={(next) => {
-                    const description = descriptionForType(
-                      form.getFieldValue("description"),
-                      field.state.value,
-                      next
-                    )
-                    field.handleChange(next)
-                    if (description !== null) {
-                      form.setFieldValue("description", description)
-                      setDescriptionRevision((value) => value + 1)
-                    }
-                  }}
+                  onChange={field.handleChange}
                   onBlur={field.handleBlur}
                 />
               </CompactField>
@@ -262,7 +247,6 @@ export const CreateTaskForm = withForm({
                 >
                   <DescriptionEditor
                     value={field.state.value}
-                    revision={descriptionRevision}
                     onChange={(html) => field.handleChange(html)}
                     onBlur={field.handleBlur}
                     expanded={false}

@@ -28,7 +28,6 @@ import type { CreateStatus } from "@/lib/tasks"
 import { CreateTaskForm } from "./create-task-form"
 import {
   EMPTY_TASK,
-  descriptionForType,
   createTaskFormOptions,
   hasDraft,
   submitOnce,
@@ -207,17 +206,9 @@ export function CreateTaskSheet({
       parent_task: parent ?? "",
       ...initial,
     }
-    // A Story brought from the Subtasks' row starts from its template too.
-    const description = descriptionForType(
-      values.description,
-      EMPTY_TASK.type,
-      values.type
-    )
     // Without keepDefaultValues, useForm sees its defaults changed on the
     // next render and puts the empty form back over these values.
-    form.reset(description === null ? values : { ...values, description }, {
-      keepDefaultValues: true,
-    })
+    form.reset(values, { keepDefaultValues: true })
   })
   React.useLayoutEffect(() => {
     if (open) startDraft()

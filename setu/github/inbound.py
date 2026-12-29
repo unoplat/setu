@@ -83,7 +83,7 @@ MAX_INLINE_DELETE_TASKS = 25
 # What ``issue: sync`` brings up to date on a linked Issue. A parent has its own key
 # and can wait for another Issue, which must not hold these back.
 ISSUE_FIELDS = ("title", "description", "status", "type")
-# Task.type values (setu.setup.task_types). Only Bug maps to GitHub: Story never does.
+# Task.type values (setu.setup.task_types). Only Bug maps to GitHub.
 BUG_TYPE = "Bug"
 TASK_TYPE = "Task"
 PARENT_RESOURCE = "parent"
@@ -783,8 +783,8 @@ def set_task_status(task: Document, status: str) -> None:
 
 def write_type(task: Document, issue: IssueData) -> bool:
 	"""Bug follows the Issue: a bug Issue makes the Task a Bug, and one that is no
-	longer a bug makes a Bug Task a Task. Story and Task are Envision's own, so an
-	Issue that is not a bug leaves them, and a blank type, as they are."""
+	longer a bug makes a Bug Task a Task. Task is Envision's own, so an Issue
+	that is not a bug leaves it, and a blank type, as they are."""
 	if issue["is_bug"]:
 		wanted = BUG_TYPE
 	elif task.get("type") == BUG_TYPE:

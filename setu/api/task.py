@@ -141,7 +141,7 @@ def create_task(
 	- ``parent_task`` creates it as a Subtask of that Task (09k's inline "+"
 	  row, 09m's "Create subtask" sheet), after check_parent_task, and notes
 	  it on the parent's Activity.
-	- ``task_type`` is Story, Task (the default) or Bug, on ERPNext's Task.type.
+	- ``task_type`` is Task (the default) or Bug, on ERPNext's Task.type.
 	- POST only: the method writes, and Frappe commits after a successful POST.
 	"""
 	frappe.get_doc("Project", project).check_permission("read")

@@ -2,12 +2,7 @@ import * as React from "react"
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
 import { format } from "date-fns"
 import type { FrappeError } from "frappe-react-sdk"
-import {
-  BookmarkIcon,
-  BugIcon,
-  SquareCheckIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { BugIcon, SquareCheckIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import type {
@@ -332,7 +327,7 @@ export interface TaskDetail {
   /** ERPNext's Status, Overdue and Cancelled included. */
   status: string
   priority: string | null
-  /** Story, Task or Bug (setu.api.task.TASK_TYPES); never blank. */
+  /** Task or Bug (setu.api.task.TASK_TYPES); never blank. */
   type: TaskType
   /** ISO days, not the Task's datetimes. */
   start_date: string | null
@@ -434,7 +429,7 @@ export function isTaskPriority(value: unknown): value is TaskPriority {
  * (setu.api.task.TASK_TYPES), in the picker's order. Every Task is one of
  * them: the server reads a blank or unknown type as Task.
  */
-export const TASK_TYPES = ["Story", "Task", "Bug"] as const
+export const TASK_TYPES = ["Task", "Bug"] as const
 
 export type TaskType = (typeof TASK_TYPES)[number]
 
@@ -451,17 +446,15 @@ export function taskTypeOf(value: unknown): TaskType {
 
 /**
  * Each type's one quiet icon, the way Status has its dot and Priority its
- * flag: a Task keeps the Task chip's check, a Story a bookmark, a Bug a bug.
+ * flag: a Task keeps the Task chip's check, a Bug a bug.
  */
 export const TASK_TYPE_ICON: Record<TaskType, LucideIcon> = {
-  Story: BookmarkIcon,
   Task: SquareCheckIcon,
   Bug: BugIcon,
 }
 
 /** Restrained colours: only a Bug takes the warning red. */
 export const TASK_TYPE_CLASS: Record<TaskType, string> = {
-  Story: "text-success",
   Task: "text-sidebar-primary",
   Bug: "text-destructive",
 }

@@ -52,7 +52,7 @@ function priorityRank(value: unknown): number {
 
 export const linkedTaskColumns: ColumnDef<DataTableFeatures, LinkedTask>[] = [
   {
-    // Only the icon, before the title: Story, Task or Bug at a glance, and
+    // Only the icon, before the title: Task or Bug at a glance, and
     // the Type filter's column.
     id: "type",
     accessorFn: (task) => taskTypeOf(task.type),
