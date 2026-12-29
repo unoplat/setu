@@ -241,7 +241,8 @@ def _deliver(device: str, log: str, returned: bool) -> None:
 def payload_for(user: str, log: str, returned: bool) -> PushPayload | None:
 	"""What to push to ``user`` about ``log``, or None when they should not get
 	it now. The rest of the job runs as ``user``: the Inbox reads the session."""
-	frappe.set_user(user)
+	# Only in a job, and only the device's own user from its row: never a request's choice.
+	frappe.set_user(user)  # nosemgrep: frappe-setuser
 	# Kept by set_user, and a retry must see a membership removed meanwhile.
 	clear_member_projects_cache(user)
 	frappe.local.lang = get_user_lang(user)
