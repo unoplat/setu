@@ -1,4 +1,8 @@
-"""Convert existing Story tasks and saved view filters to Task, and remove the unused Story Task Type."""
+"""Convert Envision's Story tasks and saved view filters to Task.
+
+The Story Task Type itself stays: setup reused one the site already had, so
+nothing tells Envision's from the site's own, and Envision no longer offers it.
+"""
 
 import frappe
 
@@ -27,10 +31,3 @@ def execute() -> None:
 
 	if frappe.db.table_exists("Envision View"):
 		rename_filter_value("type", STORY_TYPE, TASK_TYPE)
-
-	if frappe.db.exists("Task Type", STORY_TYPE) and not frappe.db.exists("Task", {"type": STORY_TYPE}):
-		try:
-			frappe.delete_doc("Task Type", STORY_TYPE, ignore_permissions=True)
-		except frappe.LinkExistsError:
-			# Keep Story if a non-Envision ERPNext record still links to it.
-			frappe.clear_messages()

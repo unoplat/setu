@@ -200,7 +200,7 @@ export function ProjectBoard({
   )
   const onSwimlaneAdd = React.useCallback(
     (swimlaneId: string, columnId?: string) => {
-      // A row spans every Status, so its "+" starts the Task in the first; on
+      // A row spans every Status, so its "+" starts the Task in Todo; on
       // a phone the section sits in one column and starts it in that one.
       setCreateIn({
         status: columnId ? columnCreateStatus(columnId) : "Open",
