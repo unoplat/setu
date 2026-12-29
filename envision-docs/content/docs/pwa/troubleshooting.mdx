@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting the app
-description: "Fix problems with the installed app: no install option, offline behaviour, stale updates after resuming, and the title bar colour."
+description: "Fix problems with the installed app: no install option, missing notifications, offline behaviour, stale updates after resuming, and the title bar colour."
 icon: Wrench
 ---
 
@@ -15,6 +15,26 @@ Check these in order:
 - **Supported browser:** Use Safari on iPhone/iPad; Safari (**Add to Dock**), Chrome, or Edge on Mac; Chrome on Android.
 - **Already installed:** The browser offers to open the existing app instead—check your apps list.
 - **Hidden address-bar icon:** Chrome and Edge don't always show the icon. Use the browser menu instead ([Install it](/docs/pwa#install-it)).
+
+## I'm not getting notifications <Since dev />
+
+Open **Settings** → **Notifications** on the device with the problem. It shows what's in the way:
+
+- **Add Envision to your Home Screen first**: on an iPhone or iPad, notifications only work in the Home Screen app, on iOS or iPadOS 16.4 or later. [Install it](/docs/pwa#install-it), then open Envision from the Home Screen.
+- **Notifications are blocked on this device**: allow them for Envision in your browser's site settings, or on an iPhone or iPad in the **Settings** app → **Notifications** → **Envision**. Then come back to Envision.
+- **Notifications need a secure address**: open Envision at an `https://` address. If there isn't one, ask your administrator.
+- **This browser can’t show notifications from Envision**: update the browser, leave private browsing, or use another browser. On an iPhone or iPad, update to iOS or iPadOS 16.4 or later, then open Envision from the Home Screen.
+- **Notifications are paused**: the site looks like a copy or was restored from a backup. An Envision Administrator can [reset notifications](#for-administrators-notifications).
+
+If **Notifications on this device** is on but nothing arrives:
+
+- **On your device:** check that your device allows notifications from your browser or Envision, and turn off Focus, Do Not Disturb or battery saving modes that silence them.
+- **In Envision:** check that Envision [sends that kind](/docs/guide/inbox#notifications-on-your-devices), and that **Enable System Notification** is on in your **Notification Settings** in Frappe Desk. Turning it off also stops new mentions and assignments from reaching your Inbox.
+- **On the site:** if both are fine, ask your administrator to check the [site's background jobs](#for-administrators-notifications).
+
+## A notification doesn't open its task or message
+
+On an iPhone or iPad, selecting a notification may only bring Envision to the front. Open the item from your [Inbox](/docs/guide/inbox) instead.
 
 ## The app doesn't work offline
 
@@ -33,6 +53,21 @@ OS exceptions: Android's splash screen stays white while loading, and Mac Safari
 ## Desk shows an address bar or opens outside the app
 
 This is expected. The app covers `/envision` only—**Switch to Desk** and other Frappe pages sit outside it, so your browser shows an address bar or site strip, or opens an in-app browser on mobile. Open Desk in your browser to keep them separate.
+
+## For administrators: notifications <Since dev /> [#for-administrators-notifications]
+
+There's nothing to configure: `bench migrate` creates the site's notification keys. The site needs:
+
+- **Outgoing HTTPS** to the browser makers' push services: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`.
+- **Background workers**, which send notifications, and the **scheduler**, which sends snoozed ones when they return.
+
+### Notifications are paused
+
+<Requires role="Envision Administrator" />
+
+A copy restored under another site or database name, or without the original `encryption_key`, sends no notifications. Leave test copies paused. A copy that keeps the same site name, database name and `encryption_key` isn't detected and could notify people on the original. Before you start its workers and scheduler, run `bench --site <copy> execute setu.push.keys.reset_keys`.
+
+If people should get notifications from this site, go to **Settings** → **Notifications** and select **Reset notifications**. This removes everyone's devices. Some reconnect when their owner next opens Envision; others have to be turned on again.
 
 ## For administrators: test installing on your own machine
 
