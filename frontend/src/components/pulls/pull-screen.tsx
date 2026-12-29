@@ -302,6 +302,11 @@ function PullHeader({
               <span className="text-warning">Conflicts with {pull.base}</span>
             ) : null}
             <PullChecks checks={pull.checks} className="md:hidden" />
+            <DiffCounts
+              additions={pull.additions}
+              deletions={pull.deletions}
+              className="md:hidden"
+            />
           </p>
         </div>
         <PullChecks
@@ -328,7 +333,7 @@ function PullHeader({
         <DiffCounts
           additions={pull.additions}
           deletions={pull.deletions}
-          className="ms-auto"
+          className="ms-auto max-md:hidden"
         />
       </div>
     </>

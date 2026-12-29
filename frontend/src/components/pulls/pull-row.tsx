@@ -42,10 +42,10 @@ export function PullRow({
               params={{ name: project, number: String(pull.number) }}
               search={filters}
               data-pull={pull.number}
-              className="min-w-0 text-sm font-medium outline-none after:absolute after:inset-0 max-lg:line-clamp-2 lg:truncate"
+              className="min-w-0 text-sm font-medium wrap-anywhere outline-none after:absolute after:inset-0 lg:flex lg:gap-1"
             >
-              {pull.title}{" "}
-              <span className="font-normal text-muted-foreground">
+              <span className="lg:truncate">{pull.title}</span>{" "}
+              <span className="shrink-0 font-normal text-muted-foreground">
                 #{pull.number}
               </span>
             </Link>

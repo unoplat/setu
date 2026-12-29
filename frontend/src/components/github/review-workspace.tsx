@@ -63,9 +63,13 @@ function ReviewThreads({ comments }: { comments: Review["comments"] }) {
   useScope("confirm", open)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="xs" variant="ghost" />}>
+      <DialogTrigger
+        render={<Button size="xs" variant="ghost" className="max-md:size-11" />}
+      >
         <MessageSquareIcon /> {comments.length}{" "}
-        {comments.length === 1 ? "comment" : "comments"}
+        <span className="max-md:sr-only">
+          {comments.length === 1 ? "comment" : "comments"}
+        </span>
       </DialogTrigger>
       <DialogContent className="max-h-5/6 overflow-y-auto sm:max-w-xl">
         <DialogTitle>Review threads</DialogTitle>
