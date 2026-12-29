@@ -140,6 +140,24 @@ const declarations = {
       group: "General",
     },
   },
+  "page.search": {
+    hotkey: "S",
+    scope: "global",
+    meta: {
+      name: "Search this page",
+      description: "Go to the search field of the page you are on.",
+      group: "General",
+    },
+  },
+  "page.searchSlash": {
+    hotkey: "/",
+    scope: "global",
+    meta: {
+      name: "Search this page (alternate)",
+      description: "Go to the search field of the page you are on.",
+      group: "General",
+    },
+  },
   "theme.toggle": {
     hotkey: "D",
     scope: "global",
@@ -477,15 +495,6 @@ const declarations = {
       description: "Start a message or resume your draft.",
       group: "Message Board",
       inPalette: true,
-    },
-  },
-  "messageBoard.search": {
-    hotkey: "/",
-    scope: "message-board",
-    meta: {
-      name: "Search messages",
-      description: "Search this board and its replies.",
-      group: "Message Board",
     },
   },
   "messageBoard.nextRow": {
