@@ -206,21 +206,40 @@ def callback(code=None, state=None, **kwargs) -> None:
 	frappe.local.response.update({"type": "redirect", "location": path, "http_status_code": 303})
 
 
+def _unexpired(doc) -> bool:
+	return not doc.access_expires_at or doc.access_expires_at > time.time() + REFRESH_MARGIN
+
+
+def _saved_token(doc) -> str:
+	token = doc.get_password("access_token", raise_exception=False)
+	if not token:
+		raise GitHubError(RECONNECT)
+	return token
+
+
 def access_token() -> tuple[str, str]:
 	"""Call before any local writes. A refresh must survive a later failed review."""
 	app = _app()
 	doc = _credential()
 	if not doc or doc.client_id != app.client_id:
 		raise GitHubError(RECONNECT)
-	if not doc.access_expires_at or doc.access_expires_at > time.time() + REFRESH_MARGIN:
-		token = doc.get_password("access_token", raise_exception=False)
-		if not token:
-			raise GitHubError(RECONNECT)
-		return token, doc.github_id
+	if _unexpired(doc):
+		return _saved_token(doc), doc.github_id
 
 	# A refresh token works once. A concurrent rotation/disconnect can be newer
 	# than this transaction's snapshot (including its encrypted password rows).
 	if frappe.db.get_value(CREDENTIAL, doc.name, "modified", for_update=True) != doc.modified:
+		# Usually a page's parallel request, which has just refreshed it. Nothing
+		# is written yet, so start a new snapshot and use that token.
+		frappe.db.rollback()
+		renewed = _credential()
+		if (
+			renewed
+			and renewed.client_id == app.client_id
+			and renewed.github_id == doc.github_id
+			and _unexpired(renewed)
+		):
+			return _saved_token(renewed), renewed.github_id
 		raise GitHubError("Your GitHub connection changed. Try again.")
 	refresh = doc.get_password("refresh_token", raise_exception=False)
 	if not refresh or doc.refresh_expires_at <= time.time():

@@ -434,6 +434,13 @@ def add_marker(markdown: str | None, marker: str) -> str:
 # Inbound: Markdown → editor HTML.
 
 
+def readable_html(markdown: str | None) -> str:
+	"""Markdown as sanitized HTML that is only shown, never saved or sent back, so what it
+	could not carry isn't worked out."""
+	html = _render(markdown or "", [])
+	return sanitize_html(html, always_sanitize=True).strip() if html else ""
+
+
 def _render(markdown: str, dropped: list[LossCode]) -> str:
 	# The unsanitized editor HTML for a body; html_to_markdown's check uses it
 	# too, so both directions agree on what Markdown means.

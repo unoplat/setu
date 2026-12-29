@@ -30,6 +30,7 @@ from githubkit import (
 	BaseAuthStrategy,
 	GitHub,
 	Response,
+	TokenAuthStrategy,
 	UnauthAuthStrategy,
 )
 from githubkit.cache import MemCacheStrategy
@@ -221,11 +222,49 @@ def installation_query[M: pydantic.BaseModel](
 		raise GitHubError(INVALID) from None
 
 
-def graphql_request(
-	github: GitHub[AppInstallationAuthStrategy], query: str, variables: dict[str, JSONValue]
+def user_query[M: pydantic.BaseModel](
+	github: GitHub[TokenAuthStrategy],
+	query: str,
+	variables: dict[str, JSONValue],
+	model: type[M],
+	*,
+	optional: frozenset[str] = frozenset(),
+) -> tuple[M, set[str]]:
+	"""A GraphQL read with a user's own token, its ``data`` validated as ``model``.
+
+	GitHub answers a field this user or the App may not read with null and an error naming
+	it. That is accepted for the ``optional`` fields only, and the ones it withheld are
+	returned beside the data."""
+	response = send(
+		None,
+		False,
+		partial(graphql_request, github, query, variables, optional),
+		retry_unauthorized=False,
+	)
+	reply = parsed(response)
+	try:
+		data = model.model_validate(reply.data)
+	except pydantic.ValidationError:
+		raise GitHubError(INVALID) from None
+	return data, {field for field in withheld_fields(reply, optional) if field}
+
+
+def withheld_fields(reply: GraphQLResponse, optional: frozenset[str]) -> set[str | None]:
+	"""The ``optional`` field each error is about; None for an error about anything else."""
+	return {
+		next((step for step in error.path or [] if isinstance(step, str) and step in optional), None)
+		for error in reply.errors or []
+	}
+
+
+def graphql_request[A: BaseAuthStrategy](
+	github: GitHub[A],
+	query: str,
+	variables: dict[str, JSONValue],
+	optional: frozenset[str] = frozenset(),
 ) -> Response[GraphQLResponse]:
 	"""POST the query or mutation. GitHub reports GraphQL errors with status 200, so they are
-	raised here, inside ``send``, for it to map."""
+	raised here, inside ``send``, for it to map. Errors about ``optional`` fields are not."""
 	response = github.request(
 		"POST",
 		GRAPHQL_PATH,
@@ -236,6 +275,9 @@ def graphql_request(
 		github.graphql.parse_graphql_response(response)
 	except pydantic.ValidationError:
 		raise GitHubError(INVALID) from None
+	except GraphQLFailed as exc:
+		if not exc.response.data or None in withheld_fields(exc.response, optional):
+			raise
 	return response
 
 
