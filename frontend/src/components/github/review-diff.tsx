@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import type { Draft, Review } from "./pull-review"
+import type { Draft, Review } from "@/lib/pulls"
 import { parseFile, ReplyContext } from "./review-lines"
 
 type FileChange = Review["files"][number]

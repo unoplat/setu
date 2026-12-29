@@ -27,6 +27,7 @@ export type CommandScope =
   | "link-comment"
   | "project"
   | "message-board"
+  | "pull-requests"
   | "create-message"
   | "message"
   | "message-comment"
@@ -57,6 +58,7 @@ export const SCOPES: Record<CommandScope, { label: string; modal: boolean }> = {
   "link-comment": { label: "Link comment box", modal: false },
   project: { label: "Project", modal: false },
   "message-board": { label: "Message Board", modal: false },
+  "pull-requests": { label: "Pull requests", modal: false },
   "create-message": { label: "New message panel", modal: true },
   message: { label: "Message", modal: false },
   "message-comment": { label: "Message reply box", modal: false },
@@ -88,6 +90,7 @@ export type CommandGroup =
   | "Add link"
   | "Link"
   | "Message Board"
+  | "Pull requests"
   | "New message"
   | "Message"
   | "Create task"
@@ -107,6 +110,7 @@ export const COMMAND_GROUPS: readonly CommandGroup[] = [
   "Add link",
   "Link",
   "Message Board",
+  "Pull requests",
   "New message",
   "Message",
   "Create task",
@@ -487,6 +491,17 @@ const declarations = {
       inPalette: true,
     },
   },
+  "nav.pullRequests": {
+    hotkey: ["G", "R"],
+    scope: "project",
+    meta: {
+      name: "Go to Pull requests",
+      description: "Open this project’s GitHub pull requests.",
+      group: "Navigation",
+      inPalette: true,
+      keywords: ["github", "pr", "review"],
+    },
+  },
   "messageBoard.new": {
     hotkey: "C",
     scope: "message-board",
@@ -549,6 +564,42 @@ const declarations = {
       name: "Toggle unread",
       description: "Mark the focused message read or unread.",
       group: "Message Board",
+    },
+  },
+  "pulls.nextRow": {
+    hotkey: "J",
+    scope: "pull-requests",
+    meta: {
+      name: "Next pull request",
+      description: "Move to the next pull request in the list.",
+      group: "Pull requests",
+    },
+  },
+  "pulls.nextRowArrow": {
+    hotkey: "ArrowDown",
+    scope: "pull-requests",
+    meta: {
+      name: "Next pull request (alternate)",
+      description: "Move to the next pull request in the list.",
+      group: "Pull requests",
+    },
+  },
+  "pulls.prevRow": {
+    hotkey: "K",
+    scope: "pull-requests",
+    meta: {
+      name: "Previous pull request",
+      description: "Move to the previous pull request in the list.",
+      group: "Pull requests",
+    },
+  },
+  "pulls.prevRowArrow": {
+    hotkey: "ArrowUp",
+    scope: "pull-requests",
+    meta: {
+      name: "Previous pull request (alternate)",
+      description: "Move to the previous pull request in the list.",
+      group: "Pull requests",
     },
   },
   "messageBoard.togglePin": {

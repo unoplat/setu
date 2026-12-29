@@ -3,11 +3,24 @@ import {
   format,
   formatDistanceToNowStrict,
 } from "date-fns"
-import { AtSignIcon, ExternalLinkIcon, GlobeIcon, LockIcon } from "lucide-react"
+import {
+  AtSignIcon,
+  CheckIcon,
+  CircleAlertIcon,
+  ExternalLinkIcon,
+  GlobeIcon,
+  Loader2Icon,
+  LockIcon,
+} from "lucide-react"
 
 import { StatusBadge } from "@/components/app-ui/status-badge"
-import { parseFrappeDateTime, visibilityLabel } from "@/lib/github"
+import {
+  parseFrappeDateTime,
+  visibilityLabel,
+  type TaskPull,
+} from "@/lib/github"
 import { cn } from "@/lib/utils"
+import { PULL_STATES } from "./pull-states"
 
 // The pieces every GitHub screen repeats: where something goes, who can
 // read it there, and when it last happened.
@@ -68,6 +81,80 @@ export function VisibilityBadge({
       )}
       {visibilityLabel(isPrivate)}
     </StatusBadge>
+  )
+}
+
+export function PullStateIcon({
+  state,
+  className,
+}: {
+  state: TaskPull["state"]
+  className?: string
+}) {
+  const { icon: Icon, tone } = PULL_STATES[state]
+  return (
+    <Icon
+      aria-hidden="true"
+      className={cn("size-4 shrink-0", tone, className)}
+    />
+  )
+}
+
+const CHECKS = {
+  success: { label: "Checks passed", icon: CheckIcon, tone: "text-success" },
+  failure: {
+    label: "Checks failed",
+    icon: CircleAlertIcon,
+    tone: "text-destructive",
+  },
+  pending: {
+    label: "Checks running",
+    icon: Loader2Icon,
+    tone: "text-muted-foreground",
+  },
+}
+
+/** GitHub's combined verdict on a pull request's head; nothing without checks. */
+export function PullChecks({
+  checks,
+  className,
+}: {
+  checks: TaskPull["checks"]
+  className?: string
+}) {
+  if (!checks) return null
+  const { label, icon: Icon, tone } = CHECKS[checks]
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1 text-xs", tone, className)}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          "size-3 shrink-0",
+          checks === "pending" && "animate-spin"
+        )}
+      />
+      {label}
+    </span>
+  )
+}
+
+/** Lines added and removed. */
+export function DiffCounts({
+  additions,
+  deletions,
+  className,
+}: {
+  additions: number
+  deletions: number
+  className?: string
+}) {
+  return (
+    <span className={cn("flex shrink-0 gap-2 font-mono text-xs", className)}>
+      <span className="text-success">+{additions}</span>
+      <span className="text-destructive">−{deletions}</span>
+    </span>
   )
 }
 

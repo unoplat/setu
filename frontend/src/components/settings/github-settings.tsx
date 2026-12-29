@@ -1,11 +1,6 @@
 import * as React from "react"
 import { Combobox } from "@base-ui/react/combobox"
-import {
-  ExternalLinkIcon,
-  GitBranchIcon,
-  RefreshCwIcon,
-  SearchIcon,
-} from "lucide-react"
+import { ExternalLinkIcon, GitBranchIcon, RefreshCwIcon } from "lucide-react"
 
 import {
   AlertDialog,
@@ -16,14 +11,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { PageSearch } from "@/components/app-ui/page-search"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "@/components/ui/input-group"
+import { InputGroupText } from "@/components/ui/input-group"
 import { useServerAction } from "@/hooks/use-server-action"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { frappeErrorMessage } from "@/lib/frappe-error"
@@ -127,28 +118,21 @@ function RepositoryAccessList({
 
   return (
     <div className="grid gap-2">
-      <InputGroup>
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
-          type="search"
-          placeholder="Search repositories"
-          aria-label="Search accessible repositories"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+      <PageSearch
+        label="Search accessible repositories"
+        placeholder="Search repositories"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={query}
+        onValueChange={setQuery}
+      >
         {trimmed ? (
-          <InputGroupAddon align="inline-end">
-            <InputGroupText aria-live="polite">
-              {matches.length} of {repositories.length}
-            </InputGroupText>
-          </InputGroupAddon>
+          <InputGroupText aria-live="polite">
+            {matches.length} of {repositories.length}
+          </InputGroupText>
         ) : null}
-      </InputGroup>
+      </PageSearch>
       {matches.length ? (
         <ul className="max-h-64 divide-y overflow-y-auto rounded-xl border">
           {matches.map((repository) => (

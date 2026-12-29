@@ -1,5 +1,6 @@
 import {
   FlagIcon,
+  GitPullRequestIcon,
   LayoutGridIcon,
   LinkIcon,
   MessageSquareTextIcon,
@@ -19,6 +20,7 @@ export interface ProjectSection {
     | "/projects/$name"
     | "/projects/$name/milestones"
     | "/projects/$name/modules"
+    | "/projects/$name/pulls"
     | "/projects/$name/links"
     | "/projects/$name/messages"
     | "/projects/$name/settings"
@@ -27,6 +29,8 @@ export interface ProjectSection {
   exact?: boolean
   /** A record page under another path that still belongs to the section. */
   detail?: "/projects/$name/tasks/$task"
+  /** Listed only while the project has a GitHub repository. */
+  requiresGitHub?: boolean
 }
 
 export const PROJECT_SECTIONS: readonly ProjectSection[] = [
@@ -46,6 +50,12 @@ export const PROJECT_SECTIONS: readonly ProjectSection[] = [
     title: "Modules",
     to: "/projects/$name/modules",
     icon: <LayoutGridIcon />,
+  },
+  {
+    title: "Pull requests",
+    to: "/projects/$name/pulls",
+    icon: <GitPullRequestIcon />,
+    requiresGitHub: true,
   },
   {
     title: "Links",

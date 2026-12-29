@@ -21,7 +21,7 @@ import { useInboxCounts } from "@/lib/inbox"
 
 /**
  * The phone's tab bar: Home, My tasks, My todos, Inbox and Search, under every
- * shell screen below `md` except a task's page (its comment box takes the
+ * shell screen below `md` except a record's page (its own actions take the
  * bottom edge). On wider screens the sidebar does this job.
  *
  * - Hidden with CSS, not useIsMobile(), so it is there from the first paint.
@@ -41,6 +41,7 @@ export function MobileTabBar() {
   if (
     matchRoute({ to: "/projects/$name/tasks/$task" }) ||
     matchRoute({ to: "/projects/$name/messages/$message" }) ||
+    matchRoute({ to: "/projects/$name/pulls/$number" }) ||
     matchRoute({ to: "/todos/$todo" })
   ) {
     return null

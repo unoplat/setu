@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet } from "@tanstack/react-router"
+import { createFileRoute, Outlet, useMatchRoute } from "@tanstack/react-router"
 
 import { CreateProjectDialog } from "@/components/create-project/create-project-dialog"
 import { EnvisionSidebar } from "@/components/envision-sidebar"
@@ -10,6 +10,8 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { ViewDialogs } from "@/components/views/view-dialogs"
 import { WhatsNewDialog } from "@/components/whats-new/whats-new-dialog"
+import { useInboxLive } from "@/lib/inbox"
+import { useMembershipEvents } from "@/lib/members"
 
 // Pathless layout: the Envision app shell (sidebar + content area) shared by
 // every product screen. Adds no URL segment. Also hosts the app-wide
@@ -20,10 +22,19 @@ export const Route = createFileRoute("/_authenticated/_shell")({
 })
 
 function ShellLayout() {
+  // Every page keeps the unread badges live.
+  useInboxLive()
+  // Added to or removed from a project: the list and the open project follow.
+  useMembershipEvents()
+  // Reviewing a diff takes the whole width (Paper: PR · 10–12); the page's own
+  // header leads back to the project.
+  const fullWidth = Boolean(
+    useMatchRoute()({ to: "/projects/$name/pulls/$number" })
+  )
   return (
     <SidebarProvider>
       <GlobalCommands />
-      <EnvisionSidebar />
+      {fullWidth ? null : <EnvisionSidebar />}
       {/* min-w-0: without it the inset cannot shrink below its w-full, so
           wide content (the Kanban rows) pushes the page sideways under the
           fixed sidebar instead of scrolling inside its own scroller. */}
