@@ -299,7 +299,7 @@ export default function ReviewWorkspace({
         </>
       )}
       <footer className="shrink-0 border-t bg-card pb-safe-bottom md:hidden">
-        <div className="flex min-h-15 items-center gap-2 px-4 py-2">
+        <div className="flex min-h-15 flex-wrap items-center gap-2 px-4 py-2">
           {files.length > 1 && (
             <Button
               size="touch"

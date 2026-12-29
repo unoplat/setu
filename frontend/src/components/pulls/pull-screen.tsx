@@ -116,8 +116,10 @@ function TopBar({
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator className="max-md:hidden" />
-          <BreadcrumbItem>
-            <BreadcrumbLink render={list}>Pull requests</BreadcrumbLink>
+          <BreadcrumbItem className="min-w-0">
+            <BreadcrumbLink className="truncate" render={list}>
+              Pull requests
+            </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
@@ -271,10 +273,7 @@ function PullHeader({
     <>
       <div className="flex shrink-0 items-center gap-6 px-4 pt-4 md:px-6 md:pt-5">
         <div className="min-w-0 flex-1">
-          <h1
-            className="line-clamp-2 text-lg/6 font-semibold wrap-anywhere md:text-2xl"
-            title={pull.title}
-          >
+          <h1 className="text-lg/6 font-semibold wrap-anywhere md:text-2xl">
             {pull.title}{" "}
             <span className="font-normal text-muted-foreground">
               #{pull.number}
@@ -299,7 +298,9 @@ function PullHeader({
               {pull.head}
             </code>
             {pull.conflicts ? (
-              <span className="text-warning">Conflicts with {pull.base}</span>
+              <span className="wrap-anywhere text-warning">
+                Conflicts with {pull.base}
+              </span>
             ) : null}
             <PullChecks checks={pull.checks} className="md:hidden" />
             <DiffCounts
@@ -320,7 +321,11 @@ function PullHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-4 border-b px-4 pt-3 md:px-6">
-        <TabsList ref={tabList} variant="line" className="-ms-3 h-10! p-0">
+        <TabsList
+          ref={tabList}
+          variant="line"
+          className="-ms-3 h-10! min-w-0 justify-start overflow-x-auto p-0"
+        >
           <PageTab value="summary">Summary</PageTab>
           <PageTab value="timeline">Timeline</PageTab>
           <PageTab value="files">

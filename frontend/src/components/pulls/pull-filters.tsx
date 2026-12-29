@@ -82,7 +82,7 @@ function FilterSheet(props: PullFiltersProps) {
       </SheetTrigger>
       <SheetContent
         side="bottom"
-        className="rounded-t-3xl p-5 pb-safe-bottom"
+        className="max-h-dvh overflow-y-auto rounded-t-3xl p-5 pb-safe-bottom"
         showCloseButton={false}
       >
         <div className="flex items-center justify-between">

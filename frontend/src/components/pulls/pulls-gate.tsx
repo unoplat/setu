@@ -160,11 +160,13 @@ export function PullsMessage({
         <PageEmptyIcon>
           <GitPullRequestIcon />
         </PageEmptyIcon>
-        <PageEmptyTitle role="heading" aria-level={1}>
+        <PageEmptyTitle role="heading" aria-level={1} className="wrap-anywhere">
           {title}
         </PageEmptyTitle>
         {description ? (
-          <PageEmptyDescription>{description}</PageEmptyDescription>
+          <PageEmptyDescription className="wrap-anywhere">
+            {description}
+          </PageEmptyDescription>
         ) : null}
       </PageEmptyHeader>
       {children ? <PageEmptyActions>{children}</PageEmptyActions> : null}

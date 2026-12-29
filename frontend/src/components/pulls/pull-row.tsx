@@ -49,14 +49,18 @@ export function PullRow({
                 #{pull.number}
               </span>
             </Link>
-            <span className="flex shrink-0 gap-1.5 max-xl:hidden">
+            <span className="flex max-w-1/2 shrink-0 items-center gap-1.5 max-xl:hidden">
               {pull.labels.slice(0, SHOWN_LABELS).map((label) => (
-                <Badge key={label} variant="secondary" className="max-w-40">
+                <Badge
+                  key={label}
+                  variant="secondary"
+                  className="max-w-40 shrink"
+                >
                   <span className="truncate">{label}</span>
                 </Badge>
               ))}
               {moreLabels > 0 ? (
-                <span className="text-xs text-muted-foreground">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   +{moreLabels}
                 </span>
               ) : null}
@@ -64,18 +68,16 @@ export function PullRow({
           </div>
           <div className="flex min-w-0 items-center gap-2 text-compact text-muted-foreground max-lg:hidden">
             <LoginAvatar login={pull.author} />
-            <span className="shrink-0">{pull.author}</span>
+            <span className="truncate">{pull.author}</span>
             <code className="truncate text-xs">{pull.head}</code>
             <ArrowRightIcon aria-label="into" className="size-3 shrink-0" />
-            <code className="max-w-40 shrink-0 truncate text-xs">
-              {pull.base}
-            </code>
+            <code className="max-w-40 truncate text-xs">{pull.base}</code>
           </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2 text-compact lg:gap-4">
+        <div className="flex min-w-0 items-center gap-2 text-compact max-lg:flex-wrap max-lg:gap-y-1 lg:gap-4">
           <span
             className={cn(
-              "shrink-0 truncate font-medium empty:hidden lg:w-44 lg:empty:block",
+              "max-w-full shrink-0 truncate font-medium empty:hidden lg:w-44 lg:empty:block",
               status && PULL_STATUSES[status].tone
             )}
           >

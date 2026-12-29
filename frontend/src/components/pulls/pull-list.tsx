@@ -44,7 +44,7 @@ export function PullListScreen(props: PullListProps) {
         section="Pull requests"
       >
         {repository && isRepositoryDetails(repository) ? (
-          <span className="max-md:hidden">
+          <span className="max-lg:hidden">
             <RepositoryLink
               fullName={repository.full_name}
               url={repository.html_url}

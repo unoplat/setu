@@ -114,8 +114,8 @@ function Rail({ project, pull }: { project: string; pull: PullDetail }) {
         {pull.labels.length ? (
           <div className="flex flex-wrap gap-1.5">
             {pull.labels.map((label) => (
-              <Badge key={label} variant="secondary">
-                {label}
+              <Badge key={label} variant="secondary" className="max-w-full">
+                <span className="truncate">{label}</span>
               </Badge>
             ))}
           </div>
