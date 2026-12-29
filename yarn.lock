@@ -352,65 +352,65 @@
     "@nodelib/fs.scandir" "2.1.5"
     fastq "^1.6.0"
 
-"@oven/bun-darwin-aarch64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-darwin-aarch64/-/bun-darwin-aarch64-1.4.2.tgz#0aef83ab4d4d0efcfeaec6e3c8be5a13a35cfd87"
-  integrity sha512-MXdZkP1featqxZ+/VTXWG1BVjM4OGBehVY2Q88EeUj/7L0UMeCGItmyPYTN+wxvlGJ6F66JEtzsw+GvQWewnag==
+"@oven/bun-darwin-aarch64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-darwin-aarch64/-/bun-darwin-aarch64-1.4.4.tgz#491d25046cf553ba0f0201c9d3758f42415e3018"
+  integrity sha512-zW/hxwc8sJAILGwB5eTC4i48ouGXf0V4lrxmEOk3JIE6JkYVW1TZh1E2pIempqsezgW1sckTIIDudFON8bJ2Mw==
 
-"@oven/bun-darwin-x64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-darwin-x64/-/bun-darwin-x64-1.4.2.tgz#016ee902edb9336ee0d55b988e51d9446b3f9cdd"
-  integrity sha512-gZTxZuLjkUhAWjTETu3tw0WhsEdNkJ64daj60ybhPf835a2yollV3yTkK9JozvzKPx4TRFzLSl8C+U525pxVbw==
+"@oven/bun-darwin-x64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-darwin-x64/-/bun-darwin-x64-1.4.4.tgz#cba02986e2a228dfabb528f81185503016e2f057"
+  integrity sha512-oKGcxLsvh4oHjAo28nPm8c/xN0o/OmGyj1IHYc94vprkWsW2hNg2keEZt5f40cI5Hvu4jDlSRTR0UNpv1UIAxw==
 
-"@oven/bun-freebsd-aarch64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-freebsd-aarch64/-/bun-freebsd-aarch64-1.4.2.tgz#bf1ef229a3964ac1b87658bc7598d3df8397bfa5"
-  integrity sha512-SMNItMw1Z8QeeQVKnw8jA7xQNkeXdP+OPgin4Wi/QTx/B8RHHLnuZfqmFy7NtVeT2NF0kKYppW4WWd2CCYZjhQ==
+"@oven/bun-freebsd-aarch64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-freebsd-aarch64/-/bun-freebsd-aarch64-1.4.4.tgz#86556d708e23f44664f2490be4263249a3ce2786"
+  integrity sha512-klvA9FlwLxZj3JYIOPQA4bbnHIC3uas8kBE4GaGGkeVgAQP/k8hAzYkOqkSaqHBDbxLrTyFEQArEAevJq6NJzg==
 
-"@oven/bun-freebsd-x64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-freebsd-x64/-/bun-freebsd-x64-1.4.2.tgz#0e029bccf910f7d099e4b459e79e6e6aa6ac2615"
-  integrity sha512-THbPKXhO54N0DpFRKZNDZpQ7dpbX0bWASuARckAUS9wRtFIHsiY+uULXJvxJGo2YD1YewvXQ4G8Fj7XT5oBCiw==
+"@oven/bun-freebsd-x64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-freebsd-x64/-/bun-freebsd-x64-1.4.4.tgz#ccc5fbd7ca7bbc7c8ce032061334878489ffc8db"
+  integrity sha512-sF1xS/scbyN94P2d0eTiarO6JHxrIvhZNT9hnWjQXW5nwKRtfuP+UYnIMNyvW1BQPcZFP/cvfLBNUIe1ea4zPA==
 
-"@oven/bun-linux-aarch64-android@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64-android/-/bun-linux-aarch64-android-1.4.2.tgz#52563a8a2a66c5c7816dfa915c866915c8e5adb1"
-  integrity sha512-3mZKO2rhsNgbAUtAHC1UKUlF2zTxFraDZT/Elv8wzyH0fJL9h+Iv3TgB9lO63w89PRn3eFe+NRA1bhVgikKNPQ==
+"@oven/bun-linux-aarch64-android@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64-android/-/bun-linux-aarch64-android-1.4.4.tgz#2b371f5e5bf039cbcfd337b9267e610f7aeb4b7d"
+  integrity sha512-5lvn3at5vRC0GxvmiqEiV2/e23tnRi0q5pzR40yfDvDA3OW7PSkt4chF1nA9vnAJhro4/l+ol1FmNP6D3cf/oA==
 
-"@oven/bun-linux-aarch64-musl@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64-musl/-/bun-linux-aarch64-musl-1.4.2.tgz#1f2116082cc8d58d76de3536a2b0b6d73a413521"
-  integrity sha512-+Sm6y+lSiSFBOtXmnekp5Q6n1tUKlyv71FCPWBc61Cgb14T5eBs8SN/nh4MUCOKzONkI3O+as3MGUgikS4aCBQ==
+"@oven/bun-linux-aarch64-musl@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64-musl/-/bun-linux-aarch64-musl-1.4.4.tgz#70a06770afa1db0477bed9ba252cb474ae9e0726"
+  integrity sha512-QFd0P+mHJxbZFbUla4MgiE5OwxysHaUIYxL2pPNkpWtaI7v4ShOpr8OhBmsuyB0xn5rv/ZJnPsj2y8+bB9+g/A==
 
-"@oven/bun-linux-aarch64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64/-/bun-linux-aarch64-1.4.2.tgz#dfb01e09070b170cdb71d0225f9c45fac2ad73e3"
-  integrity sha512-3BBP9ovJ2RGHFH6Ae1CAtxNtG1+YY6GD6rmYbsUosoAk9+OEl6zeDQ/k4fBkc6dYOJCtWnx8hUxzNzQATSmvYQ==
+"@oven/bun-linux-aarch64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-aarch64/-/bun-linux-aarch64-1.4.4.tgz#a7c748c9c4430d1b11b81fd3846e00d9f50b6d06"
+  integrity sha512-ZTVtpf9zmHSBVPX1sBwe5agGb/rN34yPGg/Hby8e2Ax2uCUA2URZKlZH7qLntK7qaFJCMXh9v0GWNYN2zINz1w==
 
-"@oven/bun-linux-x64-android@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64-android/-/bun-linux-x64-android-1.4.2.tgz#afd127a97482d23a73c277f880fae49fc7838547"
-  integrity sha512-6HC5tzcC79113n2IHCTJMWv+HsQImv4ZFEK2XpYLxY6HbT8tM4cUM2Zv1bHZBQsS3jv/zYBamDJ1UX7If0d5tw==
+"@oven/bun-linux-x64-android@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64-android/-/bun-linux-x64-android-1.4.4.tgz#a2ba8311e89da3809762fcd397492e7486a4aae0"
+  integrity sha512-3dMicj9C1DhaIfDkwt/9GtpU0W+q+GazbG9OIlEyL3Q1BBEz2e6ZRz/JiO8D/ECC0caXAqvnpFudehcLlgIwWQ==
 
-"@oven/bun-linux-x64-musl@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64-musl/-/bun-linux-x64-musl-1.4.2.tgz#f7c4fe1b74137b0527fcbae1195be955a48764e8"
-  integrity sha512-vVTKUg1bnPhRP/Hp73jIVoFh2vPFNYEqYX0ERKfZBOQEEHitNAeukZzzuUDZS0SoDCIpuWUGSpd/CDMbjdR+Uw==
+"@oven/bun-linux-x64-musl@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64-musl/-/bun-linux-x64-musl-1.4.4.tgz#6b13cc1a7141d223b3c96c977d35e30ffcab9217"
+  integrity sha512-lEEjNOJJrbGZu2NVcPI4uXdILcpspezWkA8R/Jr0RCGhM6zQd0Y7JBIIKNAmbX59EeWpeEz7Q78iLbpcAUypUA==
 
-"@oven/bun-linux-x64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64/-/bun-linux-x64-1.4.2.tgz#d1dfbee8a003d6d202c86bfd6c0d728474ad10a8"
-  integrity sha512-9/E/UXOTpSo3YsV5g+FhtTd/qTpiWoKuxS12cqtuYA1ssu9fRAoPQnipFgGyck3tWO63iUdxBiygq+kELFawng==
+"@oven/bun-linux-x64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-linux-x64/-/bun-linux-x64-1.4.4.tgz#9ffc89c427ea37043589bdfe2d5999b01cb2eee2"
+  integrity sha512-CHbbkmHVM28T1GFq+6GL4Ao4ujwwYwj1CxFFwEFzLanPfNsId9AhbIP0Q4reWuWBkGimUkoQygrK7Rgjtj3vog==
 
-"@oven/bun-windows-aarch64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-windows-aarch64/-/bun-windows-aarch64-1.4.2.tgz#6d2186fd8787192a904a7a5a2db8d70820e8d3c4"
-  integrity sha512-8EJ1ST7339WJE3poPW5nBgVW/lWf9HBz4W27ZUNhburKmcBLOByPyE6DP9fHD8FQGm5c+ilUN2hX1mrW0jxq9Q==
+"@oven/bun-windows-aarch64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-windows-aarch64/-/bun-windows-aarch64-1.4.4.tgz#47380b797529dc2b61e69d26118e7217bd985063"
+  integrity sha512-n0ep5ZRPCZY1+dqFJpnnRUZB1wy4GYU6At8RF+pyzySCLjkN9R4rFh2PtBHAgF/lg1vOl3/CeER3pDM+p40ATA==
 
-"@oven/bun-windows-x64@1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@oven/bun-windows-x64/-/bun-windows-x64-1.4.2.tgz#f5ede9405ed8df5d0eee62dfb41de316e75119b9"
-  integrity sha512-+bN6OuVld/9diT/RLSXSW7JE6CvNE3gL9XsAEjULi1nUsXd6DNO6GuA9jNdNb3r8PdJFnYHr5aypNV1Oj3Rd9g==
+"@oven/bun-windows-x64@1.4.4":
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/@oven/bun-windows-x64/-/bun-windows-x64-1.4.4.tgz#d4115ddb6e728e433857537621698ee93ad4adb0"
+  integrity sha512-a3LNctBVO8PjePsFZfwDleF2JXYf2BfQ1u/PLRnBDLnC2Riml+4+LgJpKj4xRGhB92KweGyQI5PXaTkP9qypMQ==
 
 "@sec-ant/readable-stream@^0.4.1":
   version "0.4.1"
@@ -550,23 +550,23 @@ browserslist@^4.24.0, browserslist@^4.26.2:
     node-releases "^2.0.54"
     update-browserslist-db "^1.3.2"
 
-bun@1.4.2:
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/bun/-/bun-1.4.2.tgz#79e72a583198bc3cdabe569c8aa83d9f014d6f3d"
-  integrity sha512-TrSXo6HJfIEaczpb3kjX82I2pL47vK1QUNmHRCUdz9IzaOwa9lzOXSWwu2l18YHE3sNfGRapVLd4nNm+22vVVA==
+bun@1.4.4:
+  version "1.4.4"
+  resolved "https://registry.yarnpkg.com/bun/-/bun-1.4.4.tgz#95feb657108802a3fe5d5bc117443b7692ff233f"
+  integrity sha512-hj0ASdG6PNjLZGFAXktWb3Uaj/dcv/1wCsIttoEXADNIQBsGjTr+5uLKYbrDkuc7NT0Tkj4yPIqJI2jDxXdvVg==
   optionalDependencies:
-    "@oven/bun-darwin-aarch64" "1.4.2"
-    "@oven/bun-darwin-x64" "1.4.2"
-    "@oven/bun-freebsd-aarch64" "1.4.2"
-    "@oven/bun-freebsd-x64" "1.4.2"
-    "@oven/bun-linux-aarch64" "1.4.2"
-    "@oven/bun-linux-aarch64-android" "1.4.2"
-    "@oven/bun-linux-aarch64-musl" "1.4.2"
-    "@oven/bun-linux-x64" "1.4.2"
-    "@oven/bun-linux-x64-android" "1.4.2"
-    "@oven/bun-linux-x64-musl" "1.4.2"
-    "@oven/bun-windows-aarch64" "1.4.2"
-    "@oven/bun-windows-x64" "1.4.2"
+    "@oven/bun-darwin-aarch64" "1.4.4"
+    "@oven/bun-darwin-x64" "1.4.4"
+    "@oven/bun-freebsd-aarch64" "1.4.4"
+    "@oven/bun-freebsd-x64" "1.4.4"
+    "@oven/bun-linux-aarch64" "1.4.4"
+    "@oven/bun-linux-aarch64-android" "1.4.4"
+    "@oven/bun-linux-aarch64-musl" "1.4.4"
+    "@oven/bun-linux-x64" "1.4.4"
+    "@oven/bun-linux-x64-android" "1.4.4"
+    "@oven/bun-linux-x64-musl" "1.4.4"
+    "@oven/bun-windows-aarch64" "1.4.4"
+    "@oven/bun-windows-x64" "1.4.4"
 
 bundle-name@^4.1.0:
   version "4.1.0"
