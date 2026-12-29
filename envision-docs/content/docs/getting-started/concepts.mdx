@@ -39,10 +39,11 @@ A subtask is a full task under another task, with its own owner, dates, and opti
 
 ## Statuses
 
-Each status has a board column. Envision shortens ERPNext's Task status names and adds **Blocked**:
+Each status has a board column. Envision shortens ERPNext's Task status names and adds **Backlog** and **Blocked**:
 
 | Board column | ERPNext status |
 | --- | --- |
+| **Backlog** <Since dev /> | Backlog (added by Envision) |
 | **Todo** | Open (and Overdue) |
 | **In Progress** | Working |
 | **Review** | Pending Review |
@@ -50,7 +51,7 @@ Each status has a board column. Envision shortens ERPNext's Task status names an
 | **Done** | Completed |
 | **Cancelled** | Cancelled |
 
-Daily, ERPNext marks late **Todo** tasks as Overdue, which Envision keeps in **Todo**. **In Progress**, **Review**, and **Blocked** tasks keep their status and show as late from their due date.
+Daily, ERPNext marks late **Todo** tasks as Overdue, which Envision keeps in **Todo**. **Backlog**, **In Progress**, **Review**, and **Blocked** tasks keep their status and show as late from their due date.
 
 See [Troubleshooting](/docs/help/troubleshooting#a-task-moved-back-to-todo-and-says-overdue).
 

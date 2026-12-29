@@ -66,7 +66,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 
 ### Kanban Board
 
-- Status columns with column actions. Neither column headers nor the Module sections within them show Task counts. Each column represents the Task's Status; the Board shows Todo, In Progress, Review, Blocked, Done, and Cancelled.
+- Status columns with column actions. Neither column headers nor the Module sections within them show Task counts. Each column represents the Task's Status; the Board shows Backlog, Todo, In Progress, Review, Blocked, Done, and Cancelled.
 - Task Cards can be opened by click or Enter and moved between columns by dragging.
 - Cancelling a Task moves it to the Cancelled column. Cancelled Tasks do not count as completed work or Milestone progress, and cancelling a linked Task closes its GitHub Issue as not planned.
 - Tasks can be added from every Board column except Cancelled.

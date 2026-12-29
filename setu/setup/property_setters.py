@@ -19,12 +19,14 @@ ENVISION_DOCTYPE_PROPERTIES = [
 	("Project", "max_attachments", "0", "Int"),
 ]
 
-# ERPNext's Task statuses plus Envision's Blocked (CONTEXT.md, Status), placed
-# with the other open statuses. setu.api.task.EnvisionTask keeps the daily
-# overdue job from overwriting it, and uninstalling turns it back into Open.
+# ERPNext's Task statuses plus Envision's Backlog and Blocked (CONTEXT.md, Status),
+# placed with the other open statuses. Open stays first: a Select without a
+# default starts on its first option. setu.api.task.EnvisionTask keeps the daily
+# overdue job from overwriting them, and uninstalling turns them back into Open.
 TASK_STATUSES = "\n".join(
 	[
 		"Open",
+		"Backlog",
 		"Working",
 		"Pending Review",
 		"Blocked",

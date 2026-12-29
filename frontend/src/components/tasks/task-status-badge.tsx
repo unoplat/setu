@@ -1,5 +1,6 @@
 import {
   CircleCheckIcon,
+  CircleDashedIcon,
   CircleDotIcon,
   CircleIcon,
   CircleSlashIcon,
@@ -44,6 +45,7 @@ const STATUS_ICONS: Record<
   BoardColumnId,
   { Icon: ComponentType<StatusIconProps>; className: string }
 > = {
+  backlog: { Icon: CircleDashedIcon, className: "text-muted-foreground" },
   todo: { Icon: CircleIcon, className: "text-muted-foreground" },
   "in-progress": { Icon: InProgressIcon, className: "text-sidebar-primary" },
   review: { Icon: CircleDotIcon, className: "text-sidebar-primary" },

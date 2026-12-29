@@ -753,7 +753,7 @@ def description_html(issue: IssueData) -> convert.HtmlResult:
 
 def write_status(task: Document, issue: IssueData) -> bool:
 	"""The status GitHub's state maps to. A Task the state already describes stays as it
-	is: an open Issue says nothing about In Progress or Blocked."""
+	is: an open Issue says nothing about Backlog, In Progress or Blocked."""
 	status = task_status(issue)
 	if issues.state_patch(task.status) == issues.state_patch(status):
 		return False

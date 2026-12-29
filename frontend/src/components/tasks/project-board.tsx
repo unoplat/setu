@@ -36,6 +36,7 @@ import {
   boardStatus,
   BOARD_COLUMNS,
   BOARD_PALETTE,
+  MOBILE_START_COLUMN,
   columnCreateStatus,
   columnStatus,
   projectTasksKey,
@@ -282,6 +283,7 @@ export function ProjectBoard({
             onColumnAdd={onColumnAdd}
             onItemClick={onItemClick}
             layout="rows"
+            mobileStartColumnId={MOBILE_START_COLUMN}
             onSwimlaneAdd={onSwimlaneAdd}
             renderDragPreview={renderDragPreview}
             // A moved Task goes first in its new cell (applyTaskMove).

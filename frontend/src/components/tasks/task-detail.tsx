@@ -129,8 +129,8 @@ export function TaskKind({
 
 /**
  * "Overdue" beside the Status of a Task past its due date and not done. A
- * Todo Task's status becomes Overdue (shown as Todo); one In Progress, in
- * Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
+ * Todo Task's status becomes Overdue (shown as Todo); one in Backlog, In
+ * Progress, in Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
  */
 export function OverdueNote({
   status,

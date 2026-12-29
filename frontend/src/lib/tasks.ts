@@ -186,12 +186,20 @@ export function useRelatedTasks(project: string, link: TaskLink) {
 /**
  * The Board's columns, in Paper order (02 — Empty Mobile App Board), with
  * Cancelled after Done. Each one presents ERPNext Task Statuses under
- * Envision's names (CONTEXT.md, Status); Blocked is the one Envision adds
- * (setu/setup/property_setters.py). `status` is the Status a Task moved or
+ * Envision's names (CONTEXT.md, Status); Backlog and Blocked are the ones Envision
+ * adds (setu/setup/property_setters.py). `status` is the Status a Task moved or
  * created there gets; `canCreate` is false for Cancelled, which has no "+":
  * work is cancelled, not created cancelled (setu.api.task.CREATE_STATUSES).
  */
 export const BOARD_COLUMNS = [
+  {
+    id: "backlog",
+    title: "Backlog",
+    color: "backlog",
+    statuses: ["Backlog"],
+    status: "Backlog",
+    canCreate: true,
+  },
   {
     id: "todo",
     title: "Todo",
@@ -245,6 +253,9 @@ export const BOARD_COLUMNS = [
 type BoardColumn = (typeof BOARD_COLUMNS)[number]
 
 export type BoardColumnId = BoardColumn["id"]
+
+/** The column a phone Board opens on: Todo, with Backlog a swipe before it. */
+export const MOBILE_START_COLUMN: BoardColumnId = "todo"
 
 /** The Statuses a Task can be moved to (setu.api.task.BOARD_STATUSES). */
 export type BoardStatus = BoardColumn["status"]
@@ -511,6 +522,7 @@ export const TASKS_KEYS = queryKeys.tasks.all
 
 /** Column accents from the Paper board's left borders and status markers. */
 export const BOARD_PALETTE: KanbanPaletteSwatch[] = [
+  { id: "backlog", label: "Backlog", cssVar: "--muted-foreground" },
   { id: "todo", label: "Todo", cssVar: "--muted-foreground" },
   { id: "in-progress", label: "In Progress", cssVar: "--primary" },
   { id: "review", label: "Review", cssVar: "--chart-3" },
@@ -551,7 +563,7 @@ export const TASK_CARD_RENDERER_ID = "task-card"
 /**
  * Whether a Task is late: past its due date and not Completed or Cancelled.
  * Read from the due date, not only ERPNext's Overdue status, because Envision
- * keeps a Task that is In Progress, in Review or Blocked in its column past
+ * keeps a Task that is in Backlog, In Progress, in Review or Blocked in its column past
  * its due date (setu.api.task.EnvisionTask.update_status); only a Todo Task
  * becomes Overdue.
  */
