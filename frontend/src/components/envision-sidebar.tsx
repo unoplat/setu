@@ -28,11 +28,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useFeedbackStatus } from "@/lib/feedback"
-import { useInboxCounts, useInboxLive } from "@/lib/inbox"
+import { useInboxCounts } from "@/lib/inbox"
 import { EnvisionLogo } from "@/components/envision-logo"
 import { useAccess } from "@/lib/access"
 import { useCurrentUser } from "@/lib/auth"
-import { useMembershipEvents } from "@/lib/members"
 import { useProjects } from "@/lib/projects"
 import { useOpenTodoCount } from "@/lib/todos"
 
@@ -153,10 +152,6 @@ export function EnvisionSidebar({
   const feedbackAvailable = Boolean(
     feedbackStatus?.message.connected || feedbackStatus?.message.can_manage
   )
-  // Mounted on every page, so the badge stays live wherever the user is.
-  useInboxLive()
-  // Added to or removed from a project: the list and the open project follow.
-  useMembershipEvents()
   const { isMobile, setOpenMobile } = useSidebar()
   const closeOnLinkTap = useCloseMobileSidebarOnNavigate()
   return (

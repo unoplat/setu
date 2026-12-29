@@ -19,6 +19,7 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { NavViews } from "@/components/views/nav-views"
+import { useHasPullRequests } from "@/lib/pulls"
 import type { ProjectSummary } from "@/lib/projects"
 
 // Paper: "Projects and Project Sections". The open project stays highlighted
@@ -98,31 +99,10 @@ export function NavProjects({
               </SidebarMenuAction>
               {expanded ? (
                 <SidebarMenuSub>
-                  {PROJECT_SECTIONS.map((section) => (
-                    <SidebarMenuSubItem key={section.title}>
-                      <SidebarMenuSubButton
-                        isActive={Boolean(
-                          matchRoute({
-                            to: section.to,
-                            params,
-                            fuzzy: !section.exact,
-                          }) ||
-                          (section.detail &&
-                            matchRoute({ to: section.detail, params }))
-                        )}
-                        render={<Link to={section.to} params={params} />}
-                      >
-                        {section.icon}
-                        <span>{section.title}</span>
-                        {section.to === "/projects/$name/messages" &&
-                        counts?.message[item.name] ? (
-                          <span className="ms-auto">
-                            <UnreadBadge count={counts.message[item.name]} />
-                          </span>
-                        ) : null}
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
-                  ))}
+                  <ProjectSections
+                    project={item.name}
+                    unread={counts?.message[item.name] ?? 0}
+                  />
                   <NavViews project={item.name} />
                 </SidebarMenuSub>
               ) : null}
@@ -132,4 +112,39 @@ export function NavProjects({
       </SidebarMenu>
     </SidebarGroup>
   )
+}
+
+/** The open project's sections. Its own component: one request per open project. */
+function ProjectSections({
+  project,
+  unread,
+}: {
+  project: string
+  /** Unread Message Board threads. */
+  unread: number
+}) {
+  const matchRoute = useMatchRoute()
+  const hasPullRequests = useHasPullRequests(project)
+  const params = { name: project }
+  return PROJECT_SECTIONS.filter(
+    (section) => !section.requiresGitHub || hasPullRequests
+  ).map((section) => (
+    <SidebarMenuSubItem key={section.title}>
+      <SidebarMenuSubButton
+        isActive={Boolean(
+          matchRoute({ to: section.to, params, fuzzy: !section.exact }) ||
+          (section.detail && matchRoute({ to: section.detail, params }))
+        )}
+        render={<Link to={section.to} params={params} />}
+      >
+        {section.icon}
+        <span>{section.title}</span>
+        {section.to === "/projects/$name/messages" && unread ? (
+          <span className="ms-auto">
+            <UnreadBadge count={unread} />
+          </span>
+        ) : null}
+      </SidebarMenuSubButton>
+    </SidebarMenuSubItem>
+  ))
 }

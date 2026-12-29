@@ -1,10 +1,12 @@
 ---
 title: Pull requests and code review
-description: Track linked GitHub pull requests and CI checks on synced tasks, connect your GitHub account, and review diffs in Envision.
+description: Browse a project's open GitHub pull requests, review their changes as yourself, and track the ones linked to synced tasks.
 icon: GitPullRequest
 ---
 
-When a task is synced with a GitHub Issue, Envision shows every pull request linked to close that Issue—along with its live CI check status—and lets you inspect diffs, reply to review threads, and submit reviews as yourself without leaving Envision.
+Every project with a connected GitHub repository has a **Pull requests** section <Since dev />, whether or not Issue sync is on. Open any pull request in the repository there to read it, reply to review threads, and submit a review as yourself without leaving Envision.
+
+When a task is synced with a GitHub Issue, the task also shows the pull requests linked to close that Issue, with their live CI check status.
 
 ## How pull requests link to tasks <Since />
 
@@ -25,19 +27,19 @@ Each row shows:
 
 - **Pull request number and state**: **Open**, **Draft**, **Closed**, or **Merged** (select `#number` to open it on GitHub).
 - **CI checks**: **Checks running**, **Checks passed**, or **Checks failed**, updated live as GitHub reports check runs and commit statuses.
-- **Review** button: shown once you connect your personal GitHub account.
+- **Review** button: opens the pull request in Envision at [Files changed](#review-a-pull-request). If you haven't connected your GitHub account yet, that page asks you to.
 
 Removing the closing keyword on GitHub unlinks an open pull request from the task. Merged pull requests stay listed on the task as history.
 
 ## Connect your personal GitHub account
 
-Viewing linked pull requests and check statuses works automatically through the site's GitHub App. To open diffs, reply to threads, or submit reviews, connect your own GitHub account so GitHub records reviews under your identity.
+Pull requests and check statuses on tasks work automatically through the site's GitHub App. The **Pull requests** section reads GitHub live with your own account, so each person connects theirs once. Reviews and replies are then posted as you.
 
 <Steps>
 <Step>
 ### Open your GitHub account settings
 
-Go to **Settings** → **GitHub** and scroll to **Your GitHub account**—or, on any task with a linked pull request, expand **Review code in Envision** in the **GitHub** panel.
+Open **Pull requests** in a project, or go to **Settings** → **GitHub** and scroll to **Your GitHub account**.
 </Step>
 <Step>
 ### Select Connect GitHub account
@@ -47,7 +49,7 @@ GitHub opens and asks you to authorize the site's GitHub App on your account.
 <Step>
 ### Return to Envision
 
-Once authorized, Envision shows **Connected as @_login_**, and the **Review** button appears next to linked pull requests.
+GitHub brings you back to the page you started from. **Settings** → **GitHub** now shows **Connected as @_login_**.
 </Step>
 </Steps>
 
@@ -57,17 +59,51 @@ Once authorized, Envision shows **Connected as @_login_**, and the **Review** bu
   caption="Connect or disconnect your personal GitHub account in Settings → GitHub."
 />
 
-- **Your permissions apply:** Envision reads diffs and submits reviews with your personal token, so you can only review repositories your GitHub account can access.
-- **Independent of Issue sync:** Disconnecting your personal account (**Disconnect my account**) only turns off your in-app reviews; site-wide Issue sync keeps running.
+- **Your permissions apply:** Envision reads pull requests and submits reviews with your personal token, so you only see what your GitHub account can open.
+- **Independent of Issue sync:** Disconnecting your personal account (**Disconnect my account**) only closes the **Pull requests** pages for you. Site-wide Issue sync keeps running.
 - **Reconnecting:** If your GitHub authorization expires or is revoked, select **Reconnect** in **Settings** → **GitHub**.
 
 <Callout title="Upgrading an older GitHub App?">
 GitHub Apps created before v0.12 need one extra callback URL for personal reviews. An Envision Administrator can open **Settings** → **GitHub** → **Set up personal pull request reviews** to copy the **Callback URL** and check required permissions (**Contents: Read-only**, **Pull requests: Read and write**) and webhook events.
 </Callout>
 
+## Browse pull requests <Since dev />
+
+Select **Pull requests** under the project in the sidebar, or press <Kbd>G</Kbd> then <Kbd>R</Kbd> inside the project. Anyone who can open the project can use the list once their GitHub account is connected.
+
+Open pull requests are grouped by who needs to act:
+
+- **Review requested**: GitHub asks you, by name, for a review. Requests to a team don't count.
+- **Yours**: pull requests you opened.
+- **Others**: everything else.
+
+Each row shows one status, the most urgent first: **Checks failing**, **Conflicts**, **Changes requested**, **Draft**, **Your review**, **Checks running**, **Review required**, **Approved**, or **Checks passed**.
+
+- **Search:** Press <Kbd>S</Kbd> or <Kbd>/</Kbd> and type a title, number, author, or branch.
+- **Filter and sort:** Filter by status or author, and sort by **Recently updated**, **Newest**, or **Oldest**. On a phone, tap the filter button beside the search field.
+- **Move through the list:** Press <Kbd>J</Kbd> / <Kbd>K</Kbd> (or <Kbd>↓</Kbd> / <Kbd>↑</Kbd>), then <Kbd>Enter</Kbd> to open one.
+
+The list loads 50 pull requests at a time. Select **Load more** for the next 50. Search, filters, and sorting cover only the ones loaded so far.
+
+## Open a pull request <Since dev />
+
+Select a pull request to open it across the full window, with three tabs:
+
+- **Summary**: the description, checks, comments, reviewers, labels, and any linked tasks.
+- **Timeline**: commits, comments, reviews, and state changes, newest first. Long histories show the latest activity and a link to the rest on GitHub.
+- **Files changed**: the diff and its review threads.
+
+Select **Pull requests** at the top to go back to the list with your filters kept.
+
+<Callout title="What stays on GitHub">
+Envision doesn't merge or close pull requests, or change their labels and reviewers. Select **Open on GitHub** for that.
+</Callout>
+
 ## Review a pull request
 
-Select **Review** next to any linked pull request on a task to open the full-screen review workspace.
+Open a pull request and select **Review changes** or the **Files changed** tab. On a task, **Review** next to a linked pull request opens the same page. You can review any open pull request in the connected repository, not only ones linked to a task.
+
+You need permission to edit the project to comment, reply, or submit a review.
 
 <Screenshot
   src="/screenshots/github/pr-review-diff.webp"
@@ -77,9 +113,9 @@ Select **Review** next to any linked pull request on a task to open the full-scr
 
 ### Navigate files and diffs
 
-- **Layout:** Switch between **Split** (side by side) and **Unified** in the **Files changed** bar. On a phone, diffs show unified with a file selector at the top and **Next file** / **First file** at the bottom.
+- **Layout:** Switch between **Split** (side by side) and **Unified** above the diff. On a phone, diffs show unified with a file selector at the top and **Next file** / **First file** at the bottom.
 - **Changed files sidebar:** Filter by file name with **Filter files**, see per-file additions and deletions, and tick **Viewed** on each file to track progress (`N of M viewed`).
-- **All review threads:** Select the comment count button next to the commit SHA in the header to open **Review threads** and read every thread across the pull request.
+- **All review threads:** Select the comment count button next to the commit SHA above the diff (at the bottom on a phone) to open **Review threads** and read every thread across the pull request.
 - **Open on GitHub:** Select **Open on GitHub** in the top-right corner at any time. Binary or very large diffs also point you there.
 
 ### Add inline comments
@@ -122,17 +158,19 @@ Thread replies post immediately to GitHub under your account—they don't wait f
 
 ### If new commits arrive while you review
 
-Envision pins your submission to the commit you reviewed. If someone pushes new commits before you submit:
+Envision pins your submission to the commit you reviewed. If someone pushes new commits, a banner above the diff says so:
 
-- Select **Reload** in the error notice to fetch the latest diff.
+- Select **Reload** to fetch the latest diff. If you submit first, Envision refuses the review and offers the same **Reload**.
 - Your summary and pending comments stay intact.
 - If a pending comment's line is no longer in the diff, **Finish review** lists it so you can copy what you want and select **Remove** before submitting.
 
-Closing the review workspace while you have a summary or pending comments prompts **Discard this review?** so you don't lose work accidentally.
+### Leave without submitting
+
+Your summary and pending comments aren't saved anywhere until you submit. You can switch tabs on the page and keep them. If you leave the page, Envision first asks **Discard this review?**
 
 ### Read-only reviews
 
-Closed or merged pull requests—and tasks where you don't have edit permission—open read-only. You can still inspect the diff and read existing threads, without inline commenting or **Finish review**.
+Closed or merged pull requests, and projects you don't have permission to edit, are read-only. You can still inspect the diff and read existing threads, without inline commenting, replies, or **Finish review**.
 
 ## Related
 

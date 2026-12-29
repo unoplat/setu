@@ -16,6 +16,7 @@ import {
   ConfirmFooter,
   ConfirmHeader,
 } from "@/components/confirm-dialog"
+import { CommentBody } from "@/components/comment-body"
 import { HotkeyText } from "@/components/hotkey-hint"
 import { RelativeTime } from "@/components/relative-time"
 import type { EditorFlavour } from "@/components/create-project/description-extensions"
@@ -65,9 +66,6 @@ import { cn } from "@/lib/utils"
 // Loaded lazily with the rest of the editor, the largest dependency.
 const CommentEditor = React.lazy(
   () => import("@/components/milestones/comment-editor")
-)
-const DescriptionView = React.lazy(
-  () => import("@/components/create-project/description-view")
 )
 
 /**
@@ -1269,44 +1267,6 @@ function CommentQuote({
         className="line-clamp-3 text-muted-foreground"
       />
     </blockquote>
-  )
-}
-
-/**
- * A posted comment's (or a quote's) HTML. On Tasks it is drawn by a read-only
- * editor in the GitHub flavour, as DescriptionView draws a description, so
- * Mermaid diagrams, formulas, alerts and check lists show as they were
- * written; elsewhere it is the HTML as Frappe kept it.
- */
-function CommentBody({
-  content,
-  flavour,
-  className,
-}: {
-  content: string
-  flavour: EditorFlavour
-  className?: string
-}) {
-  // Frappe sanitises every Comment's HTML when it is saved (Comment.validate
-  // → sanitize_html), as Desk relies on too; a quote is sanitised again when
-  // it is copied.
-  const html = (
-    <div
-      className={cn("envision-comment", className)}
-      dangerouslySetInnerHTML={{ __html: content }}
-    />
-  )
-  if (flavour !== "github") return html
-  return (
-    <React.Suspense fallback={html}>
-      <DescriptionView
-        value={content}
-        flavour="github"
-        label="Comment"
-        layout="comment-body"
-        className={className}
-      />
-    </React.Suspense>
   )
 }
 

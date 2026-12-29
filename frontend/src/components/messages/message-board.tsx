@@ -37,6 +37,7 @@ import {
   type BoardFilters,
 } from "@/lib/messages"
 import { BoardControls } from "./board-filters"
+import { moveRowFocus } from "@/lib/row-focus"
 import { MessageMenu, MessageDialogs } from "./message-actions"
 import { showFailure, useMessageActions } from "./use-message-actions"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -112,19 +113,8 @@ export function MessageBoard({
     rows.find(
       (row) => row.name === document.activeElement?.getAttribute("data-message")
     )
-  function move(delta: number) {
-    const links = Array.from(
-      main.current?.querySelectorAll<HTMLAnchorElement>("a[data-message]") ?? []
-    )
-    const index = links.findIndex((l) => l === document.activeElement)
-    links[
-      index === -1
-        ? delta > 0
-          ? 0
-          : links.length - 1
-        : Math.max(0, Math.min(links.length - 1, index + delta))
-    ]?.focus()
-  }
+  const move = (delta: number) =>
+    moveRowFocus(main.current, "a[data-message]", delta)
   const start = () => setAdding(true)
   useScope("message-board")
   usePageCommand("messageBoard.new", start, !!currentUser)

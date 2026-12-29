@@ -1,60 +1,20 @@
 import * as React from "react"
 import { format, subDays } from "date-fns"
-import { ListFilterIcon, SearchIcon } from "lucide-react"
-import { HotkeyText } from "@/components/hotkey-hint"
+import { ListFilterIcon } from "lucide-react"
+import { Choice } from "@/components/app-ui/choice"
+import { PageSearch } from "@/components/app-ui/page-search"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { useIsMobile } from "@/hooks/use-mobile"
-import { useCommand, useScope } from "@/lib/commands"
+import { useScope } from "@/lib/commands"
 import { categories, type BoardFilters, type MessageRow } from "@/lib/messages"
 
 type Props = {
   filters: BoardFilters
   onChange: (next: BoardFilters) => void
   options: MessageRow[]
-}
-
-function Choice({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string
-  value: string
-  items: Record<string, string>
-  onChange: (value: string) => void
-}) {
-  return (
-    <Select
-      value={value}
-      onValueChange={(v) => {
-        if (v !== null) onChange(v)
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className="max-w-44 border-border bg-transparent max-md:min-h-11"
-      >
-        <span className="truncate">{items[value] ?? value}</span>
-      </SelectTrigger>
-      <SelectContent>
-        {Object.entries(items).map(([id, title]) => (
-          <SelectItem key={id} value={id} className="max-w-72 max-md:min-h-11">
-            {title}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 function Sort({ filters, onChange }: Omit<Props, "options">) {
@@ -191,8 +151,6 @@ export function BoardControls({ filters, onChange, options }: Props) {
   const mobile = useIsMobile()
   const [pending, setPending] = React.useState<BoardFilters>()
   useScope("confirm", !!pending)
-  const input = React.useRef<HTMLInputElement>(null)
-  useCommand("messageBoard.search", () => input.current?.focus())
   const q = filters.q ?? ""
   return (
     <div className="flex flex-col gap-3 max-md:flex-col-reverse">
@@ -225,24 +183,14 @@ export function BoardControls({ filters, onChange, options }: Props) {
         {!mobile && <Sort filters={filters} onChange={onChange} />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-44 flex-1">
-          <SearchIcon className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            ref={input}
-            placeholder="Search messages and replies"
-            aria-label="Search messages and replies"
-            value={q}
-            onChange={(e) =>
-              onChange({ ...filters, q: e.target.value || undefined })
-            }
-            className="ps-9 max-md:h-11 md:pe-8"
-          />
-          <HotkeyText
-            command="messageBoard.search"
-            className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground max-md:hidden"
-          />
-        </div>
+        <PageSearch
+          label="Search messages and replies"
+          value={q}
+          onValueChange={(next) =>
+            onChange({ ...filters, q: next || undefined })
+          }
+          className="w-auto min-w-44 flex-1 max-md:h-11"
+        />
         {mobile ? (
           <Button
             size="icon-touch"

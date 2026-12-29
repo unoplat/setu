@@ -37,6 +37,15 @@ query ActiveCheckSuites($owner: String!, $repo: String!, $head: GitObjectID!) {
 }
 """
 
+# GitHub's rollup states, as the verdict Envision shows.
+VERDICTS = {
+	"ERROR": "failure",
+	"FAILURE": "failure",
+	"PENDING": "pending",
+	"EXPECTED": "pending",
+	"SUCCESS": "success",
+}
+
 ACTIVE_SUITE_STATUSES = frozenset({"REQUESTED", "QUEUED", "IN_PROGRESS", "WAITING", "PENDING"})
 
 
@@ -120,17 +129,7 @@ def summary(installation_id: str, full_name: str, sha: str) -> str | None:
 		raise
 	commit = result.repository.object if result.repository else None
 	rollup = commit.statusCheckRollup if commit else None
-	verdict = (
-		{
-			"ERROR": "failure",
-			"FAILURE": "failure",
-			"PENDING": "pending",
-			"EXPECTED": "pending",
-			"SUCCESS": "success",
-		}.get(rollup.state)
-		if rollup
-		else None
-	)
+	verdict = VERDICTS.get(rollup.state) if rollup else None
 	if verdict in ("failure", "pending"):
 		return verdict
 	try:

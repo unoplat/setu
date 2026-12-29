@@ -162,5 +162,17 @@ export const queryKeys = {
     task: (task: string) => ["github", "task", task] as const,
     candidates: (project: string) => ["github", "candidates", project] as const,
     preview: (project: string) => ["github", "preview", project] as const,
+    /** Read as one GitHub account (`login`), which the keys must hold. */
+    pulls: {
+      all: ["github", "pulls"] as const,
+      lists: ["github", "pulls", "list"] as const,
+      details: ["github", "pulls", "detail"] as const,
+      list: (login: string, project: string) =>
+        ["github", "pulls", "list", login, project] as const,
+      detail: (login: string, project: string, number: number) =>
+        ["github", "pulls", "detail", login, project, number] as const,
+      diff: (login: string, project: string, number: number) =>
+        ["github", "pulls", "diff", login, project, number] as const,
+    },
   },
 } as const

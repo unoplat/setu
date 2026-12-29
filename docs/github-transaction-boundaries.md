@@ -46,7 +46,18 @@ PR and check deliveries are hints, not trusted progress. After the same signatur
 
 `setu.api.github.user_callback` is a GET redirect from GitHub. The signed-in user must still have Envision access. The callback consumes one-time state bound to the user, browser session, site and app, exchanges the code with PKCE, checks `/user` and commits encrypted credentials before redirecting. Only local Envision paths are accepted. A refresh locks the credential and commits the replacement tokens before review I/O: GitHub invalidates the previous refresh token even if reading or submitting the review later fails.
 
-Task readers receive only PR numbers, links, lifecycle states and aggregate checks for linked Issues on a live route. `github_review` resolves the repository and PR from a readable Task and a live route. It uses only the viewer's GitHub token and checks the immutable base repository ID. Submission additionally checks Task write access, reviewer identity, open state and head SHA. The write is pinned to that SHA; a lost response is not automatically retried. The preflight and GitHub write are separate requests, not an atomic compare-and-swap.
+Task readers receive only PR numbers, links, lifecycle states and aggregate checks for linked Issues on a live route. That projection is read with the installation's token.
+
+The Pull requests pages (`api/github_pulls.py`, `api/github_review.py`) are keyed by Project and PR number instead, and never use the installation token. `github/viewer.py` holds their shared rules:
+
+- **Who:** reading needs Envision access and Project read. Submitting a review or replying to a thread needs Project read and write. The returned `can_submit` is only a capability flag.
+- **Which repository:** the browser names a Project and a PR number, never a repository. The repository comes from the Project's route, which must be active now. Issue sync may be off, and so may the repository's Issues (`needs_issues=False`).
+- **Which PRs:** any PR in that repository, linked to a Task or not. This is wider than the earlier review, which accepted only PRs linked to a readable Task. GitHub decides what the viewer's own token may open. Linked Tasks shown beside a PR are limited to those the session user may read.
+- **Whose token:** always the viewer's own. Private PR data is returned to that viewer only: it is not stored or put in a shared cache, and the responses are `private, no-store`.
+- **Repository identity:** each response's immutable repository ID (the PR's base repository in `github_review`) must match the route's. A renamed repository's former path can be taken over by another repository. Reads check this before returning data, writes before the GitHub write.
+- **Reads are POST:** a read may refresh the viewer's token, and that refresh commits. A GET must not. Do not turn these endpoints into GETs.
+
+Both writes also check that the connected GitHub account is still the one that opened the review. Submission requires an open PR whose head SHA is the reviewed one, and is pinned to that SHA. A reply requires an unlocked conversation and the first comment of a thread on that PR. Neither write is ever retried automatically: not after a lost response, and not after a 401 (`retry_unauthorized=False`). The preflight and GitHub write are separate requests, not an atomic compare-and-swap.
 
 ## Integration-user exception
 

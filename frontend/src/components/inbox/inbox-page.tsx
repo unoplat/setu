@@ -83,7 +83,7 @@ export function InboxPage() {
   const { markRecordRead, markAllRead } = useMarkInboxRead()
 
   // A new notification, a read in another tab or a snooze that is over
-  // refreshes every page shown (useInboxLive, in the sidebar).
+  // refreshes every page shown (useInboxLive, in the app shell).
 
   const { leaving, snoozeItem, unsnoozeItem } = useSnoozeActions()
   const listRef = useRef<HTMLDivElement>(null)

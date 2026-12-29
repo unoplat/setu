@@ -8,7 +8,6 @@ just as for a backfill. No Task writes or GitHub calls on the Task read path.
 from typing import Literal
 
 import frappe
-from frappe import _
 from frappe.utils import add_to_date, now_datetime
 from frappe.utils.background_jobs import get_job_status
 from pydantic import BaseModel, Field, PositiveInt, TypeAdapter, ValidationError
@@ -169,16 +168,14 @@ def _active(route: dict) -> dict:
 	}
 
 
-def _visible(task, route: dict | None) -> tuple[str, dict[int, Progress]]:
+def for_task(task, route: dict | None) -> list[dict]:
 	"""The caller loads a read-checked Task. Never combine it with another project's route."""
 	if not route or task.project != route["project"] or not _trackable(route):
-		return "", {}
-	raw = frappe.db.get_value(store.ISSUE_SYNC, {**_active(route), "task": task.name}, "pull_progress")
-	return route["repository_row"].full_name, _snapshot(raw)
-
-
-def for_task(task, route: dict) -> list[dict]:
-	full_name, progress = _visible(task, route)
+		return []
+	full_name = route["repository_row"].full_name
+	progress = _snapshot(
+		frappe.db.get_value(store.ISSUE_SYNC, {**_active(route), "task": task.name}, "pull_progress")
+	)
 	return [
 		{
 			"number": number,
@@ -190,13 +187,21 @@ def for_task(task, route: dict) -> list[dict]:
 	]
 
 
-def resolve(task, number: int) -> tuple[str, str]:
-	"""Resolve an already permission-checked Task; the client chooses only a linked PR number."""
-	route = projects.route_for(project=task.project)
-	full_name, progress = _visible(task, route)
-	if not route or not isinstance(number, int) or isinstance(number, bool) or number not in progress:
-		frappe.throw(_("This pull request is unavailable for this task."), frappe.PermissionError)
-	return full_name, route["repository"]
+def linked_tasks(project: str, number: int) -> list[dict]:
+	"""The Tasks whose Issue this pull request closes, as far as the session user may read them."""
+	route = projects.route_for(project=project)
+	if not route or not _trackable(route):
+		return []
+	names = frappe.get_all(
+		store.ISSUE_SYNC,
+		filters={**_active(route), "pull_progress": ["like", f'%"{number}":%']},
+		pluck="task",
+	)
+	if not names:
+		return []
+	return frappe.get_list(
+		"Task", filters={"name": ["in", names]}, fields=["name", "subject", "status"], order_by="name asc"
+	)
 
 
 def accepts_event(repository: str, installation_id: str) -> bool:

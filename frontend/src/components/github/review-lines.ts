@@ -1,7 +1,7 @@
 import * as React from "react"
 import { processFile } from "@pierre/diffs"
 
-import type { Draft, Review } from "./pull-review"
+import type { Draft, Review } from "@/lib/pulls"
 
 type FileChange = Review["files"][number]
 
@@ -44,7 +44,7 @@ export function draftFits(file: FileChange | undefined, draft: Draft) {
 /**
  * Posts a reply to the thread started by `rootId`, now and outside any review.
  * Resolves to an error message, or undefined once GitHub has it. Null when the
- * reviewer can't reply (closed PR, no edit permission on the task).
+ * reviewer can't reply (closed PR, no edit permission on the project).
  */
 export const ReplyContext = React.createContext<
   ((rootId: number, body: string) => Promise<string | undefined>) | null
