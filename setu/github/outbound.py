@@ -667,17 +667,4 @@ def issue_marker(link: Document) -> str | None:
 def body_for(marker: str | None, html: str | None) -> IssueBody:
 	"""The Issue body for a description. Envision's Issues carry their Task-name
 	marker (``issue_marker``); an imported Issue's body gets none added."""
-	url = site_url()
-	if marker:
-		return convert.issue_body(html, marker=marker, remote_body=None, site_url=url)
-	result = convert.html_to_markdown(html, site_url=url)
-	body = result["markdown"]
-	dropped = list(result["dropped"])
-	if len(body) > convert.MAX_BODY_LENGTH:
-		dropped.append("body_too_long")
-	return {
-		"body": body,
-		"changed": True,
-		"lossy": result["lossy"] or "body_too_long" in dropped,
-		"dropped": dropped,
-	}
+	return convert.issue_body(html, marker=marker or None, site_url=site_url(), check_roundtrip=False)
