@@ -4,7 +4,7 @@ description: How Envision keeps a project's tasks and a repository's GitHub Issu
 icon: GitCompareArrows
 ---
 
-GitHub sync links one Envision project to one GitHub repository. Repository Issues import as tasks, tasks tagged `github` publish as Issues, changes sync both ways, and pull requests linked to synced Issues appear on the task with live check status and in-app code review.
+GitHub sync links one Envision project to one GitHub repository. Repository Issues import as tasks, tasks tagged `github` publish as Issues, changes sync both ways, and pull requests linked to synced Issues appear on the task with live check status. Connecting a repository also gives the project a **Pull requests** section <Since dev /> for reading and reviewing any pull request in it.
 
 <Screenshot
   src="/screenshots/github/project-sync-on.webp"
@@ -21,7 +21,7 @@ GitHub sync links one Envision project to one GitHub repository. Repository Issu
 | Subtasks | Sub-issues | Both ways |
 | Comments on published tasks | Issue comments | Both ways (including edits and deletes of your own comments) |
 | Deleting a linked task | Deleting its Issue | Both ways |
-| Linked pull requests & CI checks <Since /> | Closing PRs & check runs/statuses | GitHub → Envision (review diffs and submit reviews as yourself) |
+| Linked pull requests & CI checks <Since /> | Closing PRs & check runs/statuses | GitHub → Envision |
 
 - **Open Issues import.** All open Issues import (labelled or not), plus new ones as they arrive. Closed Issues and pull requests don't import as tasks, though pull requests linked to close a synced Issue appear on that task ([Pull requests and code review](/docs/github/pull-requests)).
 - **Tagged tasks publish.** Tagging a task `github` publishes it and all its subtasks as an Issue and sub-issues, labelled `envision-erpnext`. Removing the `github` (or `origin-github`) tag permanently unlinks the task and its subtasks while leaving the Issue on GitHub.
@@ -38,7 +38,7 @@ Full details and edge cases: [How sync works](/docs/github/how-sync-works) and [
 
 ## One repository per project
 
-Each project connects to at most one repository, and vice versa. Connecting alone doesn't sync anything—an administrator must review what is shared and turn sync on.
+Each project connects to at most one repository, and vice versa. Connecting alone adds the **Pull requests** section but doesn't sync anything: an administrator must review what is shared and turn sync on.
 
 ## Before you turn it on
 
@@ -59,7 +59,9 @@ On GitHub, @mentions notify people and #references link Issues—write synced ta
 | Connect a repository and toggle sync | Envision Administrator with project write access |
 | View a project's repository, sync status, and linked pull requests | Anyone who can read the project |
 | Publish a task (`github` tag) | Anyone who can edit the task |
-| Connect a personal GitHub account to review pull requests <Since /> | Anyone with Envision access |
+| Connect a personal GitHub account to read and review pull requests <Since /> | Anyone with Envision access |
+| Browse the project's pull requests <Since dev /> | Anyone who can read the project, with their GitHub account connected |
+| Submit a review or reply to a thread | Anyone who can edit the project, with their GitHub account connected |
 
 ## Setting it up
 
@@ -87,6 +89,6 @@ Tag tasks `github` to publish them. See [How sync works](/docs/github/how-sync-w
   <Card title="Connect the GitHub App" href="/docs/github/connect-github-app" description="Create and install the site's GitHub App." />
   <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Link a project to a repository and turn on sync." />
   <Card title="How sync works" href="/docs/github/how-sync-works" description="Issues, sub-issues, comments, statuses and images." />
-  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Track linked PRs and checks, and review diffs as yourself." />
+  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Browse a project's pull requests and review them as yourself." />
   <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="Keep sync working when the site address changes." />
 </Cards>

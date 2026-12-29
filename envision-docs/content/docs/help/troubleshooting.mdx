@@ -130,13 +130,13 @@ Use `https://erp.example.com` (not `http://…` or `/envision`), then reload **S
 
 **Fix:** Synced tasks require public images. Tagging a task `github` makes existing private images public and blocks new private uploads. If still missing, verify `host_name` is your public URL, then re-save the description.
 
-### I can't review a linked pull request (or no Review button appears)
+### I can't open or review a pull request
 
-**Why:** Reviewing pull requests requires your own personal GitHub account connected to Envision, repository access on that GitHub account, and—for GitHub Apps created before v0.12—the personal-review **Callback URL** configured in GitHub App settings.
+**Why:** Pull requests are read with your own GitHub account, so it must be connected to Envision and able to open the repository. Reviewing also needs permission to edit the project. GitHub Apps created before v0.12 need the personal-review **Callback URL** in their GitHub App settings.
 
 **Fix:**
 
-1. Open **Settings** → **GitHub** and select **Connect GitHub account** (or **Reconnect** if your authorization expired).
+1. Open the project's **Pull requests** section or **Settings** → **GitHub**, and select **Connect GitHub account** (or reconnect if your authorization expired).
 2. Confirm your GitHub account can open the pull request on GitHub.
 3. If connecting fails with a callback error, ask an Envision Administrator to check **Set up personal pull request reviews** in **Settings** → **GitHub** ([Pull requests and code review](/docs/github/pull-requests#connect-your-personal-github-account)).
 
