@@ -1,4 +1,5 @@
-import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
+
 import { useFrappePost } from "@/lib/frappe-query"
 import { ExternalLinkIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -6,62 +7,27 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { frappeErrorMessage } from "@/lib/frappe-error"
 import { useGitHubAccount } from "@/lib/github"
+import { queryKeys } from "@/lib/query-keys"
+import { useGitHubConnect } from "./use-github-connect"
 
 /** Personal authorization is optional and never changes the site's Issue sync. */
 export function GitHubAccount() {
+  const queryClient = useQueryClient()
   const { data, error, refetch } = useGitHubAccount()
-  const connect = useFrappePost<{ message: { url: string } }>(
-    "setu.api.github_user.connect"
-  )
+  const connect = useGitHubConnect()
   const disconnect = useFrappePost<{ message: { revoked: boolean } }>(
     "setu.api.github_user.disconnect"
   )
-  const [leaving, setLeaving] = React.useState(false)
   const account = data?.message
-  const busy = leaving || connect.loading || disconnect.loading
+  const busy = connect.pending || disconnect.loading
   const failure = connect.error || disconnect.error
-
-  React.useEffect(() => {
-    const url = new URL(window.location.href)
-    if (url.searchParams.get("github_account") === "failed") {
-      toast.error(
-        "GitHub didn’t connect. Try again with the same account or ask an Envision Administrator to check the callback URL."
-      )
-      url.searchParams.delete("github_account")
-      window.history.replaceState(window.history.state, "", url)
-    }
-    const restore = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        setLeaving(false)
-        void refetch()
-      }
-    }
-    window.addEventListener("pageshow", restore)
-    return () => window.removeEventListener("pageshow", restore)
-  }, [refetch])
-
-  async function authorize() {
-    disconnect.reset()
-    const result = await connect
-      .call({ return_to: window.location.pathname })
-      .catch(() => null)
-    if (!result) return
-    const url = new URL(result.message.url)
-    if (
-      url.origin !== "https://github.com" ||
-      url.pathname !== "/login/oauth/authorize"
-    ) {
-      toast.error("Unexpected GitHub authorization address.")
-      return
-    }
-    setLeaving(true)
-    window.location.assign(url.href)
-  }
 
   async function remove() {
     connect.reset()
     const result = await disconnect.call({}).catch(() => null)
     if (!result) return
+    // What was read as that account must not outlive it.
+    queryClient.removeQueries({ queryKey: queryKeys.github.pulls.all })
     await refetch()
     if (!result.message.revoked) {
       toast.warning(
@@ -113,9 +79,12 @@ export function GitHubAccount() {
             variant="outline"
             size="sm"
             disabled={busy}
-            onClick={() => void authorize()}
+            onClick={() => {
+              disconnect.reset()
+              void connect.start()
+            }}
           >
-            {connect.loading || leaving
+            {connect.pending
               ? "Opening GitHub…"
               : account.login
                 ? "Reconnect"

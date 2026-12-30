@@ -1,12 +1,8 @@
-import { SearchIcon, XIcon } from "lucide-react"
+import { XIcon } from "lucide-react"
 
+import { PageSearch } from "@/components/app-ui/page-search"
 import { useDataTable } from "@/components/data-table/data-table-provider"
 import { Button } from "@/components/ui/button"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group"
 import { toolbarButtonClassName } from "@/lib/style"
 
 import { DataTableDateFilter } from "./data-table-date-filter"
@@ -69,20 +65,16 @@ function DataTableSearchFilter<TData>({
   const filterValue = columnFilters.find((filter) => filter.id === value)?.value
 
   return (
-    <InputGroup className="h-8 w-40 rounded-md lg:w-62.5">
-      <InputGroupAddon>
-        <SearchIcon className="size-3.5" />
-      </InputGroupAddon>
-      <InputGroupInput
-        aria-label={label}
-        placeholder={placeholder ?? `Filter ${label.toLowerCase()}...`}
-        value={typeof filterValue === "string" ? filterValue : ""}
-        // An empty string removes the filter (`includesString` auto-removes
-        // falsy values), which also clears it from the URL.
-        onChange={(event) => column?.setFilterValue(event.target.value)}
-        // Envision: type sizes use design-system tokens (text-caption/meta/compact).
-        className="text-compact"
-      />
-    </InputGroup>
+    <PageSearch
+      label={label}
+      placeholder={placeholder ?? `Filter ${label.toLowerCase()}...`}
+      value={typeof filterValue === "string" ? filterValue : ""}
+      // An empty string removes the filter (`includesString` auto-removes
+      // falsy values), which also clears it from the URL.
+      onValueChange={(next) => column?.setFilterValue(next)}
+      className="h-8 w-40 rounded-md lg:w-62.5"
+      // Envision: type sizes use design-system tokens (text-caption/meta/compact).
+      inputClassName="text-compact"
+    />
   )
 }

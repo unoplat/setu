@@ -41,14 +41,15 @@ from setu.setup.task_types import BUILT_IN_TASK_TYPES, create_envision_task_type
 
 # Envision's Task endpoints (Paper: 03 — Create Task, 04 — Task Created, 09 —
 # Task Detail). A
-# Task is the standard ERPNext Task (docs/adr/0001). Envision adds its Blocked
-# status and the Task's Milestone and Module links (setu/setup), and this
+# Task is the standard ERPNext Task (docs/adr/0001). Envision adds its
+# Backlog and Blocked statuses and the Task's Milestone and Module links
+# (setu/setup), and this
 # module keeps both honest on every save, Desk included.
 
-# The statuses a Task can be created in, one per Board column: Todo, In
-# Progress, Review, Blocked and Done. Overdue is ERPNext's to set, and the
+# The statuses a Task can be created in, one per Board column: Backlog, Todo,
+# In Progress, Review, Blocked and Done. Overdue is ERPNext's to set, and the
 # Cancelled column has no "+": work is cancelled, not created cancelled.
-CREATE_STATUSES = ("Open", "Working", "Pending Review", "Blocked", "Completed")
+CREATE_STATUSES = ("Backlog", "Open", "Working", "Pending Review", "Blocked", "Completed")
 # The statuses a Task can be moved to: every Board column's (CONTEXT.md,
 # Status). A linked GitHub Issue closes as not_planned (setu.github.issues).
 BOARD_STATUSES = (*CREATE_STATUSES, "Cancelled")
@@ -57,8 +58,8 @@ PRIORITIES = ("Low", "Medium", "High", "Urgent")
 # A Task with no type, or one of someone's own, reads as a Task.
 TASK_TYPES = BUILT_IN_TASK_TYPES
 DEFAULT_TASK_TYPE = "Task"
-# Work in progress that ERPNext's overdue job must not reset to Overdue (Todo).
-KEEP_STATUS_PAST_DUE = ("Working", "Pending Review", "Blocked")
+# Backlog and work in progress, which ERPNext's overdue job must not reset to Overdue (Todo).
+KEEP_STATUS_PAST_DUE = ("Backlog", "Working", "Pending Review", "Blocked")
 
 
 class EnvisionTask:
@@ -68,7 +69,7 @@ class EnvisionTask:
 		# ERPNext's daily job (set_tasks_as_overdue) overwrites the status of
 		# every open Task past its due date with Overdue, silently (db_set, no
 		# modified bump, no timeline entry). Overdue reads as the Todo column,
-		# so a Task In Progress, in Review or Blocked would jump back to Todo and
+		# so a Task in Backlog, In Progress, in Review or Blocked would jump to Todo and
 		# lose where it was. Only a Todo (Open) Task becomes Overdue; the others
 		# keep their status, and the Board and Task page show them as late from
 		# the due date (frontend isTaskOverdue).
@@ -141,7 +142,7 @@ def create_task(
 	- ``parent_task`` creates it as a Subtask of that Task (09k's inline "+"
 	  row, 09m's "Create subtask" sheet), after check_parent_task, and notes
 	  it on the parent's Activity.
-	- ``task_type`` is Story, Task (the default) or Bug, on ERPNext's Task.type.
+	- ``task_type`` is Task (the default) or Bug, on ERPNext's Task.type.
 	- POST only: the method writes, and Frappe commits after a successful POST.
 	"""
 	frappe.get_doc("Project", project).check_permission("read")
@@ -1085,8 +1086,15 @@ def remove_tag(tag: str, dt: str, dn: str) -> None:
 		from setu.project_access import guard_board_edit
 
 		guard_board_edit(dn)
+	# Frappe also accepts removal of an absent tag. Only a real removal can
+	# cancel a pending publication and permanently disconnect its subtree.
+	removed_sync_tag = (
+		dt == "Task"
+		and github_links.is_sync_tag(tag)
+		and tag.strip().casefold() in github_links.tag_keys(frappe.db.get_value("Task", dn, "_user_tags"))
+	)
 	frappe_remove_tag(tag, dt, dn)
-	if dt == "Task" and github_links.is_sync_tag(tag):
+	if removed_sync_tag:
 		github_links.unlink_untagged(dn)
 
 

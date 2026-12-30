@@ -358,7 +358,7 @@ def parent_issue_number(link: frappe._dict, task: Document) -> int | None:
 
 
 def push_type(link: frappe._dict, task: Document, found: links.Target) -> None:
-	"""Bug ↔ GitHub's ``bug`` label; Story and Task are Envision's own. Only that one
+	"""Bug ↔ GitHub's ``bug`` label; Task is Envision's own. Only that one
 	label is added or removed (in whatever case the Issue spells it), so the Issue's
 	other labels stay. A Bug Issue type set on GitHub would make the Task a Bug again,
 	so it is cleared with the label. The bot's own label events are dropped as echoes
@@ -667,17 +667,4 @@ def issue_marker(link: Document) -> str | None:
 def body_for(marker: str | None, html: str | None) -> IssueBody:
 	"""The Issue body for a description. Envision's Issues carry their Task-name
 	marker (``issue_marker``); an imported Issue's body gets none added."""
-	url = site_url()
-	if marker:
-		return convert.issue_body(html, marker=marker, remote_body=None, site_url=url)
-	result = convert.html_to_markdown(html, site_url=url)
-	body = result["markdown"]
-	dropped = list(result["dropped"])
-	if len(body) > convert.MAX_BODY_LENGTH:
-		dropped.append("body_too_long")
-	return {
-		"body": body,
-		"changed": True,
-		"lossy": result["lossy"] or "body_too_long" in dropped,
-		"dropped": dropped,
-	}
+	return convert.issue_body(html, marker=marker or None, site_url=site_url(), check_roundtrip=False)

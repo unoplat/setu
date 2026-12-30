@@ -4,10 +4,11 @@ import type { FrappeError } from "frappe-react-sdk"
 import {
   CheckIcon,
   ChevronRightIcon,
-  GitPullRequestIcon,
   MessageSquareIcon,
+  RefreshCwIcon,
 } from "lucide-react"
 
+import { PageSearch } from "@/components/app-ui/page-search"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,13 +19,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { useScope } from "@/lib/commands"
 import { submitOnce, useAppForm } from "@/lib/form"
 import { useGitHubAccount } from "@/lib/github"
 import { frappeErrorMessage, frappeExceptionType } from "@/lib/frappe-error"
-import type { Draft, Pending, Review, Verdict } from "./pull-review"
+import type { Draft, Review, Verdict } from "@/lib/pulls"
+import { DiffCounts } from "./github-parts"
+import type { ReviewDraft } from "./review-draft"
 import { ReviewDiff, Threads } from "./review-diff"
 import { draftFits, ReplyContext } from "./review-lines"
 
@@ -45,32 +48,42 @@ const verdicts = [
 interface WorkspaceProps {
   review: Review
   number: number
-  pending: Pending
+  draft: ReviewDraft
+  /** Whether this reviewer can comment on it and send a review now. */
+  editable: boolean
   onDenied: () => void
   onReload: () => void
   onReply: (rootId: number, body: string) => Promise<string | undefined>
   onSubmit: (event: Verdict, body: string, comments: Draft[]) => Promise<void>
 }
 
-function Counts({
-  additions,
-  deletions,
-}: {
-  additions: number
-  deletions: number
-}) {
+/** Every thread on the pull request, wherever its file is. */
+function ReviewThreads({ comments }: { comments: Review["comments"] }) {
+  const [open, setOpen] = React.useState(false)
+  useScope("confirm", open)
   return (
-    <span className="flex shrink-0 gap-2 font-mono text-xs">
-      <span className="text-success">+{additions}</span>
-      <span className="text-destructive">−{deletions}</span>
-    </span>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={<Button size="xs" variant="ghost" className="max-md:size-11" />}
+      >
+        <MessageSquareIcon /> {comments.length}{" "}
+        <span className="max-md:sr-only">
+          {comments.length === 1 ? "comment" : "comments"}
+        </span>
+      </DialogTrigger>
+      <DialogContent className="max-h-5/6 overflow-y-auto sm:max-w-xl">
+        <DialogTitle>Review threads</DialogTitle>
+        <Threads comments={comments} showLocation />
+      </DialogContent>
+    </Dialog>
   )
 }
 
 export default function ReviewWorkspace({
   review,
   number,
-  pending: draftState,
+  draft,
+  editable,
   onSubmit,
   onDenied,
   onReload,
@@ -81,8 +94,8 @@ export default function ReviewWorkspace({
   const [index, setIndex] = React.useState(0)
   const [filter, setFilter] = React.useState("")
   const [viewed, setViewed] = React.useState(new Set<number>())
-  const { drafts, setDrafts } = draftState
-  const { files, comments, state } = review
+  const { drafts, setDrafts } = draft
+  const { files, comments } = review
   // Pending comments kept across a reload whose line left the diff. GitHub
   // refuses the whole review over one, so they must be removed first.
   const stale = drafts.filter(
@@ -93,65 +106,24 @@ export default function ReviewWorkspace({
       )
   )
   const file = files[index]
-  const editable = state === "open" && review.can_submit
   const pending = drafts.filter((d) => d.path === file?.filename)
-  const total = files.reduce(
-    (sum, f) => ({
-      additions: sum.additions + f.additions,
-      deletions: sum.deletions + f.deletions,
-    }),
-    { additions: 0, deletions: 0 }
-  )
   const finish = editable && (
     <FinishReview
       number={number}
       onSubmit={onSubmit}
       onDenied={onDenied}
       onReload={onReload}
-      pending={draftState}
+      draft={draft}
       stale={stale}
-      onRemove={(draft) => setDrafts((all) => all.filter((d) => d !== draft))}
+      onRemove={(removed) =>
+        setDrafts((all) => all.filter((d) => d !== removed))
+      }
       onView={(path) => setIndex(files.findIndex((f) => f.filename === path))}
     />
   )
 
   return (
     <ReplyContext value={editable ? onReply : null}>
-      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 md:px-6 md:pt-5">
-        <div className="min-w-0">
-          <h2
-            className="line-clamp-2 text-lg leading-6 font-semibold wrap-anywhere md:text-2xl"
-            title={review.title}
-          >
-            {review.title}{" "}
-            <span className="hidden font-normal text-muted-foreground md:inline">
-              #{number}
-            </span>
-          </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-compact text-muted-foreground">
-            <GitPullRequestIcon className="size-3.5" />{" "}
-            <span className="capitalize">{state}</span>
-            <code>{review.head.slice(0, 8)}</code>
-            {comments.length > 0 && (
-              <Dialog>
-                <DialogTrigger render={<Button size="xs" variant="ghost" />}>
-                  <MessageSquareIcon /> {comments.length}{" "}
-                  {comments.length === 1 ? "comment" : "comments"}
-                </DialogTrigger>
-                <DialogContent className="max-h-5/6 overflow-y-auto sm:max-w-xl">
-                  <DialogTitle>Review threads</DialogTitle>
-                  <Threads comments={comments} showLocation />
-                </DialogContent>
-              </Dialog>
-            )}
-          </div>
-        </div>
-        {finish && (
-          <div className="absolute end-4 bottom-2 pb-safe-bottom md:static md:pb-0">
-            {finish}
-          </div>
-        )}
-      </div>
       {review.truncated && (
         <p
           role="status"
@@ -167,11 +139,19 @@ export default function ReviewWorkspace({
       ) : (
         <>
           <div className="hidden shrink-0 items-center gap-5 border-b px-6 py-2 md:flex">
-            <h3 className="me-auto font-semibold">
-              Files changed{" "}
-              <span className="ms-1 text-muted-foreground">{files.length}</span>
-            </h3>
-            <Counts {...total} />
+            <p className="me-auto flex items-center gap-2 text-compact text-muted-foreground">
+              Reviewing{" "}
+              <code className="text-xs">{review.head.slice(0, 8)}</code>
+              {comments.length > 0 && <ReviewThreads comments={comments} />}
+              <Button
+                size="xs"
+                variant="ghost"
+                title="Read the changes and comments from GitHub again"
+                onClick={onReload}
+              >
+                <RefreshCwIcon /> Reload
+              </Button>
+            </p>
             <div
               role="group"
               aria-label="Diff layout"
@@ -189,6 +169,7 @@ export default function ReviewWorkspace({
                 </Button>
               ))}
             </div>
+            {!mobile && finish}
           </div>
           <div className="flex min-h-0 flex-1">
             <aside className="hidden w-60 shrink-0 flex-col gap-3 border-e bg-muted/20 p-4 md:flex lg:w-72">
@@ -198,12 +179,10 @@ export default function ReviewWorkspace({
                   {viewed.size} of {files.length} viewed
                 </span>
               </p>
-              <Input
+              <PageSearch
+                label="Filter files"
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter files"
-                aria-label="Filter files"
-                type="search"
+                onValueChange={setFilter}
               />
               <nav aria-label="Changed files" className="overflow-y-auto">
                 {files.map(
@@ -235,7 +214,10 @@ export default function ReviewWorkspace({
                             className="size-3.5 shrink-0"
                           />
                         )}
-                        <Counts {...f} />
+                        <DiffCounts
+                          additions={f.additions}
+                          deletions={f.deletions}
+                        />
                       </button>
                     )
                 )}
@@ -270,7 +252,10 @@ export default function ReviewWorkspace({
                       {pending.length} pending
                     </span>
                   )}
-                  <Counts {...file} />
+                  <DiffCounts
+                    additions={file.additions}
+                    deletions={file.deletions}
+                  />
                   <label className="hidden items-center gap-2 md:flex">
                     <input
                       type="checkbox"
@@ -298,14 +283,14 @@ export default function ReviewWorkspace({
                   atLimit={drafts.length >= 100}
                   comments={comments.filter((c) => c.path === file.filename)}
                   drafts={pending}
-                  onChange={(draft, body) => {
+                  onChange={(changed, body) => {
                     const others = drafts.filter(
                       (d) =>
-                        d.path !== draft.path ||
-                        d.side !== draft.side ||
-                        d.line !== draft.line
+                        d.path !== changed.path ||
+                        d.side !== changed.side ||
+                        d.line !== changed.line
                     )
-                    setDrafts(body ? [...others, { ...draft, body }] : others)
+                    setDrafts(body ? [...others, { ...changed, body }] : others)
                   }}
                 />
               </section>
@@ -314,7 +299,7 @@ export default function ReviewWorkspace({
         </>
       )}
       <footer className="shrink-0 border-t bg-card pb-safe-bottom md:hidden">
-        <div className="flex min-h-15 items-center gap-2 px-4 py-2">
+        <div className="flex min-h-15 flex-wrap items-center gap-2 px-4 py-2">
           {files.length > 1 && (
             <Button
               size="touch"
@@ -325,6 +310,8 @@ export default function ReviewWorkspace({
               <ChevronRightIcon />
             </Button>
           )}
+          {comments.length > 0 && <ReviewThreads comments={comments} />}
+          {mobile && finish}
         </div>
       </footer>
     </ReplyContext>
@@ -333,19 +320,20 @@ export default function ReviewWorkspace({
 
 function FinishReview({
   number,
-  pending: { drafts, summary, setSummary },
+  draft: { drafts, summary, setSummary },
   stale,
   onSubmit,
   onDenied,
   onReload,
   onRemove,
   onView,
-}: Omit<WorkspaceProps, "review" | "onReply"> & {
+}: Omit<WorkspaceProps, "review" | "editable" | "onReply"> & {
   stale: Draft[]
   onRemove: (draft: Draft) => void
   onView: (path: string) => void
 }) {
   const [open, setOpen] = React.useState(false)
+  useScope("confirm", open)
   const login = useGitHubAccount().data?.message.login
   const [error, setError] = React.useState("")
   const form = useAppForm({
@@ -384,7 +372,7 @@ function FinishReview({
         else setOpen(next)
       }}
     >
-      <DialogTrigger render={<Button className="ms-auto h-11 md:h-9" />}>
+      <DialogTrigger render={<Button className="h-11 max-md:ms-auto md:h-9" />}>
         Finish review{" "}
         {drafts.length > 0 && (
           <span className="rounded-full bg-primary-foreground/15 px-1.5 text-xs">

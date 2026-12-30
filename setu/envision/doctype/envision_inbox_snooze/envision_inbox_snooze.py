@@ -15,8 +15,14 @@ again. So what is due is decided in UTC. ``returns_at_local`` is the same moment
 as Frappe would store it, only to sort beside Notification Log's ``creation``.
 
 Which one it is follows from the clock alone (setu.api.inbox), so nothing has
-to run at the return time. The row also keeps what the last change replaced, so
-an Undo names the change and never sends a time of its own.
+to run at the return time for the Inbox to be right. Only push notifications
+need a job (setu.push.deliver.push_returned): ``pushed_return_at_utc`` is the
+return time it last handled. One that equals ``returns_at_utc`` is done, and a
+new time is pushed again. A return the user makes themselves, by unsnoozing or
+by an Undo to a time already past, counts as handled.
+
+The row also keeps what the last change replaced, so an Undo names the change
+and never sends a time of its own.
 
 No role has permissions here: the only way in is setu.api.inbox, which checks
 the notification is the session user's to see.
@@ -48,6 +54,7 @@ class EnvisionInboxSnooze(Document):
 		from frappe.types import DF
 
 		notification_log: DF.Link
+		pushed_return_at_utc: DF.Datetime | None
 		returns_at_local: DF.Datetime
 		returns_at_utc: DF.Datetime
 		undo_expires_at_utc: DF.Datetime | None
@@ -134,23 +141,23 @@ def set_snooze(log: str, at_utc: datetime) -> str | None:
 	return move_snooze(row, at_utc)
 
 
-def move_snooze(row: Snooze, at_utc: datetime) -> str | None:
+def move_snooze(row: Snooze, at_utc: datetime, *, by_hand: bool = False) -> str | None:
 	"""Change when a locked snooze returns, keeping the time it had for an
-	undo. Returns the undo's token, None when nothing changes."""
+	undo. ``by_hand``: the user is bringing it back now, so that return is not
+	pushed. Returns the undo's token, None when nothing changes."""
 	if row.returns_at_utc == at_utc:
 		return None
 	token = frappe.generate_hash(length=32)
-	frappe.db.set_value(
-		SNOOZE,
-		row.name,
-		{
-			"returns_at_utc": at_utc,
-			"returns_at_local": site_time(at_utc),
-			"undo_token": token,
-			"undo_returns_at_utc": row.returns_at_utc,
-			"undo_expires_at_utc": utc_now() + UNDO_WINDOW,
-		},
-	)
+	values = {
+		"returns_at_utc": at_utc,
+		"returns_at_local": site_time(at_utc),
+		"undo_token": token,
+		"undo_returns_at_utc": row.returns_at_utc,
+		"undo_expires_at_utc": utc_now() + UNDO_WINDOW,
+	}
+	if by_hand:
+		values["pushed_return_at_utc"] = at_utc
+	frappe.db.set_value(SNOOZE, row.name, values)
 	return token
 
 
@@ -170,17 +177,18 @@ def restore_snooze(row: Snooze) -> None:
 	if previous is None:
 		frappe.db.delete(SNOOZE, {"name": row.name})
 		return
-	frappe.db.set_value(
-		SNOOZE,
-		row.name,
-		{
-			"returns_at_utc": previous,
-			"returns_at_local": site_time(previous),
-			"undo_token": None,
-			"undo_returns_at_utc": None,
-			"undo_expires_at_utc": None,
-		},
-	)
+	values = {
+		"returns_at_utc": previous,
+		"returns_at_local": site_time(previous),
+		"undo_token": None,
+		"undo_returns_at_utc": None,
+		"undo_expires_at_utc": None,
+	}
+	if previous <= utc_now():
+		# Back at once, by the user's own hand. That return may have been pushed
+		# before a later one replaced its mark, so it must not go out again.
+		values["pushed_return_at_utc"] = previous
+	frappe.db.set_value(SNOOZE, row.name, values)
 
 
 def locked_snooze(log: str) -> Snooze | None:

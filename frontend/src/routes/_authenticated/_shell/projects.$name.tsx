@@ -5,6 +5,7 @@ import { useScope } from "@/lib/commands"
 import { ProjectNotAvailable } from "@/components/project-not-available"
 import { isNotAvailableError } from "@/lib/frappe-error"
 import { useFrappeDoc } from "@/lib/frappe-query"
+import { useHasPullRequests } from "@/lib/pulls"
 
 // Layout for a single Project: its sections (Tasks, Settings, ...) are child
 // routes, and the sidebar lists them under the project (Paper: "Projects and
@@ -29,6 +30,11 @@ function ProjectLayout() {
     "nav.messageBoard",
     () => void navigate({ to: "/projects/$name/messages", params: { name } }),
     !isNotAvailableError(error)
+  )
+  usePageCommand(
+    "nav.pullRequests",
+    () => void navigate({ to: "/projects/$name/pulls", params: { name } }),
+    useHasPullRequests(name)
   )
   if (isNotAvailableError(error)) return <ProjectNotAvailable project={name} />
   return <Outlet />

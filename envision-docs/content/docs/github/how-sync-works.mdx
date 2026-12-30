@@ -56,9 +56,9 @@ Key rules:
 
 Only **Bug** syncs with GitHub:
 
-- Publishing a **Bug** task (or changing a synced task to **Bug**) adds GitHub's `bug` label to the Issue; changing a **Bug** back to **Task** or **Story** removes the `bug` label.
+- Publishing a **Bug** task (or changing a synced task to **Bug**) adds GitHub's `bug` label to the Issue; changing a **Bug** back to **Task** removes the `bug` label.
 - On GitHub, adding the `bug` label or setting the Issue type to **Bug** sets the task to **Bug**; removing both changes a **Bug** task back to **Task**.
-- **Story** and **Task** stay Envision-only—non-bug Issues leave them as they are.
+- **Task** stays Envision-only—non-bug Issues leave it as it is.
 
 ## Statuses
 
@@ -68,7 +68,7 @@ GitHub only has open and closed states:
 | --- | --- |
 | Done | Closed as completed |
 | Cancelled | Closed as not planned |
-| Todo, In Progress, Review, Blocked | Open |
+| Backlog, Todo, In Progress, Review, Blocked | Open |
 
 | GitHub → Envision | |
 | --- | --- |
@@ -76,7 +76,7 @@ GitHub only has open and closed states:
 | Closed as not planned, or as duplicate | Cancelled |
 | Closed any other way | Done |
 
-Switching between Todo, In Progress, Review, and Blocked doesn't update the Issue. Reopening an Issue only changes Done or Cancelled tasks. Because a task with open subtasks can't become Done, closing its Issue on GitHub fails until all subtasks are finished.
+Switching between Backlog, Todo, In Progress, Review, and Blocked doesn't update the Issue. Reopening an Issue only changes Done or Cancelled tasks. Because a task with open subtasks can't become Done, closing its Issue on GitHub fails until all subtasks are finished.
 
 ## Sub-issues
 
@@ -142,6 +142,6 @@ If you edit a task while a GitHub update for the same field is pending, Envision
 <Cards>
   <Card title="GitHub sync overview" href="/docs/github/overview" description="What syncs and what is shared." />
   <Card title="Connect a repository" href="/docs/github/connect-a-repository" description="Turn sync on or off for a project." />
-  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Track linked pull requests and review diffs in Envision." />
+  <Card title="Pull requests and code review" href="/docs/github/pull-requests" description="Browse and review the repository's pull requests." />
   <Card title="Site moves and recovery" href="/docs/github/site-moves-and-recovery" description="When sync pauses after a move or restore." />
 </Cards>

@@ -28,6 +28,7 @@ import {
   type SnoozeTarget,
 } from "@/components/inbox/snooze-picker"
 import { useSnoozeActions } from "@/components/inbox/use-snooze-actions"
+import { PushPrompt } from "@/components/push/push-prompt"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -82,7 +83,7 @@ export function InboxPage() {
   const { markRecordRead, markAllRead } = useMarkInboxRead()
 
   // A new notification, a read in another tab or a snooze that is over
-  // refreshes every page shown (useInboxLive, in the sidebar).
+  // refreshes every page shown (useInboxLive, in the app shell).
 
   const { leaving, snoozeItem, unsnoozeItem } = useSnoozeActions()
   const listRef = useRef<HTMLDivElement>(null)
@@ -213,6 +214,7 @@ export function InboxPage() {
             </div>
             {mobile ? null : markAllButton}
           </div>
+          <PushPrompt onClosed={() => listRef.current?.focus()} />
           {caughtUp ? null : (
             <InboxFilters
               counts={counts?.message}

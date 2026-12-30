@@ -39,7 +39,7 @@ CREATE: OutboundAction = "create"
 PUSH: OutboundAction = "push"
 DELETE: Action = "delete"
 TRANSFERRED: InboundAction = "transferred"
-# ``type`` is only Bug ↔ the GitHub ``bug`` label or Issue type; Story never syncs.
+# ``type`` is only Bug ↔ the GitHub ``bug`` label or Issue type.
 FIELD_RESOURCES: frozenset[FieldResource] = frozenset({"title", "description", "status", "parent", "type"})
 
 VOCABULARIES: dict[Direction, Vocabulary] = {

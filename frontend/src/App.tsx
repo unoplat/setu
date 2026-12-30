@@ -10,6 +10,7 @@ import {
 } from "frappe-react-sdk"
 
 import { EnvisionLogo } from "@/components/envision-logo"
+import { PushBridge } from "@/components/push/push-bridge"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -134,6 +135,16 @@ function useReconnectOnResume(
   }, [socket, signedIn])
 }
 
+/** Where a clicked notification leads (PushBridge). */
+function openPath(path: string) {
+  void router.navigate({
+    // The router takes its /envision base path off a href.
+    href: path,
+    // The comments scroll to the one linked once they are there (inboxLink).
+    hashScrollIntoView: false,
+  })
+}
+
 function RouterWithAuth() {
   // Re-checked on window focus (useCurrentUser), so a session that ended
   // elsewhere clears `currentUser` and the next navigation hits the login
@@ -230,10 +241,19 @@ function RouterWithAuth() {
     )
   }
   return (
-    <RouterProvider
-      router={router}
-      context={{ auth: { currentUser, access }, queryClient }}
-    />
+    <>
+      {currentUser && access ? (
+        <PushBridge
+          user={currentUser}
+          hasAccess={access.hasAccess}
+          openPath={openPath}
+        />
+      ) : null}
+      <RouterProvider
+        router={router}
+        context={{ auth: { currentUser, access }, queryClient }}
+      />
+    </>
   )
 }
 

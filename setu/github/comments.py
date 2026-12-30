@@ -440,7 +440,8 @@ def quote_markdown(comment_name: str) -> str | None:
 def markdown_for(html: str | None) -> str:
 	"""Comment HTML as GitHub Markdown. A conversion error fails the key: it shows and retries."""
 	try:
-		return convert.html_to_markdown(plain_mentions(html), site_url=site_url())["markdown"]
+		result = convert.html_to_markdown(plain_mentions(html), site_url=site_url(), check_roundtrip=False)
+		return result["markdown"]
 	except Exception as exc:
 		raise GitHubError(
 			_("Envision could not convert this comment for GitHub ({0}).").format(type(exc).__name__)

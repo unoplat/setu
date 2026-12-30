@@ -24,7 +24,7 @@ Envision is an open-source product planning app built on ERPNext and the Frappe 
 
 ## Operating Context
 
-Teams switch among Envision-enabled Projects from a persistent sidebar. Global navigation provides Home, My tasks, Inbox, and application Settings. Each Project exposes Tasks, Milestones, Modules, Links, Project Settings, and private Views; My tasks has private Views of its own. App-level access is gated by the `Envision User` and `Envision Administrator` roles managed in Frappe Desk; either role alone carries the Project and Task permissions Envision needs. Each Envision-enabled Project is open to Envision Administrators and to its members.
+Teams switch among Envision-enabled Projects from a persistent sidebar. Global navigation provides Home, My tasks, Inbox, and application Settings. Each Project exposes Tasks, Milestones, Modules, Pull requests (when a GitHub repository is connected), Links, Project Settings, and private Views; My tasks has private Views of its own. App-level access is gated by the `Envision User` and `Envision Administrator` roles managed in Frappe Desk; either role alone carries the Project and Task permissions Envision needs. Each Envision-enabled Project is open to Envision Administrators and to its members.
 
 The primary Project workflow is a Kanban Board. Modules appear as rows on the Board and statuses as columns. Users scan the Board, filter Tasks, open or move Cards, and add Tasks without leaving it.
 
@@ -36,7 +36,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 
 - Multi-Project navigation with expandable Project sections and visible signed-in identity, including the Envision role label (`Administrator` or `Member`).
 - Global Home, My tasks, Inbox, and application Settings.
-- Project-scoped Tasks, Milestones, Modules, Links, Settings, and private Views.
+- Project-scoped Tasks, Milestones, Modules, Pull requests (when a GitHub repository is connected), Links, Settings, and private Views.
 - My tasks shows the Tasks assigned to the signed-in user across every Envision-enabled Project they can open, Done Tasks included, with private Views of its own.
 - Search palette (`Cmd/Ctrl+K`) for Tasks, Milestones, Modules, Links, Projects, and actions; every action shows its shortcut.
 - Inbox shows assignments and mentions with an unread badge and filters.
@@ -44,7 +44,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 
 ### Keyboard-first
 
-- Two-key navigation sequences (for example `G` then `P` for Projects), `N` for a new Project, `D` for dark mode.
+- Two-key navigation sequences (for example `G` then `P` for Projects), `N` for a new Project, `D` for dark mode, `S` or `/` for the search field of the page.
 - `Cmd/Ctrl+Enter` creates, saves, or posts a comment from any field; `Cmd/Ctrl+Shift+Enter` expands the description into a full-height editor; `Esc` returns with edits kept.
 - Board Cards can be moved with the keyboard as well as by dragging.
 - Every shortcut is rebindable in Settings (single key, chord, or sequence), with conflict warnings and reset.
@@ -64,9 +64,17 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 - Eligible open Issues import as Tasks. A Task publishes to GitHub when given the `github` tag and the destination is confirmed; publishing shares Task content with everyone who can access that repository.
 - Linked titles, descriptions, statuses, comments, and supported parent/sub-issue relationships stay in sync. Sync status is visible and failed updates can be retried.
 
+### GitHub pull requests
+
+- A Project with a connected GitHub repository has a Pull requests section, whether or not Issue sync is on. It lists the open pull requests waiting on the viewer first, then their own, then everyone else's.
+- A pull request opens full width with Summary, Timeline and Files changed. Any pull request in the repository can be reviewed there, linked to a Task or not.
+- Everything is read live from GitHub with the viewer's own account, connected once per person. Reading needs Project read access; reviewing and replying need write access.
+- Pending review comments are kept in memory only, and leaving the page asks first.
+- Not built: merging or closing a pull request, and editing its labels or reviewers.
+
 ### Kanban Board
 
-- Status columns with column actions. Neither column headers nor the Module sections within them show Task counts. Each column represents the Task's Status; the Board shows Todo, In Progress, Review, Blocked, Done, and Cancelled.
+- Status columns with column actions. Neither column headers nor the Module sections within them show Task counts. Each column represents the Task's Status; the Board shows Backlog, Todo, In Progress, Review, Blocked, Done, and Cancelled.
 - Task Cards can be opened by click or Enter and moved between columns by dragging.
 - Cancelling a Task moves it to the Cancelled column. Cancelled Tasks do not count as completed work or Milestone progress, and cancelling a linked Task closes its GitHub Issue as not planned.
 - Tasks can be added from every Board column except Cancelled.
@@ -77,7 +85,7 @@ Envision is used on desktop and on phones. Every screen must work at phone width
 ### Task Cards
 
 - The Task Card specification requires the ERPNext Task ID, title, Expected Start Date presented as Start Date, and Expected End Date presented as Due Date.
-- Optional planning and ownership context can include Task Type (Story, Task, or Bug), Priority, assignee, associated Milestone Task, and Frappe document tags.
+- Optional planning and ownership context can include Task Type (Task or Bug), Priority, assignee, associated Milestone Task, and Frappe document tags.
 - Cards show no separate Status field because the Board column supplies Status.
 - Tag overflow shows two tags and a `+N` trigger that reveals the full list.
 - Compact and comfortable density change spacing without changing Card content.

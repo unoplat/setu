@@ -133,6 +133,8 @@ export type KanbanBoardProps = {
    * to "sections".
    */
   layout?: "sections" | "rows"
+  /** Envision, rows layout: the column a phone shows first; else the first one. */
+  mobileStartColumnId?: string
   /**
    * Envision, rows layout: the "+" on a swimlane's header. On a phone the
    * header sits in one column, which is passed as `columnId`; on a wider

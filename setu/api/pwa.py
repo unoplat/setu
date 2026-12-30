@@ -6,7 +6,9 @@ from werkzeug.wrappers import Response
 from setu.access import envision_endpoint
 
 # Envision's Web App Manifest, so a phone or desktop browser can install
-# /envision as its own app (no service worker; the app stays online-only).
+# /envision as its own app. The app stays online-only: its service worker
+# (setu/push/service_worker.js) only shows push notifications, and is
+# registered by frontend/src/lib/push-device.ts rather than from here.
 #
 # It is served from this endpoint rather than as a file under /assets: bench's
 # nginx caches /assets for a year and has no MIME type for .webmanifest, which

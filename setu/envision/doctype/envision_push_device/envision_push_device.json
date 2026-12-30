@@ -1,0 +1,92 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-29 12:00:00.000000",
+ "description": "One browser that a user turned notifications on in. Private, written by the server, and removed on sign-out or when the push service says it is gone.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "endpoint",
+  "endpoint_hash",
+  "p256dh",
+  "auth",
+  "label",
+  "last_seen"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "The push service's address for this browser. Whoever holds it can end the subscription, so it is never logged.",
+   "fieldname": "endpoint",
+   "fieldtype": "Long Text",
+   "label": "Endpoint",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "SHA-256 of the endpoint, which is too long to index itself.",
+   "fieldname": "endpoint_hash",
+   "fieldtype": "Data",
+   "label": "Endpoint Hash",
+   "length": 64,
+   "read_only": 1,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "description": "The browser's key that messages are encrypted for.",
+   "fieldname": "p256dh",
+   "fieldtype": "Data",
+   "label": "Public Key",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The browser's secret that messages are encrypted with.",
+   "fieldname": "auth",
+   "fieldtype": "Data",
+   "label": "Auth Secret",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The browser and system, so a user can tell their devices apart.",
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Label",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_seen",
+   "fieldtype": "Datetime",
+   "label": "Last Seen",
+   "read_only": 1
+  }
+ ],
+ "hide_toolbar": 1,
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Envision",
+ "name": "Envision Push Device",
+ "owner": "Administrator",
+ "permissions": [],
+ "read_only": 1,
+ "show_name_in_global_search": 0,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

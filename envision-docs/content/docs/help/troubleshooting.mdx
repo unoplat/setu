@@ -66,7 +66,7 @@ Upgrading to a version with Envision roles auto-grants **Envision Administrator*
 
 ### A task moved back to Todo and says Overdue
 
-**Why:** ERPNext's daily job marks open past-due tasks *Overdue*, which Envision displays in **Todo**. From v0.11, **In Progress**, **Review**, and **Blocked** tasks stay in their column (only **Todo** tasks become Overdue), while still showing as overdue on the card and task page. On v0.10.0 and earlier, late **In Progress** and **Review** tasks also moved back to **Todo**.
+**Why:** ERPNext's daily job marks open past-due tasks *Overdue*, which Envision displays in **Todo**. From v0.11, **In Progress**, **Review**, and **Blocked** tasks stay in their column (only **Todo** tasks become Overdue), while still showing as overdue on the card and task page. **Backlog** tasks stay in their column too. On v0.10.0 and earlier, late **In Progress** and **Review** tasks also moved back to **Todo**.
 
 **Fix:** Drag the task back or push out its due date. Update to v0.11 or later if you're still on v0.10.0.
 
@@ -130,13 +130,13 @@ Use `https://erp.example.com` (not `http://…` or `/envision`), then reload **S
 
 **Fix:** Synced tasks require public images. Tagging a task `github` makes existing private images public and blocks new private uploads. If still missing, verify `host_name` is your public URL, then re-save the description.
 
-### I can't review a linked pull request (or no Review button appears)
+### I can't open or review a pull request
 
-**Why:** Reviewing pull requests requires your own personal GitHub account connected to Envision, repository access on that GitHub account, and—for GitHub Apps created before v0.12—the personal-review **Callback URL** configured in GitHub App settings.
+**Why:** Pull requests are read with your own GitHub account, so it must be connected to Envision and able to open the repository. Reviewing also needs permission to edit the project. GitHub Apps created before v0.12 need the personal-review **Callback URL** in their GitHub App settings.
 
 **Fix:**
 
-1. Open **Settings** → **GitHub** and select **Connect GitHub account** (or **Reconnect** if your authorization expired).
+1. Open the project's **Pull requests** section or **Settings** → **GitHub**, and select **Connect GitHub account** (or reconnect if your authorization expired).
 2. Confirm your GitHub account can open the pull request on GitHub.
 3. If connecting fails with a callback error, ask an Envision Administrator to check **Set up personal pull request reviews** in **Settings** → **GitHub** ([Pull requests and code review](/docs/github/pull-requests#connect-your-personal-github-account)).
 
@@ -147,6 +147,12 @@ Use `https://erp.example.com` (not `http://…` or `/envision`), then reload **S
 **Why:** Installation requires `https://`, and Safari on iPhone/iPad.
 
 **Fix:** Use `https://`. On iPhone or iPad, open Safari: **Share** → **Add to Home Screen**. See [Install as an app](/docs/pwa) and [Install troubleshooting](/docs/pwa/troubleshooting).
+
+### I'm not getting notifications on my device <Since dev />
+
+**Why:** Notifications are off or blocked on that device, a Focus or Do Not Disturb mode hides them, or the site is paused. On an iPhone or iPad, they only work in the Home Screen app.
+
+**Fix:** Open **Settings** → **Notifications** on that device to see what's in the way. See [I'm not getting notifications](/docs/pwa/troubleshooting#im-not-getting-notifications).
 
 ### Things look out of date after I come back to the app
 

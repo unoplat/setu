@@ -82,7 +82,7 @@ See [Update Envision](/docs/admin/updates).
 bench --site <your-site> uninstall-app setu
 ```
 
-Before removal, Envision resets **Blocked** tasks to **Open** (ERPNext has no Blocked status) and removes the Envision roles' Project and Task permission rules. Copied ERPNext rules stay intact.
+Before removal, Envision resets **Backlog** and **Blocked** tasks to **Open** (ERPNext has neither status) and removes the Envision roles' Project and Task permission rules. Copied ERPNext rules stay intact.
 
 <Callout type="error" title="Uninstalling removes Envision's own data">
 `uninstall-app` deletes Envision's doctypes and records (modules, links, saved views, todos, project memberships). ERPNext projects and tasks stay. Back up first.

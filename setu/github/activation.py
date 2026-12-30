@@ -156,13 +156,24 @@ def backlog(project: str) -> tuple[list[str], list[str], str]:
 			pluck="task",
 		)
 	)
+	marked = set(
+		frappe.get_all(
+			store.ISSUE_SYNC,
+			filters={
+				"project": project,
+				"repository_id": repository,
+				"sync_state": ["in", list(link_state.MARKS)],
+			},
+			pluck="task",
+		)
+	)
 	roots: list[str] = []
 	publishing: dict[str, None] = {}
 	for name in tagged:
 		if name in linked or name in publishing:
 			continue
 		roots.append(name)
-		for row in links.subtree_rows(name):
+		for row in links.outside_disconnected_branches(links.subtree_rows(name), marked):
 			if not links.ineligible_reason(row) and row.project == project:
 				publishing[row.name] = None
 	if publishing:
@@ -290,6 +301,8 @@ def record_activation(route_name: str) -> None:
 			"deletion_acknowledged_on": now,
 			"activation_import_state": QUEUED,
 			"activation_import_page": 1,
+			"recovery_cursor": None,
+			"recovery_sweep_end": None,
 			"last_error": None,
 		}
 	)

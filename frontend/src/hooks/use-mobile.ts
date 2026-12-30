@@ -1,7 +1,8 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
-const MOBILE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
+// Tailwind's `max-md`, in rem as there: with a larger browser font size a
+// pixel width would disagree with the CSS about which layout is shown.
+const MOBILE_QUERY = "(width < 48rem)"
 
 function matchesMobile(): boolean {
   if (typeof window === "undefined") return false

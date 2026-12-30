@@ -87,7 +87,7 @@ export function TaskActivityLog({ task }: { task: TaskDetail }) {
 }
 
 /**
- * 09's type chip (Story, Task or Bug) and the Task's ID, above the title, and
+ * 09's type chip (Task or Bug) and the Task's ID, above the title, and
  * on a Subtask 09l's "Subtask of …", opening the parent.
  */
 export function TaskKind({
@@ -129,8 +129,8 @@ export function TaskKind({
 
 /**
  * "Overdue" beside the Status of a Task past its due date and not done. A
- * Todo Task's status becomes Overdue (shown as Todo); one In Progress, in
- * Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
+ * Todo Task's status becomes Overdue (shown as Todo); one in Backlog, In
+ * Progress, in Review or Blocked keeps its status, so the due date decides (isTaskOverdue).
  */
 export function OverdueNote({
   status,

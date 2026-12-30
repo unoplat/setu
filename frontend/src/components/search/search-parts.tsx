@@ -31,7 +31,7 @@ const RECORD_ICONS: Record<Exclude<RecordType, "link">, React.ReactNode> = {
 
 /**
  * A result's kind as an icon; a link wears its type's, and a Task its Task
- * type's (Story, Task or Bug), sized by the row like the others.
+ * type's (Task or Bug), sized by the row like the others.
  */
 export function RecordIcon({ result }: { result: SearchResult }) {
   if (result.type === "task") {

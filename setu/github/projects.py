@@ -147,8 +147,10 @@ def validate_route_document(doc) -> None:
 		)
 
 
-def route_problem(project: dict | None, repository: dict | None) -> str | None:
-	"""The first reason a Project/repository pair cannot carry Issues, or None."""
+def route_problem(project: dict | None, repository: dict | None, *, needs_issues: bool = True) -> str | None:
+	"""The first reason a Project/repository pair cannot carry Issues, or None.
+
+	Pull requests work in a repository whose Issues are off: they pass ``needs_issues=False``."""
 	settings = client.settings()
 	if not settings.app_id:
 		return "app_not_connected"
@@ -169,7 +171,7 @@ def route_problem(project: dict | None, repository: dict | None) -> str | None:
 		return "repository_unavailable"
 	if repository.archived:
 		return "repository_archived"
-	if not repository.has_issues:
+	if needs_issues and not repository.has_issues:
 		return "issues_disabled"
 	installation = frappe.db.get_value(
 		connection.INSTALLATION,
@@ -186,7 +188,9 @@ def route_problem(project: dict | None, repository: dict | None) -> str | None:
 	return None
 
 
-def route_for(*, project: str | None = None, repository: str | None = None) -> dict | None:
+def route_for(
+	*, project: str | None = None, repository: str | None = None, needs_issues: bool = True
+) -> dict | None:
 	"""A saved route by Project or by repository ID, without permission checks.
 
 	For internal callers only. ``routable`` says the pair could carry Issues
@@ -202,7 +206,7 @@ def route_for(*, project: str | None = None, repository: str | None = None) -> d
 	repository_row = frappe.db.get_value(
 		connection.REPOSITORY, route.repository, REPOSITORY_FIELDS, as_dict=True
 	)
-	reason = route_problem(project_row, repository_row)
+	reason = route_problem(project_row, repository_row, needs_issues=needs_issues)
 	return {
 		"name": route.name,
 		"project": route.project,

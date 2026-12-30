@@ -16,14 +16,13 @@ comments. docs/github-description-fidelity.md is the contract. In short:
   Markdown, with raw HTML for what Markdown has no syntax for (``<ins>``,
   ``<mark>``, ``<kbd>``, ``<details>``, sized images). Before that it reports
   formatting GitHub cannot show and takes out addresses GitHub readers cannot
-  open; after, it renders the Markdown back and compares the two, so anything
-  markdownify escapes or nests differently is reported as a conversion
-  diagnostic.
+  open. By default it renders the Markdown back to detect changes in escaping
+  or nesting. Outbound sync skips this diagnostic, not the safety checks.
 - Both report what they could not carry as ``dropped`` codes. ``lossy`` is set
   when one of them changes what a reader sees. ``blocks_edit`` says whether an
   inbound copy must only be edited on GitHub.
-- ``issue_body`` adds the integration marker and says whether the body differs
-  from GitHub's at all.
+- ``issue_body`` adds the optional integration marker and says whether the
+  body differs from GitHub's at all.
 
 Nothing here fetches a URL. Addresses only this site can serve (relative,
 ``/private/…``, ``/api/method/…``) and ``data:`` images are never copied to
@@ -274,11 +273,15 @@ def markdown_to_html(markdown: str | None) -> HtmlResult:
 	return {"html": clean, "lossy": _lossy(dropped), "dropped": dropped}
 
 
-def html_to_markdown(html: str | None, *, site_url: str | None = None) -> MarkdownResult:
+def html_to_markdown(
+	html: str | None, *, site_url: str | None = None, check_roundtrip: bool = True
+) -> MarkdownResult:
 	"""A description's HTML as GitHub Markdown, and what it could not carry.
 
 	``site_url`` limits the private-address check to this site's host; without
 	it, any ``/private/…`` or ``/api/method/…`` address counts as private.
+	Set ``check_roundtrip=False`` to skip the render and comparison used only
+	to report ``roundtrip_mismatch``.
 	"""
 	source = (html or "").strip()
 	if not source:
@@ -306,24 +309,36 @@ def html_to_markdown(html: str | None, *, site_url: str | None = None) -> Markdo
 	)
 	# Only worth checking when nothing was reported: then any difference is
 	# something markdownify escaped or nested in a way that changes the Issue.
-	if not dropped and _canonical_html(_render(markdown, [])) != _canonical_html(prepared):
+	if (
+		check_roundtrip
+		and not dropped
+		and _canonical_html(_render(markdown, [])) != _canonical_html(prepared)
+	):
 		_flag(dropped, "roundtrip_mismatch")
 	return {"markdown": markdown, "lossy": _lossy(dropped), "dropped": dropped}
 
 
 def issue_body(
-	html: str | None, *, marker: str, remote_body: str | None = None, site_url: str | None = None
+	html: str | None,
+	*,
+	marker: str | None,
+	remote_body: str | None = None,
+	site_url: str | None = None,
+	check_roundtrip: bool = True,
 ) -> IssueBody:
 	"""The Issue body for a description, ready to create or update an Issue.
 
+	- Pass ``marker=None`` for an imported Issue. Otherwise an existing marker
+	  on ``remote_body`` takes precedence over the supplied marker.
 	- ``remote_body`` is GitHub's current body; leave it out when creating.
-	  Its marker, if any, is kept, so a body only ever carries one.
 	- ``changed`` is False when GitHub already shows this content (markers,
 	  line endings and trailing spaces aside): send no ``body`` field then.
 	- A ``body_too_long`` result must not be sent; GitHub would refuse it.
 	"""
-	result = html_to_markdown(html, site_url=site_url)
-	body = add_marker(result["markdown"], find_marker(remote_body) or marker)
+	result = html_to_markdown(html, site_url=site_url, check_roundtrip=check_roundtrip)
+	body = result["markdown"]
+	if marker is not None:
+		body = add_marker(body, find_marker(remote_body) or marker)
 	dropped = list(result["dropped"])
 	if len(body) > MAX_BODY_LENGTH:
 		_flag(dropped, "body_too_long")
@@ -417,6 +432,13 @@ def add_marker(markdown: str | None, marker: str) -> str:
 
 
 # Inbound: Markdown → editor HTML.
+
+
+def readable_html(markdown: str | None) -> str:
+	"""Markdown as sanitized HTML that is only shown, never saved or sent back, so what it
+	could not carry isn't worked out."""
+	html = _render(markdown or "", [])
+	return sanitize_html(html, always_sanitize=True).strip() if html else ""
 
 
 def _render(markdown: str, dropped: list[LossCode]) -> str:
