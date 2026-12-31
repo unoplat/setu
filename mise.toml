@@ -3,6 +3,10 @@
 uv = "0.13.6"
 ruff = "0.17.6"
 ty = "1.2.0"
+# Yarn Classic, as Bench and Pilot use.
+yarn = "1.22.22"
+# Keep node aligned with .github/workflows/ci.yml.
+node = "24"
 
 [env]
 # Local Frappe Manager bench used to resolve frappe/erpnext imports for ty.

@@ -1,7 +1,7 @@
-diff --git a/lib/LinkEditBlock-C8XW8TcI.js b/lib/LinkEditBlock-C8XW8TcI.js
+diff --git a/node_modules/reactjs-tiptap-editor/lib/LinkEditBlock-C8XW8TcI.js b/node_modules/reactjs-tiptap-editor/lib/LinkEditBlock-C8XW8TcI.js
 index bf59b706ceceffd479fa1d19016c2210e84f4bfe..3fce1c0a454ab942ac19e2f62ee2563757fc825a 100644
---- a/lib/LinkEditBlock-C8XW8TcI.js
-+++ b/lib/LinkEditBlock-C8XW8TcI.js
+--- a/node_modules/reactjs-tiptap-editor/lib/LinkEditBlock-C8XW8TcI.js
++++ b/node_modules/reactjs-tiptap-editor/lib/LinkEditBlock-C8XW8TcI.js
 @@ -110,6 +110,9 @@ function w(a) {
  	}), [l, d] = g(!1), f = h(null), _ = h(null), b = u(C.name);
  	m(() => {
@@ -12,10 +12,10 @@ index bf59b706ceceffd479fa1d19016c2210e84f4bfe..3fce1c0a454ab942ac19e2f62ee25637
  			let { from: e, to: t, empty: n } = a.editor.state.selection, r = b?.options, i = "", o = "", s = r?.HTMLAttributes?.target, l = a.editor.state.doc.nodeAt(e);
  			if (l) {
  				let r = l.marks.find((e) => e.type.name === "link");
-diff --git a/lib/RichTextBubbleMedia.js b/lib/RichTextBubbleMedia.js
+diff --git a/node_modules/reactjs-tiptap-editor/lib/RichTextBubbleMedia.js b/node_modules/reactjs-tiptap-editor/lib/RichTextBubbleMedia.js
 index 4b9feac8e979eaefa9f89edd03721f235488838f..aa667d8fc60fc3404d4a0ce41c0182df66d90a98 100644
---- a/lib/RichTextBubbleMedia.js
-+++ b/lib/RichTextBubbleMedia.js
+--- a/node_modules/reactjs-tiptap-editor/lib/RichTextBubbleMedia.js
++++ b/node_modules/reactjs-tiptap-editor/lib/RichTextBubbleMedia.js
 @@ -8,5 +8,5 @@
  import { t as u } from "./store-Dc4UPNv_.js";
  import { Fragment as d, useMemo as f } from "react";
@@ -48,10 +48,10 @@ index 4b9feac8e979eaefa9f89edd03721f235488838f..aa667d8fc60fc3404d4a0ce41c0182df
  		}) : /* @__PURE__ */ m(p, {})
  	}) : /* @__PURE__ */ m(p, {});
  }
-diff --git a/lib/SlashCommand.js b/lib/SlashCommand.js
+diff --git a/node_modules/reactjs-tiptap-editor/lib/SlashCommand.js b/node_modules/reactjs-tiptap-editor/lib/SlashCommand.js
 index d169b5ecc4b734ceaf29d4693102b6aa11137e4c..bd34bd34e29b50363db97694b51b39fe3f359520 100644
---- a/lib/SlashCommand.js
-+++ b/lib/SlashCommand.js
+--- a/node_modules/reactjs-tiptap-editor/lib/SlashCommand.js
++++ b/node_modules/reactjs-tiptap-editor/lib/SlashCommand.js
 @@ -48,6 +48,7 @@ function C(r, o) {
  		});
  	}, [c, h]);
@@ -68,10 +68,10 @@ index d169b5ecc4b734ceaf29d4693102b6aa11137e4c..bd34bd34e29b50363db97694b51b39fe
  			command: ({ editor: e, range: t, props: n }) => {
  				let { view: r } = e;
  				n.action({
-diff --git a/lib/components/Bubble/RichTextBubbleMedia.d.ts b/lib/components/Bubble/RichTextBubbleMedia.d.ts
+diff --git a/node_modules/reactjs-tiptap-editor/lib/components/Bubble/RichTextBubbleMedia.d.ts b/node_modules/reactjs-tiptap-editor/lib/components/Bubble/RichTextBubbleMedia.d.ts
 index ee7c9006b32977c8d7baa16ffda09d5d5e63d3db..36a18708068fd940d6508751500cb2c77bace9f3 100644
---- a/lib/components/Bubble/RichTextBubbleMedia.d.ts
-+++ b/lib/components/Bubble/RichTextBubbleMedia.d.ts
+--- a/node_modules/reactjs-tiptap-editor/lib/components/Bubble/RichTextBubbleMedia.d.ts
++++ b/node_modules/reactjs-tiptap-editor/lib/components/Bubble/RichTextBubbleMedia.d.ts
 @@ -1,4 +1,4 @@
 -declare function RichTextBubbleImage(): import('react').JSX.Element;
 +declare function RichTextBubbleImage(props: { children?: import('react').ReactNode }): import('react').JSX.Element;

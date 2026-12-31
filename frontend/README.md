@@ -4,24 +4,24 @@ This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
 
 ## Browser tests
 
-From `frontend/`, use Node 24 and the Bun version in `package.json`:
+From `frontend/`, use the Node and Yarn versions in `../mise.toml`
+(`mise install`):
 
 ```sh
-bun install --frozen-lockfile
+yarn install --frozen-lockfile
 ./node_modules/.bin/playwright install --only-shell chromium
-bun run test:typecheck
-bun run test
+yarn run test:typecheck
+yarn run test
 ```
 
 On a fresh Ubuntu runner, add `--with-deps` to the Playwright install command
 to install Chromium's system libraries. Run the install again after upgrading
-Playwright. Use `bun run test editor` or `bun run test task-saves` for one suite.
-Use **`bun run test`**, not `bun test`: the package script runs the project's
-Vite+ Vitest version in headless Chromium.
+Playwright. Use `yarn run test editor` or `yarn run test task-saves` for one suite.
+The package script runs the project's Vite+ Vitest version in headless Chromium.
 
 The **Frontend (Chromium)** job in `.github/workflows/ci.yml` runs separately
-from the Frappe **Server** job. It uses the same root Yarn install (which runs
-Bun with the frozen frontend lockfile). The tests mount React components and
+from the Frappe **Server** job. It uses the same root Yarn install as Bench
+(`frontend/` is a workspace of the root `package.json`). The tests mount React components and
 simulate Frappe requests; they need neither a site nor database credentials.
 Neither test type-checking nor browser installation runs during `bench build`.
 
