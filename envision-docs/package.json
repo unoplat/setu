@@ -12,7 +12,7 @@
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "check-links": "tsx ./scripts/check-links.ts",
+    "check-links": "bun --preload ./scripts/preload.ts ./scripts/check-links.ts",
     "deploy": "wrangler deploy"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/router-cli": "^1.168.2",
+    "@types/bun": "^1.4.5",
     "@types/mdx": "^2.0.14",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
@@ -46,9 +47,7 @@
     "nitro": "3.0.261103-rc",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.96.0",
-    "rolldown": "~1.4.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.18",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "wrangler": "^4.173.1"

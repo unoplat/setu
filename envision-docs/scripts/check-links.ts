@@ -2,19 +2,14 @@
 // https://fumadocs.dev/docs/tanstack-start/markdown/validate-links
 // and also checks that every local asset (e.g. `/screenshots/...`) exists in `public/`.
 //
-// Run with `mise run check-links` (tsx ./scripts/check-links.ts).
+// Run with `mise run check-links` (bun --preload ./scripts/preload.ts ./scripts/check-links.ts).
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TOCItemType } from 'fumadocs-core/toc';
 import { type FileObject, printErrors, scanURLs, validateFiles } from 'next-validate-link';
-import { register } from 'fumadocs-mdx/node';
+import { source } from '@/lib/source';
 
-// Lets Node import the MDX content outside of Vite; it must run before the source is imported.
-// https://fumadocs.dev/docs/mdx/loader/node
-register();
-const { source } = await import('@/lib/source');
-
-const publicDir = join(import.meta.dirname, '..', 'public');
+const publicDir = join(import.meta.dir, '..', 'public');
 /** URLs served by routes or prerendered files rather than pages */
 const extraRoutes = [
   '/',

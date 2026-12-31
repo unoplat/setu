@@ -2,53 +2,56 @@
 # `mise tasks` lists them.
 
 [tools]
-# Yarn comes from the repository root's mise.toml; node is the version tested.
+# Bun installs packages and runs scripts; Node runs Vite, the prerenderer and Wrangler
+# (Vite's prerender preview Worker fails under the Bun runtime).
+# Keep bun aligned with frontend/mise.toml and package.json; node is the version tested.
+bun = "1.4.2"
 node = "24.20.0"
 
 [tasks.install]
-description = "Install dependencies from yarn.lock and generate the route tree"
-run = "yarn install --frozen-lockfile"
+description = "Install dependencies from bun.lock and generate the route tree"
+run = "bun install --frozen-lockfile"
 
 [tasks.dev]
 description = "Start the docs dev server on http://localhost:3000"
 depends = ["sync-release-notes"]
-run = "yarn run dev"
+run = "bun run dev"
 
 [tasks.build]
 description = "Build for Cloudflare Workers and prerender every docs page to .output/"
 depends = ["sync-release-notes"]
-run = "yarn run build"
+run = "bun run build"
 
 [tasks.preview]
 description = "Serve the production build locally with Wrangler (run `mise run build` first)"
-run = "yarn run preview"
+run = "bun run preview"
 
 [tasks.typecheck]
 description = "Generate the route tree and type-check with tsc (MDX types come from the fumadocs-mdx macro, no codegen step)"
-run = "yarn run typecheck"
+run = "bun run typecheck"
 
 [tasks.lint]
 description = "Lint TypeScript and TSX with oxlint"
-run = "yarn run lint"
+run = "bun run lint"
 
 [tasks.format]
 description = "Format source files with oxfmt (pass --check to only check)"
 raw_args = true
-run = "yarn --silent run oxfmt"
+run = "bunx oxfmt"
 
 [tasks.check-links]
 description = "Validate internal links, heading anchors and referenced files in public/ (e.g. screenshots)"
 depends = ["sync-release-notes"]
-run = "yarn run check-links"
+run = "bun run check-links"
 
 [tasks.sync-release-notes]
 description = "Generate stable release notes from origin/main:CHANGELOG.md (git fetch origin main to refresh locally)"
-run = "node ./scripts/sync-release-notes.ts"
+run = "bun ./scripts/sync-release-notes.ts"
 
 [tasks.sync-screenshots]
 description = "Rebuild public/screenshots/ and their sizes from the marketing repo (screenshots.json; MARKETING_DIR overrides ../../unoplat-marketing)"
 raw_args = true
-run = "node ./scripts/sync-screenshots.ts"
+run = "bun ./scripts/sync-screenshots.ts"
 
 [tasks.check]
 description = "Everything CI runs before deploying: typecheck, lint, link check, then build"
@@ -59,8 +62,8 @@ description = "Deploy .output/ to Cloudflare Workers; pass --dry-run to check th
 usage = 'flag "--dry-run" help="Package the Worker without deploying"'
 run = '''
 if [ "${usage_dry_run:-false}" = "true" ]; then
-  yarn run wrangler deploy --dry-run
+  bunx wrangler deploy --dry-run
 else
-  yarn run wrangler deploy
+  bunx wrangler deploy
 fi
 '''

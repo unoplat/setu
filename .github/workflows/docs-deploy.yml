@@ -39,16 +39,12 @@ jobs:
         with:
           working_directory: envision-docs
 
-      - name: Get Yarn cache directory
-        id: yarn-cache
-        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Yarn packages
+      - name: Cache Bun packages
         uses: actions/cache@v5
         with:
-          path: ${{ steps.yarn-cache.outputs.dir }}
-          key: docs-yarn-${{ runner.os }}-${{ hashFiles('envision-docs/yarn.lock') }}
-          restore-keys: docs-yarn-${{ runner.os }}-
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('envision-docs/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
 
       - name: Install
         run: mise run install
