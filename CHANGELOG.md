@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.14.0](https://github.com/unoplat/setu/compare/v0.13.0...v0.14.0) (2026-12-30)
+
+
+### Features
+
+* **frontend:** add a Pull requests section to projects ([3669a6d](https://github.com/unoplat/setu/commit/3669a6d80549dfeaceb283c6b12bd2b8fffaadd9))
+* **frontend:** focus the page's search with S or / ([102be08](https://github.com/unoplat/setu/commit/102be08cdb68b6e708655ab4f27f4ebc229382b0))
+* **github:** read and review any pull request of a project ([5959f4a](https://github.com/unoplat/setu/commit/5959f4afd9f4f9ec7c464a830788870872d195c3))
+* Pull requests section in each project ([ee1533f](https://github.com/unoplat/setu/commit/ee1533f450f9c9735d21ab717ad07caabe081f72))
+* **pwa:** send push notifications to people's devices ([23beafa](https://github.com/unoplat/setu/commit/23beafa22827653261626290f84e6d7e2334a979))
+* **pwa:** send push notifications to people's devices ([68f69f5](https://github.com/unoplat/setu/commit/68f69f575c7b063a254e89be8d2fe29c5164e2bc))
+* **tasks:** add Backlog status ([f22cfde](https://github.com/unoplat/setu/commit/f22cfdedf4655e0e17ef75bb1134e180e3039f44))
+* **tasks:** remove Story task type and add Backlog status ([1f46fc6](https://github.com/unoplat/setu/commit/1f46fc61b8f02e0b7b777e2b8572293ce6ca12aa))
+
+
+### Bug Fixes
+
+* **frontend:** keep pull request details in view on phones ([2d146f0](https://github.com/unoplat/setu/commit/2d146f013adc644d9b9769b0ce739957a4ab0394))
+* **frontend:** keep pull request pages in bounds with long content ([b8387bb](https://github.com/unoplat/setu/commit/b8387bb40417fe53ba2913c7d1a0ce5b181fe3cd))
+* **github:** address Frappe lint findings in sync recovery ([b06dcc5](https://github.com/unoplat/setu/commit/b06dcc5452c2a95e43425dd54c90207cfbec49d3))
+* **github:** resume recovery across all missing task links ([edfef72](https://github.com/unoplat/setu/commit/edfef7208011755a2c63e1575a5c52bfbe0527ef))
+* **github:** resume recovery across all missing task links ([a990710](https://github.com/unoplat/setu/commit/a990710554c8fbde302b1ab2c79f5b1f50ce6248))
+* **push:** mark the reviewed user switch for the Frappe linter ([39c9b6e](https://github.com/unoplat/setu/commit/39c9b6e20e97b84b48a436852177af380af85ecf))
+* **push:** mark the reviewed user switch for the Frappe linter ([403172f](https://github.com/unoplat/setu/commit/403172fa0c6b6da190be3e47c718eb4718666d69))
+* **tasks:** address Story and Backlog review findings ([d1b194a](https://github.com/unoplat/setu/commit/d1b194abd921fa9975a42a5d37b910a8cb76d350))
+
+
+### Performance Improvements
+
+* **github:** avoid redundant issue and comment conversions ([bec3fc5](https://github.com/unoplat/setu/commit/bec3fc5abd3e54c99bafc045036d0708f595c397))
+* **github:** avoid redundant issue and comment conversions ([d52b445](https://github.com/unoplat/setu/commit/d52b4459869432a385e59176d33549ecf93b9cb2))
+
+
+### Documentation
+
+* describe the Pull requests section and page search shortcut ([485be40](https://github.com/unoplat/setu/commit/485be400e87e07364af5fb8fb2b9a9a1779c40f5))
+
 ## [0.13.0](https://github.com/unoplat/setu/compare/v0.12.2...v0.13.0) (2026-12-28)
 
 
