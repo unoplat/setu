@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/unoplat/setu/compare/v0.14.0...v0.14.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** declare erpnext in [tool.bench.frappe-dependencies] ([57f4273](https://github.com/unoplat/setu/commit/57f4273679d7efa402b34a213314be3d136064ea))
+* **deps:** declare erpnext in [tool.bench.frappe-dependencies] ([5b07a3a](https://github.com/unoplat/setu/commit/5b07a3a8ba543079ccd381bfcf6f692f07ac5cd3))
+
 ## [0.14.0](https://github.com/unoplat/setu/compare/v0.13.0...v0.14.0) (2026-12-30)
 
 
