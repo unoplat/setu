@@ -1,13 +1,18 @@
 import fs from "fs"
+import { createRequire } from "module"
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import { tanstackRouter } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, lazyPlugins, type Plugin } from "vite-plus"
 
-const EXCALIDRAW_FONTS_SRC = path.resolve(
-  __dirname,
-  "node_modules/@excalidraw/excalidraw/dist/prod/fonts"
+// Yarn workspaces install most packages in the repository root's node_modules,
+// so ask Node where the package is.
+const EXCALIDRAW_FONTS_SRC = path.join(
+  path.dirname(
+    createRequire(import.meta.url).resolve("@excalidraw/excalidraw")
+  ),
+  "fonts"
 )
 
 /**

@@ -23,11 +23,11 @@ Requires Docker running, [mise](https://mise.jdx.dev), and [Frappe Manager](http
 ```bash
 git clone https://github.com/unoplat/setu.git
 cd setu/frontend
-mise trust && mise install
-bun install
+mise trust --all && mise install
+yarn install --frozen-lockfile
 ```
 
-Installs pinned Bun and Vite+ via `mise`, then frontend dependencies.
+Installs pinned Yarn, Node and Vite+ via `mise`, then the dependencies in the root `yarn.lock`.
 </Step>
 <Step>
 ### Create a Frappe bench

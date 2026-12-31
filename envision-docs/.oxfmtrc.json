@@ -5,7 +5,7 @@
   "ignorePatterns": [
     "src/routeTree.gen.ts",
     "content/**",
-    "bun.lock",
+    "yarn.lock",
     "wrangler.jsonc",
     "src/lib/screenshot-sizes.json"
   ]

@@ -7,14 +7,14 @@ The user documentation site for Envision, built with [Fumadocs](https://fumadocs
 
 ```bash
 cd envision-docs
-mise trust && mise install   # Bun 1.4.2 + Node 24.20.0
-mise run install             # dependencies (bun.lock)
+mise trust --all && mise install   # Yarn 1.22.22 + Node 24.20.0
+mise run install             # dependencies (yarn.lock)
 mise run dev                 # http://localhost:3000
 ```
 
 | Task                          | What it does                                                                                                                                 |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise run install`            | Install dependencies from `bun.lock` and generate the route tree                                                                             |
+| `mise run install`            | Install dependencies from `yarn.lock` and generate the route tree                                                                            |
 | `mise run dev`                | Dev server on http://localhost:3000                                                                                                          |
 | `mise run build`              | Build for Cloudflare Workers; prerender every page into `.output/`                                                                           |
 | `mise run preview`            | Serve the build with `wrangler dev`, like production                                                                                         |
@@ -90,8 +90,8 @@ Discussions are enabled on `unoplat/setu`. To finish turning feedback on:
 3. **Add Worker secrets** (from `envision-docs/`, after `wrangler login` or with `CLOUDFLARE_API_TOKEN` set):
 
    ```bash
-   bunx wrangler secret put GITHUB_APP_ID
-   bunx wrangler secret put GITHUB_APP_PRIVATE_KEY < path/to/private-key.pem
+   yarn run wrangler secret put GITHUB_APP_ID
+   yarn run wrangler secret put GITHUB_APP_PRIVATE_KEY < path/to/private-key.pem
    ```
 
    If the key is rejected, convert it to PKCS#8 first:
