@@ -22,7 +22,7 @@ INBOUND_FLAG = "in_github_sync"
 
 
 def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False) -> None:
-	"""Require a disabled, role-less bot; only creation and rename may clean up Wiki's role."""
+	"""Require a disabled, role-less bot; only the legacy rename may clean up Wiki's role."""
 	info = frappe.db.get_value("User", user_name, ("enabled", "user_type", "first_name"), as_dict=True)
 	if info and not info.enabled and info.user_type == "Website User":
 		filters = {"parent": user_name, "parenttype": "User"}
@@ -33,7 +33,7 @@ def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False
 		# Never remove any other role or edit an account that doesn't match the bot we create.
 		if (
 			remove_default_wiki_role
-			and user_name in (BOT_USER, LEGACY_BOT_USER)
+			and user_name == LEGACY_BOT_USER
 			and info.first_name == "GitHub"
 			and all(row.role == "Wiki User" and row.parentfield == "roles" for row in roles)
 		):
@@ -44,15 +44,15 @@ def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False
 
 	frappe.throw(
 		_(
-			"Existing User {0} is not Envision's disabled, role-less GitHub sync bot. "
-			"Resolve the account collision before continuing."
+			"Envision's GitHub sync bot {0} must be a disabled Website User with no roles. "
+			"Check for an account collision or an app that assigns roles automatically."
 		).format(frappe.bold(user_name)),
 		frappe.ValidationError,
 	)
 
 
 def ensure_bot_user() -> None:
-	"""after_install and after_migrate: create the user once, never alter it."""
+	"""Create the bot once. Validate existing accounts without modifying them."""
 	if frappe.db.exists("User", BOT_USER):
 		_validate_bot_user(BOT_USER)
 		return
@@ -68,7 +68,26 @@ def ensure_bot_user() -> None:
 	)
 	user.flags.no_welcome_mail = True
 	user.insert(ignore_permissions=True)
-	_validate_bot_user(BOT_USER, remove_default_wiki_role=True)
+
+	# Other apps can add roles or role profiles during insert, even through a
+	# separate User document. Only undo those grants on the bot we just inserted.
+	# Saving without roles lets Frappe recalculate Website User if a Desk role
+	# made it a System User.
+	user.reload()
+	if (
+		user.name == BOT_USER
+		and not user.enabled
+		and user.first_name == "GitHub"
+		and user.user_type in ("Website User", "System User")
+		and (user.roles or user.get("role_profile_name") or user.get("role_profiles"))
+	):
+		if user.meta.has_field("role_profile_name"):
+			user.role_profile_name = None
+		if user.meta.has_field("role_profiles"):
+			user.set("role_profiles", [])
+		user.set("roles", [])
+		user.save(ignore_permissions=True)
+	_validate_bot_user(BOT_USER)
 
 
 def inbound() -> bool:
