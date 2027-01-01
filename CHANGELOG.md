@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.14.3](https://github.com/unoplat/setu/compare/v0.14.2...v0.14.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **build:** publish prebuilt assets for Frappe Cloud installs from main ([11169ac](https://github.com/unoplat/setu/commit/11169ac59e6003c920dc583a6b36f27b99bda5f2))
+* **build:** publish prebuilt frontend assets for Pilot installs ([e2f632c](https://github.com/unoplat/setu/commit/e2f632c7e28a9d1b3b9e81fcfe739e67048fe3ce))
+* **build:** publish prebuilt frontend assets for Pilot installs ([fa0d466](https://github.com/unoplat/setu/commit/fa0d46691db78a3b7302c1dccf2ddb65732c7d9e))
+
 ## [0.14.2](https://github.com/unoplat/setu/compare/v0.14.1...v0.14.2) (2027-01-01)
 
 
