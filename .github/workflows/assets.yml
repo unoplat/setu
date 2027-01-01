@@ -1,0 +1,19 @@
+name: Pre-build assets
+
+# Publishes the built frontend for each commit, so Pilot (Frappe Cloud) downloads
+# it instead of running the Yarn install and build on the server.
+# https://github.com/frappe/pilot/blob/develop/docs/prebuilt-assets.md
+
+on:
+  push:
+    branches: [develop, main]
+
+jobs:
+  assets:
+    name: Pre-build assets
+    uses: frappe/pilot/.github/workflows/app-assets.yml@develop
+    with:
+      # Both branches support only Frappe v16; the default here would be Frappe's develop.
+      frappe-branch: version-16
+    permissions:
+      contents: write
