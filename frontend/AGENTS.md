@@ -4,8 +4,8 @@
 
 Before editing files for a substantial task:
 
-- Run `bunx @tanstack/intent@latest list` from the workspace root to see available local skills.
-- If a listed skill matches the task, run `bunx @tanstack/intent@latest load <package>#<skill>` before changing files.
+- Run `npx @tanstack/intent@latest list` from the workspace root to see available local skills.
+- If a listed skill matches the task, run `npx @tanstack/intent@latest load <package>#<skill>` before changing files.
 - Before making change for form related feature if tanstack form cannot found be in tanstack intent latest please use subagent to read upon official documentation and gather all fundamentals required for current form feature.
 - Use the loaded `SKILL.md` guidance while making the change.
 - Monorepos: when working across packages, run the skill check from the workspace root and prefer the local skill for the package being changed.
@@ -23,7 +23,7 @@ Before editing files for a substantial task:
 
 This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
 
-Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+Docs are local at `../node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
 
 ## Built-in Commands vs Scripts
 

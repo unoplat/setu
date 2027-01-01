@@ -1,6 +1,5 @@
 [tools]
-# Keep these aligned with package.json.
-bun = "1.4.2"
+# Yarn and Node come from ../mise.toml. Keep vp aligned with package.json.
 pipenv = "latest"
 vp = "0.3.1"
 

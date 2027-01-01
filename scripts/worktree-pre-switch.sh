@@ -14,11 +14,11 @@ printf 'Source: %s\nTarget: %s\n' "$source_worktree_path" "$target_worktree_path
 # target_worktree_path does not exist yet.
 #
 # Example, validate the source worktree:
-# bun --cwd "$source_worktree_path/frontend" run lint
+# yarn --cwd "$source_worktree_path/frontend" run lint
 #
 # Example, operate on an existing destination worktree:
 # if [[ -d "$target_worktree_path" ]]; then
-# 	bun --cwd "$target_worktree_path/frontend" install --frozen-lockfile
+# 	yarn --cwd "$target_worktree_path" install --frozen-lockfile
 # fi
 
 :

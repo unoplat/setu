@@ -1,13 +1,23 @@
 {
   "private": true,
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
-    "postinstall": "cd frontend && ../node_modules/.bin/bun install --frozen-lockfile",
-    "build": "cd frontend && ../node_modules/.bin/bun run build"
+    "postinstall": "patch-package --error-on-fail",
+    "build": "yarn workspace frontend run build"
   },
   "dependencies": {
-    "bun": "1.4.2"
+    "patch-package": "8.0.1",
+    "postinstall-postinstall": "2.1.0"
   },
   "devDependencies": {
     "shadcn": "^4.21.0"
+  },
+  "resolutions": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.1"
+  },
+  "engines": {
+    "yarn": "^1.22.0"
   }
 }
