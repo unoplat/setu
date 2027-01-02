@@ -79,10 +79,12 @@ def document_activity(doc) -> dict:
 				"github": github,
 			}
 		)
+	# Older Frappe v16 releases put share and unshare events in `shared`.
+	share_logs = docinfo.get("share_logs", docinfo.get("shared", []))
 	for kind, rows in (
 		("assignment", docinfo.assignment_logs),
 		("attachment", docinfo.attachment_logs),
-		("info", docinfo.info_logs + docinfo.shared),
+		("info", docinfo.info_logs + share_logs),
 	):
 		for row in rows:
 			entries.append(
