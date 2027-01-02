@@ -1,7 +1,12 @@
 import * as React from "react"
 import { useStore } from "@tanstack/react-form"
 import type { FrappeError } from "frappe-react-sdk"
-import { GitBranchIcon } from "lucide-react"
+import {
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  GitBranchIcon,
+  Trash2Icon,
+} from "lucide-react"
 
 import { ActionButton } from "@/components/app-ui/action-button"
 import {
@@ -11,7 +16,6 @@ import {
   PromptDialogIcon,
 } from "@/components/app-ui/prompt-dialog"
 import {
-  MentionsWarning,
   RepositoryLink,
   VisibilityBadge,
 } from "@/components/github/github-parts"
@@ -111,6 +115,7 @@ export function EnableGitHubSyncDialog({
   useScope("confirm", open)
 
   const repository = current?.repository
+  const repositoryName = repository?.full_name ?? "this repository"
   const publicRepository = repository?.private !== true
 
   return (
@@ -130,7 +135,7 @@ export function EnableGitHubSyncDialog({
         }
       }}
     >
-      <PromptDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
+      <PromptDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-130">
         <PromptDialogHeader
           icon={
             <PromptDialogIcon tone="neutral">
@@ -138,7 +143,7 @@ export function EnableGitHubSyncDialog({
             </PromptDialogIcon>
           }
           title={`Turn on GitHub sync for ${projectName}?`}
-          description="Read what is shared each way. Turning sync on accepts it."
+          description="Review what syncs in each direction."
         />
 
         {preview.error && !current ? (
@@ -157,14 +162,14 @@ export function EnableGitHubSyncDialog({
           </div>
         ) : !current ? (
           <div className="flex flex-col gap-3" aria-busy="true">
-            <Skeleton className="h-16 w-full rounded-[12px]" />
-            <Skeleton className="h-24 w-full rounded-[12px]" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-40 w-full" />
             <span className="sr-only">Loading what turning on sync does…</span>
           </div>
         ) : (
           <form
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault()
               event.stopPropagation()
@@ -172,7 +177,7 @@ export function EnableGitHubSyncDialog({
             }}
             id="enable-github-sync"
           >
-            <div className="flex flex-col gap-2 rounded-[12px] border bg-background px-4 py-3.5">
+            <div className="flex flex-col gap-1.5 rounded-xl border bg-background px-4 py-3">
               <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 <RepositoryLink
                   fullName={current.repository.full_name}
@@ -181,7 +186,7 @@ export function EnableGitHubSyncDialog({
                 />
                 <VisibilityBadge isPrivate={current.repository.private} />
               </div>
-              <p className="text-sm leading-5 text-muted-foreground">
+              <p className="text-xs leading-4.5 text-muted-foreground">
                 {audienceText(current.repository.private)}
               </p>
             </div>
@@ -190,58 +195,53 @@ export function EnableGitHubSyncDialog({
               <MissingEvents events={current.missing_events} />
             ) : null}
 
-            <section
-              className="flex flex-col gap-2.5"
-              aria-labelledby="github-sync-in"
-            >
-              <h3 id="github-sync-in" className="text-sm font-semibold">
-                Into Envision
-              </h3>
-              <p className="text-sm leading-5 text-muted-foreground">
-                Every open Issue in this repository, labelled or not, imports
-                now with its comments, and every new Issue imports as it
-                arrives. Closed Issues and pull requests don't import.
-              </p>
-              <Disclaimer>
-                Issues from this repository, private ones included, become tasks
-                that everyone who can read this project's tasks in Envision can
-                read.
-              </Disclaimer>
-            </section>
+            <ul className="divide-y rounded-xl border bg-muted/30">
+              <SyncRule
+                icon={
+                  <ArrowDownLeftIcon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  />
+                }
+                title="GitHub → Envision"
+              >
+                Open and new Issues (with comments) import as tasks visible to
+                everyone with access to this project, even if the repository is
+                private.
+              </SyncRule>
 
-            <section
-              className="flex flex-col gap-2.5"
-              aria-labelledby="github-sync-out"
-            >
-              <h3 id="github-sync-out" className="text-sm font-semibold">
-                To GitHub
-              </h3>
-              <p className="text-sm leading-5 text-muted-foreground">
-                Open tasks tagged github publish with their subtasks, completed
-                ones included: title, description and status, kept in sync both
-                ways. Comments written after a task publishes go to its Issue,
-                and edits and deletes go both ways. A completed tagged task
-                publishes once reopened. Each Issue gets the envision-erpnext
-                label.
-              </p>
-              <MentionsWarning />
-              <Disclaimer>
-                {`Tagged tasks' titles, descriptions and new comments are copied to ${current.repository.full_name ?? "this repository"}${publicRepository ? ", where anyone may be able to read them" : ""}.`}
-              </Disclaimer>
-            </section>
+              <SyncRule
+                icon={
+                  <ArrowUpRightIcon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  />
+                }
+                title="Envision → GitHub"
+                note="Private images on synced tasks become public so GitHub can display them. @mentions notify people on GitHub."
+              >
+                Tasks stay private in Envision by default. Add the{" "}
+                <TagPill>github</TagPill> tag to sync a task, its subtasks, and
+                new comments to {repositoryName}
+                {publicRepository
+                  ? ", where anyone may be able to read them"
+                  : ""}
+                .
+              </SyncRule>
 
-            <section
-              className="flex flex-col gap-2.5"
-              aria-labelledby="github-sync-delete"
-            >
-              <h3 id="github-sync-delete" className="text-sm font-semibold">
-                Deleting
-              </h3>
-              <Disclaimer>
-                Deleting a linked task or Issue permanently deletes the other,
-                with the whole tree under it. Neither can be restored.
-              </Disclaimer>
-            </section>
+              <SyncRule
+                icon={
+                  <Trash2Icon
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-destructive"
+                  />
+                }
+                title="Deleting"
+              >
+                Deleting a linked task or Issue permanently deletes the other
+                and its subtasks. Neither can be restored.
+              </SyncRule>
+            </ul>
 
             <Backlog preview={current} />
           </form>
@@ -277,12 +277,36 @@ export function EnableGitHubSyncDialog({
   )
 }
 
-/** One thing turning sync on accepts, set apart from the explanation. */
-function Disclaimer({ children }: { children: React.ReactNode }) {
+function SyncRule({
+  icon,
+  title,
+  note,
+  children,
+}: {
+  icon: React.ReactNode
+  title: string
+  note?: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <p className="rounded-[12px] border bg-muted/50 px-4 py-3 text-sm leading-5">
+    <li className="flex gap-3 px-4 py-3.5">
+      {icon}
+      <div className="flex min-w-0 flex-col gap-1">
+        <p className="text-sm leading-5 font-medium">{title}</p>
+        <p className="text-sm leading-5 text-muted-foreground">{children}</p>
+        {note ? (
+          <p className="text-xs leading-4.5 text-muted-foreground/80">{note}</p>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+function TagPill({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center rounded-sm border bg-background px-1.5 py-0.5 align-baseline font-mono text-xs leading-none font-medium text-foreground">
       {children}
-    </p>
+    </span>
   )
 }
 
@@ -290,20 +314,27 @@ function Disclaimer({ children }: { children: React.ReactNode }) {
 function Backlog({ preview }: { preview: SyncPreview }) {
   if (preview.backlog_count === 0) {
     return (
-      <p className="text-sm leading-5 text-muted-foreground">
-        No open tasks in this project are tagged github yet.
+      <p className="text-xs leading-4.5 text-muted-foreground">
+        No tasks in this project are tagged <TagPill>github</TagPill> yet.
       </p>
     )
   }
   return (
     <section
-      className="flex flex-col gap-2.5"
+      className="flex flex-col gap-2"
       aria-labelledby="github-sync-backlog"
     >
-      <h3 id="github-sync-backlog" className="text-sm font-semibold">
-        Already tagged github ({preview.backlog_count}, subtasks included)
+      <h3
+        id="github-sync-backlog"
+        className="flex items-center gap-1.5 text-sm font-medium"
+      >
+        <span>Already tagged</span>
+        <TagPill>github</TagPill>
+        <span className="font-normal text-muted-foreground">
+          ({preview.backlog_count}, subtasks included)
+        </span>
       </h3>
-      <ul className="max-h-48 divide-y overflow-y-auto rounded-[12px] border">
+      <ul className="max-h-40 divide-y overflow-y-auto rounded-xl border">
         {preview.backlog.map((task) => (
           <li
             key={task.name}
@@ -320,8 +351,7 @@ function Backlog({ preview }: { preview: SyncPreview }) {
         ))}
       </ul>
       <p className="text-xs leading-4.5 text-muted-foreground">
-        They publish with their subtasks when sync turns on. Tasks tagged github
-        from now on publish when tagged.
+        These publish with their subtasks when sync turns on.
       </p>
     </section>
   )
