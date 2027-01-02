@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.14.3](https://github.com/unoplat/setu/compare/v0.14.2...v0.14.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **build:** publish prebuilt assets for Frappe Cloud installs from main ([11169ac](https://github.com/unoplat/setu/commit/11169ac59e6003c920dc583a6b36f27b99bda5f2))
+* **build:** publish prebuilt frontend assets for Pilot installs ([e2f632c](https://github.com/unoplat/setu/commit/e2f632c7e28a9d1b3b9e81fcfe739e67048fe3ce))
+* **build:** publish prebuilt frontend assets for Pilot installs ([fa0d466](https://github.com/unoplat/setu/commit/fa0d46691db78a3b7302c1dccf2ddb65732c7d9e))
+
+## [0.14.2](https://github.com/unoplat/setu/compare/v0.14.1...v0.14.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **build:** install build tools under NODE_ENV=production ([54746c5](https://github.com/unoplat/setu/commit/54746c5a63a03f96b3d3df324180689dbeee91b0))
+* **build:** use Yarn for every JavaScript install and remove Bun ([5b32ec1](https://github.com/unoplat/setu/commit/5b32ec1ff30dc43a1f665e8a65a9cdebd3844f59))
+* **build:** use Yarn for every JavaScript install and remove Bun ([3a683b6](https://github.com/unoplat/setu/commit/3a683b6b7df04e3ead05f11383970b7e169e2881))
+
+
+### Documentation
+
+* use Yarn in the contributing setup steps ([4b550ef](https://github.com/unoplat/setu/commit/4b550ef76661992060e979eda7c36e5dfa74505f))
+
 ## [0.14.1](https://github.com/unoplat/setu/compare/v0.14.0...v0.14.1) (2026-12-31)
 
 
