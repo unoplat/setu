@@ -23,7 +23,7 @@ const entries = [
     to: 'admin/installation',
     icon: Download,
     title: 'Install & set up',
-    body: 'Add Envision to your ERPNext site and give your team access.',
+    body: 'Install from the Frappe Cloud Marketplace and give your team access.',
   },
   {
     to: 'guide/board',
@@ -53,10 +53,10 @@ function Home() {
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
             to="/docs/$"
-            params={{ _splat: 'getting-started/quickstart' }}
+            params={{ _splat: 'admin/installation' }}
             className="inline-flex items-center gap-2 rounded-lg bg-fd-primary px-4 py-2 text-sm font-medium text-fd-primary-foreground"
           >
-            Get started <ArrowRight className="size-4" />
+            Install Envision <ArrowRight className="size-4" />
           </Link>
           <Link
             to="/docs/$"

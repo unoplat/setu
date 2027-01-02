@@ -11,6 +11,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
+from frappe.utils import now
 
 # RFC 2606 reserved non-deliverable domain; Frappe v16.63+ rejects `.invalid`
 # in `User.validate_email_domain`, whereas `.example` passes normal validation.
@@ -22,7 +23,7 @@ INBOUND_FLAG = "in_github_sync"
 
 
 def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False) -> None:
-	"""Require a disabled, role-less bot; only creation and rename may clean up Wiki's role."""
+	"""Require a disabled, role-less bot; only the legacy rename may clean up Wiki's role."""
 	info = frappe.db.get_value("User", user_name, ("enabled", "user_type", "first_name"), as_dict=True)
 	if info and not info.enabled and info.user_type == "Website User":
 		filters = {"parent": user_name, "parenttype": "User"}
@@ -33,7 +34,7 @@ def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False
 		# Never remove any other role or edit an account that doesn't match the bot we create.
 		if (
 			remove_default_wiki_role
-			and user_name in (BOT_USER, LEGACY_BOT_USER)
+			and user_name == LEGACY_BOT_USER
 			and info.first_name == "GitHub"
 			and all(row.role == "Wiki User" and row.parentfield == "roles" for row in roles)
 		):
@@ -44,31 +45,43 @@ def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False
 
 	frappe.throw(
 		_(
-			"Existing User {0} is not Envision's disabled, role-less GitHub sync bot. "
-			"Resolve the account collision before continuing."
+			"Envision's GitHub sync bot {0} must be a disabled Website User with no roles. "
+			"Check for an account collision or an app that assigns roles automatically."
 		).format(frappe.bold(user_name)),
 		frappe.ValidationError,
 	)
 
 
 def ensure_bot_user() -> None:
-	"""after_install and after_migrate: create the user once, never alter it."""
-	if frappe.db.exists("User", BOT_USER):
-		_validate_bot_user(BOT_USER)
-		return
-	user = frappe.get_doc(
-		{
-			"doctype": "User",
-			"email": BOT_USER,
-			"first_name": "GitHub",
-			"enabled": 0,
-			"send_welcome_email": 0,
-			"user_type": "Website User",
-		}
-	)
-	user.flags.no_welcome_mail = True
-	user.insert(ignore_permissions=True)
-	_validate_bot_user(BOT_USER, remove_default_wiki_role=True)
+	"""Provision only on inbound sync. Never modify an existing account."""
+	if not frappe.db.exists("User", BOT_USER):
+		# Attribution only: bypass human onboarding hooks. Without creation, db_insert
+		# replaces both audit users with the caller, possibly Guest on a webhook.
+		timestamp = now()
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"name": BOT_USER,
+				"email": BOT_USER,
+				"first_name": "GitHub",
+				"full_name": "GitHub",
+				"enabled": 0,
+				"user_type": "Website User",
+				"send_welcome_email": 0,
+				"thread_notify": 0,
+				"send_me_a_copy": 0,
+				"allowed_in_mentions": 0,
+				"onboarding_status": "{}",
+				"owner": "Administrator",
+				"modified_by": "Administrator",
+				"creation": timestamp,
+				"modified": timestamp,
+			}
+		)
+		user.db_insert(ignore_if_duplicate=True)
+
+	# A racing insert may have won. Validate the stored account, not the candidate.
+	_validate_bot_user(BOT_USER)
 
 
 def inbound() -> bool:

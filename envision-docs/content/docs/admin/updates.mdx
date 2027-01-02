@@ -4,7 +4,7 @@ description: See what's new, know when an update is available, and upgrade your 
 icon: RefreshCw
 ---
 
-Envision displays release notes and update alerts in-app. Upgrades run on the server via bench or Frappe Cloud.
+Envision displays release notes and update alerts in-app. Update your site through Frappe Cloud or Bench.
 
 ## See what's new
 
@@ -52,8 +52,13 @@ Releases are backwards-compatible with no planned breaking changes. Read the [re
 Enabled **System Managers** get **Envision Administrator** automatically. Give everyone else an [Envision role](/docs/admin/access-and-roles). Projects start with no members, so [add each Envision User to their projects](/docs/admin/project-members) or they won't see them.
 </Callout>
 
-<Tabs items={['bench', 'Frappe Cloud']}>
-<Tab value="bench">
+<Tabs items={['Frappe Cloud', 'Bench']}>
+<Tab value="Frappe Cloud">
+
+Deploy the new Envision version to your bench group from the Frappe Cloud dashboard. Migrations run automatically.
+
+</Tab>
+<Tab value="Bench">
 
 <Steps>
 <Step>
@@ -88,11 +93,6 @@ bench --site <your-site> migrate
 </Steps>
 
 </Tab>
-<Tab value="Frappe Cloud">
-
-Deploy the new Envision version to your bench group from the Frappe Cloud dashboard. Migrations run automatically.
-
-</Tab>
 </Tabs>
 
 ## What migrate does
@@ -103,6 +103,6 @@ Each `bench migrate` re-applies Envision's setup—missing roles, Project/Task p
 
 <Cards>
   <Card title="Release notes" href="/docs/release-notes" description="What changed in each stable release." />
-  <Card title="Install Envision" href="/docs/admin/installation" description="Requirements and install commands." />
+  <Card title="Install Envision" href="/docs/admin/installation" description="Install from the Frappe Cloud Marketplace." />
   <Card title="Troubleshooting" href="/docs/help/troubleshooting" description="Fix problems after an update." />
 </Cards>

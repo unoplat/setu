@@ -75,8 +75,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: 24
-          check-latest: true
+          # Frappe Cloud v1 builds with this version; Yarn rejects packages that need a newer one.
+          node-version: 24.12.0
 
       - name: Cache pip
         uses: actions/cache@v4
