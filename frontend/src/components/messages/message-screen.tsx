@@ -12,7 +12,12 @@ import {
   type ActivitySource,
   type DiscussionHandle,
 } from "@/components/record-activity"
-import { DetailLayout, DetailHead, RailGroup } from "@/components/record-detail"
+import {
+  DetailLayout,
+  DetailHead,
+  RailGroup,
+  UnsavedEditsDialog,
+} from "@/components/record-detail"
 import { RelativeTime } from "@/components/relative-time"
 import { usePaletteOpen } from "@/components/search/store"
 import { CreateTaskSheet } from "@/components/tasks/create-task-sheet"
@@ -31,6 +36,8 @@ import { plainTextToHtml } from "@/lib/todos"
 import { MessageMenu, MessageDialogs } from "./message-actions"
 import { showFailure, useMessageActions } from "./use-message-actions"
 import { MessageComposer } from "./message-composer"
+import { MessageProperties } from "./message-properties"
+import { useMessageProperties } from "./use-message-properties"
 
 const activity: ActivitySource = {
   doctype: "Board Message",
@@ -67,6 +74,7 @@ export function MessageScreen({
     description: string
   }>()
   const actions = useMessageActions(back)
+  const properties = useMessageProperties(m)
   const discussion = React.useRef<DiscussionHandle>(null)
   // Keep the snapshot through the read POST and every realtime refresh.
   const [unread] = React.useState(() =>
@@ -102,7 +110,15 @@ export function MessageScreen({
       description: plainTextToHtml(excerpt) + "<p>" + link.outerHTML + "</p>",
     })
   }
-  const edit = () => setEditing(true)
+  async function openEditor() {
+    // The form starts from the saved message, so the rail's last pick lands
+    // first.
+    if (properties.pendingNow()) await properties.flush()
+    if (properties.pendingNow())
+      toast.error("Save your property changes before editing the message.")
+    else setEditing(true)
+  }
+  const edit = () => void openEditor()
   const follow = () => void actions.follow(m).catch(showFailure)
   const inComment = useScopeStack().includes("message-comment")
   const palette = usePaletteOpen()
@@ -152,38 +168,11 @@ export function MessageScreen({
   )
   const rail = (
     <>
-      <RailGroup label="Properties" className="gap-3">
-        <dl className="grid min-w-0 grid-cols-[5.5rem_1fr] gap-y-4 text-compact wrap-anywhere [&>dt]:text-muted-foreground">
-          <dt>Project</dt>
-          <dd>{m.project_name}</dd>
-          <dt>Category</dt>
-          <dd>{m.category || "None"}</dd>
-          <dt>Tags</dt>
-          <dd className="flex min-w-0 flex-wrap gap-1">
-            {m.tags.length
-              ? m.tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="max-w-full">
-                    <span className="truncate">{tag}</span>
-                  </Badge>
-                ))
-              : "None"}
-          </dd>
-          <dt>Author</dt>
-          <dd>{m.author.full_name || m.author.name}</dd>
-          <dt>Posted</dt>
-          <dd>{format(new Date(m.creation), "PPp")}</dd>
-          {m.edited_at && (
-            <>
-              <dt>Edited</dt>
-              <dd>{format(new Date(m.edited_at), "PPp")}</dd>
-            </>
-          )}
-          <dt>Last activity</dt>
-          <dd>
-            <RelativeTime value={m.last_activity_at} />
-          </dd>
-        </dl>
-      </RailGroup>
+      <MessageProperties
+        message={m}
+        properties={properties}
+        editable={m.can_edit && !editing}
+      />
       <RailGroup
         label={`Followers (${m.followers.length})`}
         className="items-start gap-2"
@@ -362,6 +351,13 @@ export function MessageScreen({
         />
       )}
       <MessageDialogs actions={actions} />
+      <UnsavedEditsDialog
+        leaving={properties.leaving}
+        record={m.title}
+        reason={properties.error}
+        saving={properties.status === "saving"}
+        conflict={properties.status === "conflict"}
+      />
     </>
   )
 }
