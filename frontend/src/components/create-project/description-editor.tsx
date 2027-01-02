@@ -121,9 +121,10 @@ export default function DescriptionEditor({
   expanded: boolean
   /**
    * The description as a field of a record page (Paper 09, 09b, 09c): an
-   * outlined box as tall as its text, with the "/" hint only while it is
-   * empty. Tying the hint to focus made the box shrink as focus left, moving
-   * the Save bar below it out from under the pointer mid-click.
+   * outlined box that grows with its text up to a point and then scrolls,
+   * with the "/" hint only while it is empty. Tying the hint to focus made
+   * the box shrink as focus left, moving the Save bar below it out from under
+   * the pointer mid-click.
    */
   plain?: boolean
   /** The document's accessible name. */
@@ -237,62 +238,64 @@ export default function DescriptionEditor({
     >
       <RichTextProvider editor={editor}>
         {expanded ? (
-          <div
-            role="toolbar"
-            aria-label="Text formatting"
-            className="envision-rte-toolbar max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
-          >
-            <RichTextUndo />
-            <RichTextRedo />
-            <span className="envision-rte-separator" />
-            <RichTextSearchAndReplace />
-            <RichTextClear />
-            <span className="envision-rte-separator" />
-            <RichTextHeading />
-            <span className="envision-rte-separator" />
-            <RichTextBold />
-            <RichTextItalic />
-            <RichTextUnderline />
-            <RichTextStrike />
-            <RichTextMoreMark />
-            <RichTextCode />
-            {github ? (
-              <GitHubMarkButtons editor={editor} />
-            ) : (
-              <>
-                <RichTextColor />
-                <RichTextHighlight />
-              </>
-            )}
-            <RichTextEmoji />
-            <span className="envision-rte-separator" />
-            {github ? null : (
-              <>
-                <RichTextAlign />
-                <RichTextIndent />
-                <span className="envision-rte-separator" />
-              </>
-            )}
-            <RichTextBulletList />
-            <RichTextOrderedList />
-            <RichTextTaskList />
-            <span className="envision-rte-separator" />
-            <RichTextLink />
-            <ImageToolbarButton editor={editor} />
-            <ExcalidrawToolbarButton editor={editor} />
-            <RichTextBlockquote />
-            <RichTextHorizontalRule />
-            <RichTextCodeBlock />
-            <RichTextTable />
-            {github ? (
-              <>
-                <TableColumnAlignButtons editor={editor} />
-                <RichTextKatex />
-              </>
-            ) : (
-              <RichTextColumn />
-            )}
-            <RichTextDetails />
+          <div className="envision-rte-toolbar-surface">
+            <div
+              role="toolbar"
+              aria-label="Text formatting"
+              className="envision-rte-toolbar scroll-fade-x max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
+            >
+              <RichTextUndo />
+              <RichTextRedo />
+              <span className="envision-rte-separator" />
+              <RichTextSearchAndReplace />
+              <RichTextClear />
+              <span className="envision-rte-separator" />
+              <RichTextHeading />
+              <span className="envision-rte-separator" />
+              <RichTextBold />
+              <RichTextItalic />
+              <RichTextUnderline />
+              <RichTextStrike />
+              <RichTextMoreMark />
+              <RichTextCode />
+              {github ? (
+                <GitHubMarkButtons editor={editor} />
+              ) : (
+                <>
+                  <RichTextColor />
+                  <RichTextHighlight />
+                </>
+              )}
+              <RichTextEmoji />
+              <span className="envision-rte-separator" />
+              {github ? null : (
+                <>
+                  <RichTextAlign />
+                  <RichTextIndent />
+                  <span className="envision-rte-separator" />
+                </>
+              )}
+              <RichTextBulletList />
+              <RichTextOrderedList />
+              <RichTextTaskList />
+              <span className="envision-rte-separator" />
+              <RichTextLink />
+              <ImageToolbarButton editor={editor} />
+              <ExcalidrawToolbarButton editor={editor} />
+              <RichTextBlockquote />
+              <RichTextHorizontalRule />
+              <RichTextCodeBlock />
+              <RichTextTable />
+              {github ? (
+                <>
+                  <TableColumnAlignButtons editor={editor} />
+                  <RichTextKatex />
+                </>
+              ) : (
+                <RichTextColumn />
+              )}
+              <RichTextDetails />
+            </div>
           </div>
         ) : null}
         <EditorContent

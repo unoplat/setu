@@ -50,7 +50,7 @@ Review the repository, its visibility, and what moves in each direction (see [Wh
 <Step>
 ### Check the tasks that will publish
 
-**Already tagged github** lists open project tasks already tagged `github` and their subtask counts. They publish immediately with their subtasks when sync starts. If none exist, it shows "No open tasks in this project are tagged github yet."
+**Already tagged github** lists tasks already tagged `github` and their subtask counts. They publish immediately with their subtasks when sync starts. If none exist, it shows "No tasks in this project are tagged github yet."
 </Step>
 <Step>
 ### Select Turn on sync
@@ -65,31 +65,13 @@ If someone tags or untags a task while the dialog is open, turning sync on is bl
 
 ### What the dialog says
 
-Turning sync on accepts these exact statements:
+Turning sync on accepts three summaries shown in the dialog:
 
-**Into Envision**
-
-> Every open Issue in this repository, labelled or not, imports now with its comments, and every new Issue imports as it arrives. Closed Issues and pull requests don't import.
->
-> Issues from this repository, private ones included, become tasks that everyone who can read this project's tasks in Envision can read.
+- **GitHub → Envision:** Open and new Issues (with comments) import as tasks visible to everyone with access to this project, even if the repository is private.
+- **Envision → GitHub:** Tasks stay private in Envision by default. Add the `github` tag to sync a task, its subtasks, and new comments to _owner/repository_ (for public repositories, noting anyone may be able to read them). Private images on synced tasks become public so GitHub can display them, and `@mentions` notify people on GitHub.
+- **Deleting:** Deleting a linked task or Issue permanently deletes the other and its subtasks. Neither can be restored.
 
 Pull requests don't import as tasks, but pull requests linked to close a synced Issue appear on that task with live check status ([Pull requests and code review](/docs/github/pull-requests)).
-
-**To GitHub**
-
-> Open tasks tagged github publish with their subtasks, completed ones included: title, description and status, kept in sync both ways. Comments written after a task publishes go to its Issue, and edits and deletes go both ways. A completed tagged task publishes once reopened. Each Issue gets the envision-erpnext label.
->
-> On GitHub, @mentions notify people and #references link Issues. Private images on synced tasks and subtasks will be made public to ensure 2-way sync with GitHub.
->
-> Tagged tasks' titles, descriptions and new comments are copied to _owner/repository_, where anyone may be able to read them.
-
-For private repositories, the last sentence ends at the repository name.
-
-Note: despite the wording above, Done tasks already tagged `github` publish immediately as closed Issues when sync turns on; they don't wait to be reopened.
-
-**Deleting**
-
-> Deleting a linked task or Issue permanently deletes the other, with the whole tree under it. Neither can be restored.
 
 If the GitHub App is missing a required webhook event, the dialog blocks turning sync on until it is enabled. See [Check that webhooks arrive](/docs/github/connect-github-app#check-that-webhooks-arrive).
 
