@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.16.0](https://github.com/unoplat/setu/compare/v0.15.0...v0.16.0) (2027-01-02)
+
+
+### Features
+
+* **messages:** edit category and tags from the properties panel ([3963ed2](https://github.com/unoplat/setu/commit/3963ed2a8780253453ff923db188bf89702c1915))
+* **messages:** edit category and tags from the properties rail ([911941f](https://github.com/unoplat/setu/commit/911941fb749e1065d8cc26fb94cda20104dc0d27))
+
+
+### Bug Fixes
+
+* **editor:** align the expanded message editor and polish shared editor styles ([536c44d](https://github.com/unoplat/setu/commit/536c44d2153cbf614b4fe22e10c585087aa7ec61))
+* **editor:** cap long record descriptions and scroll inside the box ([ba8eecf](https://github.com/unoplat/setu/commit/ba8eecf802c43645680ab5ba37cf29110ed372da))
+* **editor:** cap long record descriptions and scroll inside the box ([213ec8a](https://github.com/unoplat/setu/commit/213ec8ae5cedd076d1691a00d1c338ec4589243c))
+* **editor:** show the compact box's field style and fade the scrolling toolbar ([d8e5458](https://github.com/unoplat/setu/commit/d8e545816373e6a7ad415876149e9010a17dfb8d))
+* **github:** simplify turn-on sync dialog and clarify github tag ([311b0dd](https://github.com/unoplat/setu/commit/311b0dddb7ff65e491ea809ac438041bfb47b31b))
+* **github:** simplify turn-on sync dialog and clarify github tag ([e295305](https://github.com/unoplat/setu/commit/e29530551dbdbaa0fea80ffcc2308f5bd04f6933))
+* **messages:** give the expanded message editor the shared layout ([9be56c4](https://github.com/unoplat/setu/commit/9be56c4aa20d4c39e60a9b0a0034f428371f9035))
+
 ## [0.15.0](https://github.com/unoplat/setu/compare/v0.14.4...v0.15.0) (2027-01-02)
 
 
