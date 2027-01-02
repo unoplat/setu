@@ -259,6 +259,13 @@
 	flex-direction: column;
 	font-family: var(--font-sans);
 }
+/* Paints the toolbar's bar, so the scroll fade on the row inside it fades
+   only the controls. */
+.envision-rte-toolbar-surface {
+	flex-shrink: 0;
+	border-bottom: 1px solid hsl(var(--border));
+	background: hsl(var(--card));
+}
 .envision-rte-toolbar {
 	display: flex;
 	flex-shrink: 0;
@@ -271,8 +278,6 @@
 	overscroll-behavior-x: contain;
 	scrollbar-width: none;
 	padding-inline: 2rem;
-	border-bottom: 1px solid hsl(var(--border));
-	background: hsl(var(--card));
 }
 .envision-rte-toolbar::-webkit-scrollbar {
 	display: none;
@@ -400,10 +405,14 @@
 	.ProseMirror.ProseMirror.ProseMirror {
 	padding: 0.75rem;
 }
-/* The outlined boxes paint their own card surface; the package's wrapper
-   would cover it with the page background, leaving the description's "/"
-   hint row as a lighter strip under the text. */
-.envision-rte:is([data-layout="field"], [data-layout="comment"])
+/* The boxed layouts paint their own surface; the package's wrapper would
+   cover it with the page background, squaring off the rounded corners and
+   leaving the description's "/" hint row as a lighter strip under the text. */
+.envision-rte:is(
+		[data-layout="compact"],
+		[data-layout="field"],
+		[data-layout="comment"]
+	)
 	> .reactjs-tiptap-editor {
 	background-color: transparent;
 }
