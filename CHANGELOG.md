@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.14.4](https://github.com/unoplat/setu/compare/v0.14.3...v0.14.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* **build:** drop unused jsdom so installs work on Node 24.12 ([59ff28f](https://github.com/unoplat/setu/commit/59ff28fcf62eafbc68222e6abdbb4bf0dee97183))
+* **build:** drop unused jsdom so installs work on Node 24.12 ([35bb108](https://github.com/unoplat/setu/commit/35bb108fe3a4952eab9df78ba0f42fa7305d9ec2))
+* **github:** clear default roles assigned on GitHub bot creation ([10298a4](https://github.com/unoplat/setu/commit/10298a41e3616ee72c4589c188b828587bc57201))
+* **github:** clear default roles assigned on GitHub bot creation ([a0c49eb](https://github.com/unoplat/setu/commit/a0c49eb7ec5d310f15dd2c1b14298a82231106c3))
+* **install:** promote GitHub bot and Frappe Cloud fixes to main ([b2cf61b](https://github.com/unoplat/setu/commit/b2cf61b48fda9d1323d2241e41f7a93c65448983))
+
+
+### Documentation
+
+* **envision:** lead installation with Frappe Cloud Marketplace ([898339a](https://github.com/unoplat/setu/commit/898339acdbb74dc2ea71f3b00f91a4ffbc539635))
+* **envision:** lead installation with Frappe Cloud Marketplace ([38d54f7](https://github.com/unoplat/setu/commit/38d54f70ffc69b0e61df898d282ef3588676c30a))
+
+
+### Code Refactoring
+
+* **github:** lazily provision GitHub bot user via db_insert ([79126e2](https://github.com/unoplat/setu/commit/79126e2aad15aaf5f48bdd9636343804d1e33bb0))
+* **github:** lazily provision GitHub bot user via db_insert ([da8cc5d](https://github.com/unoplat/setu/commit/da8cc5dca63a428a4ef713a45525e15dc5b3bd75))
+
 ## [0.14.3](https://github.com/unoplat/setu/compare/v0.14.2...v0.14.3) (2027-01-01)
 
 
