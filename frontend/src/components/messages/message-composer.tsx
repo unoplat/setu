@@ -274,8 +274,8 @@ export function MessageComposer({
       className={cn(
         "flex min-h-0 min-w-0 flex-col gap-5 text-sm",
         !message && "flex-1",
-        expanded && "gap-0",
-        expanded && message && "fixed inset-0 z-50 bg-background p-5"
+        expanded && "gap-0 max-md:pt-safe-top max-md:pb-safe-bottom",
+        expanded && message && "fixed inset-0 z-50 bg-background"
       )}
       onKeyDownCapture={(e) => {
         if (
@@ -296,18 +296,29 @@ export function MessageComposer({
       <div
         className={cn(
           "flex shrink-0 items-center justify-between gap-2",
-          expanded && "border-b p-5"
+          expanded &&
+            "gap-4 border-b px-8 py-6 max-md:gap-3 max-md:px-4 max-md:py-3.5"
         )}
       >
-        {message ? (
-          <h2 className="text-2xl font-semibold">Edit message</h2>
-        ) : (
-          <PanelTitle surface="sheet">New message</PanelTitle>
-        )}
+        <div className="flex min-w-0 flex-col gap-1.5 max-md:gap-0.5">
+          {message ? (
+            <h2 className="text-2xl font-semibold tracking-tight">
+              Edit message
+            </h2>
+          ) : (
+            <PanelTitle surface="sheet">New message</PanelTitle>
+          )}
+          {expanded && (
+            <p className="truncate text-sm text-muted-foreground">
+              {values.title.trim() || "Untitled message"}
+            </p>
+          )}
+        </div>
         {expanded ? (
           <EditorCollapseButton
             command={toggle}
             onClick={() => setExpanded(false)}
+            className="shrink-0"
           />
         ) : (
           !message && (
@@ -326,8 +337,9 @@ export function MessageComposer({
       <div
         className={cn(
           "flex min-w-0 flex-col gap-5",
-          (!message || expanded) && "min-h-0 flex-1 overflow-y-auto",
-          expanded && "mx-auto w-full max-w-4xl px-5 py-6"
+          !message && "min-h-0 flex-1 overflow-y-auto",
+          // The editor fills the surface edge to edge and scrolls itself.
+          expanded && "min-h-0 flex-1 gap-0 overflow-hidden"
         )}
         inert={submitting}
       >
@@ -390,14 +402,10 @@ export function MessageComposer({
           aria-invalid={invalidContent}
           className={cn(
             "flex min-w-0 flex-col gap-2",
-            expanded && "min-h-0 flex-1"
+            expanded && "min-h-0 flex-1 gap-0"
           )}
         >
-          {expanded ? (
-            <p className="text-2xl font-semibold wrap-anywhere">
-              {values.title || "Untitled message"}
-            </p>
-          ) : (
+          {expanded ? null : (
             <div className="flex items-center justify-between font-medium">
               Message *
               <EditorExpandButton
@@ -407,17 +415,36 @@ export function MessageComposer({
               />
             </div>
           )}
-          <React.Suspense fallback={<Skeleton className="h-48" />}>
+          <React.Suspense
+            fallback={
+              expanded ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-4 px-12 py-10">
+                  <Skeleton className="h-8 w-1/3" />
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-5 w-1/2" />
+                </div>
+              ) : (
+                <Skeleton className="h-48" />
+              )
+            }
+          >
             <DescriptionEditor
               value={values.content}
               label="Message"
+              placeholder="Write your message… Press '/' for commands."
               expanded={expanded}
               privateImagesOnly
               onChange={(html) => form.setFieldValue("content", html)}
             />
           </React.Suspense>
           {invalidContent && (
-            <p role="alert" className="text-destructive">
+            <p
+              role="alert"
+              className={cn(
+                "text-destructive",
+                expanded && "shrink-0 px-8 py-3 max-md:px-4"
+              )}
+            >
               Write a message or add an image.
             </p>
           )}
@@ -520,7 +547,7 @@ export function MessageComposer({
           )}
         </div>
       </div>
-      {error && (
+      {error && !expanded && (
         <p role="alert" className="text-destructive">
           {error}
         </p>
@@ -528,12 +555,17 @@ export function MessageComposer({
       <footer
         className={cn(
           "flex shrink-0 items-center justify-end gap-2 border-t pt-4",
-          expanded && "p-4"
+          expanded && "gap-4 px-8 py-5 max-md:px-4 max-md:py-3"
         )}
       >
         <span className="me-auto text-xs text-muted-foreground max-md:hidden">
           {expanded ? (
-            "Return to the form with your changes."
+            <>
+              <HotkeyText command={cancel} /> to return to the form ·{" "}
+              {message
+                ? "Your changes aren’t saved yet"
+                : "Your message isn’t posted yet"}
+            </>
           ) : message ? (
             "Edits won’t notify followers."
           ) : (
@@ -616,7 +648,10 @@ export function MessageComposer({
       <CreateSheetContent
         expanded={expanded}
         initialFocus={titleRef}
-        className="max-md:p-4 max-md:data-[side=right]:h-dvh max-md:data-[side=right]:max-w-full max-md:data-[side=right]:rounded-none"
+        className={cn(
+          "max-md:data-[side=right]:h-dvh max-md:data-[side=right]:max-w-full max-md:data-[side=right]:rounded-none",
+          !expanded && "max-md:p-4"
+        )}
       >
         {panel}
       </CreateSheetContent>
