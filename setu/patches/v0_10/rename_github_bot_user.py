@@ -1,9 +1,9 @@
 """Rename the GitHub sync bot User from ``.invalid`` to ``.example``.
 
 Frappe v16.63.0 rejects ``.invalid`` email domains on ``User`` insert/email
-change. Rename any existing legacy bot account in place before ``after_migrate``
-runs ``ensure_bot_user()``, and update plain-Data ``Comment.comment_email``
-references that ``frappe.rename_doc`` does not rewrite.
+change. Rename any existing legacy bot account in place so subsequent GitHub
+sync reuses it, and update plain-Data ``Comment.comment_email`` references that
+``frappe.rename_doc`` does not rewrite.
 """
 
 import frappe
