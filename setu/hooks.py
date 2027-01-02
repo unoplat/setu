@@ -97,15 +97,12 @@ add_to_apps_screen = [
 # before_install = "setu.install.before_install"
 # Custom Fields and Property Setters on ERPNext DocTypes, and the built-in
 # Link Types (setu/setup/).
-# The GitHub integration user that changes from GitHub are saved as
-# (setu.github.bot); created once, disabled and without roles.
 after_install = [
 	"setu.setup.roles.setup_envision_roles",
 	"setu.setup.custom_fields.create_envision_custom_fields",
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.setup.task_types.create_envision_task_types",
-	"setu.github.bot.ensure_bot_user",
 	"setu.setup.access_bootstrap.after_install",
 	"setu.setup.permissions.grant_envision_docperms_on_install",
 	"setu.push.keys.ensure_keys",
@@ -116,7 +113,6 @@ after_migrate = [
 	"setu.setup.property_setters.create_envision_property_setters",
 	"setu.setup.link_types.create_envision_link_types",
 	"setu.setup.task_types.create_envision_task_types",
-	"setu.github.bot.ensure_bot_user",
 	"setu.setup.permissions.grant_envision_docperms_on_migrate",
 	"setu.push.keys.ensure_keys",
 ]

@@ -61,7 +61,7 @@ Both writes also check that the connected GitHub account is still the one that o
 
 ## Integration-user exception
 
-`github/bot.py:as_bot` changes attribution to a fixed `BOT_USER`, never an identity from the payload. The default integration account is created disabled, without a password or roles. The previous user and sync flag are restored in `finally`, including when validation raises.
+`github/bot.py:as_bot` changes attribution to a fixed `BOT_USER`, never an identity from the payload. `ensure_bot_user()` lazily provisions the disabled, role-less Website User in the caller's transaction via `db_insert(ignore_if_duplicate=True)` on inbound sync, deliberately bypassing human onboarding hooks, credentials, and role grants rather than creating it during `after_install` or `after_migrate`. Existing accounts are validated without modification, and a rolled-back transaction or savepoint can undo provisioning cleanly. The previous user and sync flag are restored in `finally`, including when validation raises.
 
 Inbound callers gate the repository/Project/link before entering this context. They intentionally use `ignore_permissions=True` for integration writes but still run ordinary Task/Comment validation and parent/deletion rules. User switching is **not** an authorization check and must not be reused to authorize a browser endpoint. The two `frappe-setuser` exceptions cover entering and restoring this bounded context only.
 
@@ -78,6 +78,7 @@ Mutations independently call `require_route_permission` (manager role **and** Pr
 - [Frappe database transaction model and hooks](https://docs.frappe.io/framework/user/en/api/database#database-transaction-model)
 - [Frappe background jobs and enqueue_after_commit](https://docs.frappe.io/framework/user/en/api/background_jobs)
 - [Frappe document permission enforcement](https://docs.frappe.io/framework/user/en/api/document#doccheck_permission)
+- [Frappe direct document insert (`db_insert`)](https://docs.frappe.io/framework/user/en/api/document#docdb_insert)
 - [Frappe manual-commit rule and documented exceptions](https://github.com/frappe/semgrep-rules/blob/develop/rules/frappe_correctness.yml)
 - [Frappe guest-endpoint review rule](https://github.com/frappe/semgrep-rules/blob/develop/rules/security/whitelisted.yml)
 - [Frappe user-switching review rule](https://github.com/frappe/semgrep-rules/blob/develop/rules/security/authorization.yml)

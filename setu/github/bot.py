@@ -11,6 +11,7 @@ from contextlib import contextmanager
 
 import frappe
 from frappe import _
+from frappe.utils import now
 
 # RFC 2606 reserved non-deliverable domain; Frappe v16.63+ rejects `.invalid`
 # in `User.validate_email_domain`, whereas `.example` passes normal validation.
@@ -52,41 +53,34 @@ def _validate_bot_user(user_name: str, *, remove_default_wiki_role: bool = False
 
 
 def ensure_bot_user() -> None:
-	"""Create the bot once. Validate existing accounts without modifying them."""
-	if frappe.db.exists("User", BOT_USER):
-		_validate_bot_user(BOT_USER)
-		return
-	user = frappe.get_doc(
-		{
-			"doctype": "User",
-			"email": BOT_USER,
-			"first_name": "GitHub",
-			"enabled": 0,
-			"send_welcome_email": 0,
-			"user_type": "Website User",
-		}
-	)
-	user.flags.no_welcome_mail = True
-	user.insert(ignore_permissions=True)
+	"""Provision only on inbound sync. Never modify an existing account."""
+	if not frappe.db.exists("User", BOT_USER):
+		# Attribution only: bypass human onboarding hooks. Without creation, db_insert
+		# replaces both audit users with the caller, possibly Guest on a webhook.
+		timestamp = now()
+		user = frappe.get_doc(
+			{
+				"doctype": "User",
+				"name": BOT_USER,
+				"email": BOT_USER,
+				"first_name": "GitHub",
+				"full_name": "GitHub",
+				"enabled": 0,
+				"user_type": "Website User",
+				"send_welcome_email": 0,
+				"thread_notify": 0,
+				"send_me_a_copy": 0,
+				"allowed_in_mentions": 0,
+				"onboarding_status": "{}",
+				"owner": "Administrator",
+				"modified_by": "Administrator",
+				"creation": timestamp,
+				"modified": timestamp,
+			}
+		)
+		user.db_insert(ignore_if_duplicate=True)
 
-	# Other apps can add roles or role profiles during insert, even through a
-	# separate User document. Only undo those grants on the bot we just inserted.
-	# Saving without roles lets Frappe recalculate Website User if a Desk role
-	# made it a System User.
-	user.reload()
-	if (
-		user.name == BOT_USER
-		and not user.enabled
-		and user.first_name == "GitHub"
-		and user.user_type in ("Website User", "System User")
-		and (user.roles or user.get("role_profile_name") or user.get("role_profiles"))
-	):
-		if user.meta.has_field("role_profile_name"):
-			user.role_profile_name = None
-		if user.meta.has_field("role_profiles"):
-			user.set("role_profiles", [])
-		user.set("roles", [])
-		user.save(ignore_permissions=True)
+	# A racing insert may have won. Validate the stored account, not the candidate.
 	_validate_bot_user(BOT_USER)
 
 
