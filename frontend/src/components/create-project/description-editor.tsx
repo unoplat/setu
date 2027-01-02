@@ -121,9 +121,10 @@ export default function DescriptionEditor({
   expanded: boolean
   /**
    * The description as a field of a record page (Paper 09, 09b, 09c): an
-   * outlined box as tall as its text, with the "/" hint only while it is
-   * empty. Tying the hint to focus made the box shrink as focus left, moving
-   * the Save bar below it out from under the pointer mid-click.
+   * outlined box that grows with its text up to a point and then scrolls,
+   * with the "/" hint only while it is empty. Tying the hint to focus made
+   * the box shrink as focus left, moving the Save bar below it out from under
+   * the pointer mid-click.
    */
   plain?: boolean
   /** The document's accessible name. */
