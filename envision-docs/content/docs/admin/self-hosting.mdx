@@ -1,0 +1,69 @@
+---
+title: Self-host Envision
+description: Use Bench to install Envision on an ERPNext site you manage on your own server.
+icon: Server
+---
+
+For sites on Frappe Cloud, use [Install Envision from the Marketplace](/docs/admin/installation) instead.
+
+## Requirements
+
+Start with a [working Bench installation](https://docs.frappe.io/framework/user/en/installation) and an existing site.
+
+| Dependency | Version |
+| --- | --- |
+| Frappe Framework | v16, starting at `16.15.0` |
+| ERPNext | v16 (`version-16`) |
+| Python | 3.14 or later |
+
+If ERPNext isn't on your bench, run `bench get-app --branch version-16 erpnext` from the bench directory. If it's already on your bench but not the site, installing Envision installs ERPNext too.
+
+## Install with bench
+
+<div className="contents [&_pre]:w-full [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
+
+<Steps>
+<Step>
+### Get the app
+
+Run these commands from your bench directory. Envision's app name in Bench is `setu`.
+
+```bash
+bench get-app --branch main https://github.com/unoplat/setu
+```
+
+`main` tracks stable releases. For pre-release builds, use `--branch develop`; see [Stable and development releases](/docs/admin/updates#stable-and-development-releases).
+</Step>
+<Step>
+### Install it on your site
+
+Replace `<your-site>` with your site name.
+
+```bash
+bench --site <your-site> install-app setu
+```
+</Step>
+<Step>
+### Open Envision
+
+Sign in to ERPNext and select **Envision** on Desk, or go to `https://<your-site>/envision`. Assign [Envision roles](/docs/admin/access-and-roles) to the people who need access.
+</Step>
+</Steps>
+
+See [what installing sets up](/docs/admin/installation#what-installing-sets-up) and [enable your first project](/docs/admin/enabling-projects).
+
+## Update
+
+Follow the Bench steps in [Update Envision](/docs/admin/updates#update-your-site).
+
+## Uninstall
+
+<Callout type="error" title="Back up your site before uninstalling">
+Uninstalling removes Envision's own data, including project memberships, saved views, and todos. ERPNext projects and tasks stay. Review [what changes on uninstall](/docs/admin/installation#uninstall) first.
+</Callout>
+
+```bash
+bench --site <your-site> uninstall-app setu
+```
+
+</div>

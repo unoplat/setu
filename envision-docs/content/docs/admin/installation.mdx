@@ -1,76 +1,54 @@
 ---
 title: Install Envision
-description: Requirements and steps to install Envision on a Frappe and ERPNext site, and what installing sets up.
+description: Install Envision from the Frappe Cloud Marketplace and give your team access in ERPNext.
 icon: Download
 ---
 
-Envision is a Frappe app for ERPNext sites. Once installed, it runs at `/envision`.
+[Install Envision from the Frappe Cloud Marketplace](https://cloud.frappe.io/marketplace/apps/setu). Open the listing to check compatibility, then finish the installation in your Frappe Cloud dashboard.
 
 ## Requirements
 
-| | Version |
-| --- | --- |
-| Frappe Framework | v16 (`16.15.0` up to, not including, `17`) |
-| ERPNext | v16 (`version-16`), on the bench (`bench get-app --branch version-16 erpnext`) |
-| Python | 3.14+ |
-| Working [bench](https://docs.frappe.io/framework/user/en/installation) | |
+Use an ERPNext v16 site running Frappe Framework v16 (16.15.0 or later in the v16 series). You need access to manage the site's apps in Frappe Cloud.
 
-If ERPNext is on your bench but not the site, installing Envision installs ERPNext too.
+## Install from the Marketplace
 
-## Install with bench
+### Public sites
 
-<Steps>
-<Step>
-### Get the app
+1. Open your site in the Frappe Cloud dashboard.
+2. Go to **Apps** → **Install App**.
+3. Select **Envision** and follow the prompts.
 
-From your bench directory:
+<Callout title="Envision isn't listed?">
+Public sites can install only featured Marketplace apps. If Envision isn't available in the app picker, ask your Frappe Cloud administrator about a private bench group. See [Frappe Cloud's app installation guide](https://docs.frappe.io/cloud/installing-an-app).
+</Callout>
 
-```bash
-bench get-app --branch main https://github.com/unoplat/setu
-```
+### Sites on a private bench group
 
-`main` tracks stable releases. For pre-release builds, use `--branch develop`; see [Stable and development releases](/docs/admin/updates#stable-and-development-releases).
-</Step>
-<Step>
-### Install it on your site
+Add Envision to the bench group first. If it's already deployed, skip to step 3.
 
-```bash
-bench --site <your-site> install-app setu
-```
-</Step>
-<Step>
-### Give people access
+1. Open your bench group in Frappe Cloud. Go to **Apps** → **Add App** and select **Envision** from the Marketplace.
+2. Select **Update Available**, include your site in the deployment, and choose **Deploy and Update**. Wait for the deployment to finish.
+3. Open the site's **Apps** tab, choose **Install App**, and select **Envision**.
 
-Envision is opt-in. Every System Manager gets **Envision Administrator** on install; everyone else needs a role first. See [Access and roles](/docs/admin/access-and-roles).
-</Step>
-<Step>
-### Open it
+## Open Envision
 
-Visit `https://<your-site>/envision` or select the **Envision** tile on Desk (`/desk`).
-</Step>
-</Steps>
-
-On Frappe Cloud, add `https://github.com/unoplat/setu` (`main` branch) to your bench, then install it on your site.
+Sign in to ERPNext and select **Envision** on Desk, or visit `https://<your-site>/envision`. If you don't see the tile, check [Access and roles](/docs/admin/access-and-roles).
 
 ## What installing sets up
 
-On install and every `bench migrate`, Envision ensures these exist:
+On installation and after each migration, Envision ensures these exist:
 
-- **Two roles**: **Envision User** and **Envision Administrator** (both with desk access). Migrate preserves your edits.
+- **Two roles**: **Envision User** and **Envision Administrator** (both with desk access). Migrations preserve your role edits.
 - **Project and Task permissions**: Custom DocPerms beside ERPNext's, scoped to Envision-enabled projects. Copies ERPNext rules first; never re-adds rules you intentionally removed.
 - **DocTypes**: Envision extends Project, Task, and Comment. It adds new DocTypes for modules, saved views, todos, and more.
 
-Once per site (on install, or first migrate to a version with roles), Envision grants **Envision Administrator** to every enabled System Manager. System Managers on a Role Profile are skipped—add the role to their profile instead. Grantees are printed to output; warnings go to Desk **Error Log** under **Envision Layer 1 Permissions Bootstrap**.
+On installation or the first upgrade to a version with roles, Envision grants **Envision Administrator** to enabled System Managers. If a System Manager uses a Role Profile, add the role to that profile instead. Warnings go to Desk **Error Log** under **Envision Layer 1 Permissions Bootstrap**.
 
-The <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> search index builds in the background after migrate (showing **Search is getting ready. Try again in a minute.** until ready).
+The <Kbd>Ctrl</Kbd> + <Kbd>K</Kbd> search index builds in the background. If you see **Search is getting ready. Try again in a minute.**, wait a minute and try again.
 
 <Callout type="warn" title="Default app set to Envision">
 If **System Settings** → **Default App** is Envision, users without an Envision role hit the no-access page on login. Envision warns during install but doesn't change it.
 </Callout>
-
-## Where Envision is served
-
-Envision runs at `/envision` with shareable `/envision/…` links. Signed-out visitors log in via Frappe and return automatically. The **Envision** Desk tile appears only for users with access.
 
 ## Update to a new version
 
@@ -78,15 +56,13 @@ See [Update Envision](/docs/admin/updates).
 
 ## Uninstall
 
-```bash
-bench --site <your-site> uninstall-app setu
-```
-
-Before removal, Envision resets **Backlog** and **Blocked** tasks to **Open** (ERPNext has neither status) and removes the Envision roles' Project and Task permission rules. Copied ERPNext rules stay intact.
-
-<Callout type="error" title="Uninstalling removes Envision's own data">
-`uninstall-app` deletes Envision's doctypes and records (modules, links, saved views, todos, project memberships). ERPNext projects and tasks stay. Back up first.
+<Callout type="error" title="Back up your site before uninstalling">
+Uninstalling deletes Envision's own data, including modules, links, saved views, todos, and project memberships. ERPNext projects and tasks stay.
 </Callout>
+
+In the Frappe Cloud dashboard, open your site's **Apps** tab. Open the menu next to **Envision** and choose **Uninstall**. See [Frappe Cloud's uninstall instructions](https://docs.frappe.io/cloud/how-to-uninstall-an-app-from-the-site).
+
+Before removal, Envision resets **Backlog** and **Blocked** tasks to **Open** and removes its Project and Task permission rules. Copied ERPNext rules stay intact.
 
 ## Next steps
 
@@ -96,6 +72,8 @@ Before removal, Envision resets **Backlog** and **Blocked** tasks to **Open** (E
 4. Optional: [set up feedback](/docs/admin/feedback-setup) and [GitHub sync](/docs/github/connect-github-app).
 
 ## Related
+
+Managing your own server? Follow the separate [self-hosting guide](/docs/admin/self-hosting).
 
 <Cards>
   <Card title="Access and roles" href="/docs/admin/access-and-roles" description="Give people the right role." />
