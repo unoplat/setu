@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import { createFileRoute, Outlet, useMatchRoute } from "@tanstack/react-router"
 
 import { CreateProjectDialog } from "@/components/create-project/create-project-dialog"
@@ -5,6 +6,7 @@ import { EnvisionSidebar } from "@/components/envision-sidebar"
 import { FeedbackDialog } from "@/components/feedback/feedback-dialog"
 import { GlobalCommands } from "@/components/global-commands"
 import { MobileTabBar } from "@/components/mobile-tab-bar"
+import { PushPrompt } from "@/components/push/push-prompt"
 import { SearchPalette } from "@/components/search/search-palette"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
@@ -22,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/_shell")({
 })
 
 function ShellLayout() {
+  const content = useRef<HTMLElement>(null)
   // Every page keeps the unread badges live.
   useInboxLive()
   // Added to or removed from a project: the list and the open project follow.
@@ -40,7 +43,16 @@ function ShellLayout() {
           fixed sidebar instead of scrolling inside its own scroller. */}
       {/* max-md:mb: room for the phone's tab bar; index.css sets
           --tab-bar-h only while the bar is shown. */}
-      <SidebarInset className="min-w-0 max-md:mb-(--tab-bar-h)">
+      {/* While the offer is visible, let viewport-height boards shrink by
+          its actual height, including when its text wraps on a phone. */}
+      <SidebarInset
+        ref={content}
+        tabIndex={-1}
+        className="min-w-0 max-md:mb-(--tab-bar-h)"
+      >
+        <PushPrompt
+          onClosed={() => content.current?.focus({ preventScroll: true })}
+        />
         <Outlet />
       </SidebarInset>
       <MobileTabBar />

@@ -142,19 +142,19 @@ function usePushStatus(user: string | null) {
 }
 
 /**
- * This device's switch, for Settings and the Inbox's prompt. While push is off
+ * This device's switch, for Settings and the app-wide prompt. While push is off
  * the worker is made ready ahead of the click, which `turnOn` needs
  * (turnOnPush). `watch` says when the server is asked at all: a prompt has
  * nothing to ask once push is on, cannot be, or the prompt was dismissed.
  */
-export function usePushDevice(
-  watch: "always" | "while-off" | "never" = "always"
-) {
+export function usePushDevice(watch: "always" | "prompt" | "never" = "always") {
   const { currentUser } = useCurrentUser()
   const api = usePushApi(currentUser)
   const local = usePushStatus(currentUser)
   const watching =
-    watch === "always" || (watch === "while-off" && local.status === "off")
+    watch === "always" ||
+    (watch === "prompt" &&
+      (local.status === "off" || local.status === "install"))
   const query = usePushState(currentUser, watching)
   const state = query.data?.message
   const [worker, setWorker] = useState<ServiceWorkerRegistration | null>(null)
