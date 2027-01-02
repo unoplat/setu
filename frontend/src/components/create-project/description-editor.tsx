@@ -237,62 +237,64 @@ export default function DescriptionEditor({
     >
       <RichTextProvider editor={editor}>
         {expanded ? (
-          <div
-            role="toolbar"
-            aria-label="Text formatting"
-            className="envision-rte-toolbar max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
-          >
-            <RichTextUndo />
-            <RichTextRedo />
-            <span className="envision-rte-separator" />
-            <RichTextSearchAndReplace />
-            <RichTextClear />
-            <span className="envision-rte-separator" />
-            <RichTextHeading />
-            <span className="envision-rte-separator" />
-            <RichTextBold />
-            <RichTextItalic />
-            <RichTextUnderline />
-            <RichTextStrike />
-            <RichTextMoreMark />
-            <RichTextCode />
-            {github ? (
-              <GitHubMarkButtons editor={editor} />
-            ) : (
-              <>
-                <RichTextColor />
-                <RichTextHighlight />
-              </>
-            )}
-            <RichTextEmoji />
-            <span className="envision-rte-separator" />
-            {github ? null : (
-              <>
-                <RichTextAlign />
-                <RichTextIndent />
-                <span className="envision-rte-separator" />
-              </>
-            )}
-            <RichTextBulletList />
-            <RichTextOrderedList />
-            <RichTextTaskList />
-            <span className="envision-rte-separator" />
-            <RichTextLink />
-            <ImageToolbarButton editor={editor} />
-            <ExcalidrawToolbarButton editor={editor} />
-            <RichTextBlockquote />
-            <RichTextHorizontalRule />
-            <RichTextCodeBlock />
-            <RichTextTable />
-            {github ? (
-              <>
-                <TableColumnAlignButtons editor={editor} />
-                <RichTextKatex />
-              </>
-            ) : (
-              <RichTextColumn />
-            )}
-            <RichTextDetails />
+          <div className="envision-rte-toolbar-surface">
+            <div
+              role="toolbar"
+              aria-label="Text formatting"
+              className="envision-rte-toolbar scroll-fade-x max-md:[&_button]:min-h-10 max-md:[&_button]:min-w-10"
+            >
+              <RichTextUndo />
+              <RichTextRedo />
+              <span className="envision-rte-separator" />
+              <RichTextSearchAndReplace />
+              <RichTextClear />
+              <span className="envision-rte-separator" />
+              <RichTextHeading />
+              <span className="envision-rte-separator" />
+              <RichTextBold />
+              <RichTextItalic />
+              <RichTextUnderline />
+              <RichTextStrike />
+              <RichTextMoreMark />
+              <RichTextCode />
+              {github ? (
+                <GitHubMarkButtons editor={editor} />
+              ) : (
+                <>
+                  <RichTextColor />
+                  <RichTextHighlight />
+                </>
+              )}
+              <RichTextEmoji />
+              <span className="envision-rte-separator" />
+              {github ? null : (
+                <>
+                  <RichTextAlign />
+                  <RichTextIndent />
+                  <span className="envision-rte-separator" />
+                </>
+              )}
+              <RichTextBulletList />
+              <RichTextOrderedList />
+              <RichTextTaskList />
+              <span className="envision-rte-separator" />
+              <RichTextLink />
+              <ImageToolbarButton editor={editor} />
+              <ExcalidrawToolbarButton editor={editor} />
+              <RichTextBlockquote />
+              <RichTextHorizontalRule />
+              <RichTextCodeBlock />
+              <RichTextTable />
+              {github ? (
+                <>
+                  <TableColumnAlignButtons editor={editor} />
+                  <RichTextKatex />
+                </>
+              ) : (
+                <RichTextColumn />
+              )}
+              <RichTextDetails />
+            </div>
           </div>
         ) : null}
         <EditorContent
