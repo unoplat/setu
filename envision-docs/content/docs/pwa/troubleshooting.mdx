@@ -58,7 +58,7 @@ This is expected. The app covers `/envision` only—**Switch to Desk** and other
 
 There's nothing to configure: `bench migrate` creates the site's notification keys. The site needs:
 
-- **Outgoing HTTPS** to the browser makers' push services: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`.
+- **Outgoing HTTPS** to the browser makers' push services: `fcm.googleapis.com`, `jmt17.google.com` (Chrome test channels), `push.helium.computer` (Helium’s default service), `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`.
 - **Background workers**, which send notifications, and the **scheduler**, which sends snoozed ones when they return.
 
 ### Notifications are paused

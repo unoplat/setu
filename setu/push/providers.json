@@ -1,0 +1,7 @@
+{
+  "google": { "hosts": ["fcm.googleapis.com", "jmt17.google.com"] },
+  "helium": { "hosts": ["push.helium.computer"] },
+  "mozilla": { "subdomains_of": "push.services.mozilla.com" },
+  "apple": { "subdomains_of": "push.apple.com" },
+  "microsoft": { "subdomains_of": "notify.windows.com" }
+}
