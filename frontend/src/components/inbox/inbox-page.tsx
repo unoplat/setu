@@ -28,7 +28,6 @@ import {
   type SnoozeTarget,
 } from "@/components/inbox/snooze-picker"
 import { useSnoozeActions } from "@/components/inbox/use-snooze-actions"
-import { PushPrompt } from "@/components/push/push-prompt"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -214,7 +213,6 @@ export function InboxPage() {
             </div>
             {mobile ? null : markAllButton}
           </div>
-          <PushPrompt onClosed={() => listRef.current?.focus()} />
           {caughtUp ? null : (
             <InboxFilters
               counts={counts?.message}
