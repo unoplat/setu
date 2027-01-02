@@ -81,6 +81,11 @@ def register_device(
 			frappe.get_request_header("User-Agent") or "",
 			replaces,
 		)
+	except client.UnknownPushServiceError:
+		frappe.throw(
+			_("Envision doesn't support this browser's notification service. Try another browser."),
+			client.InvalidSubscriptionError,
+		)
 	except client.InvalidSubscriptionError:
 		frappe.throw(_("Envision can't send notifications to this browser."), client.InvalidSubscriptionError)
 	devices.remember_in_browser(name)

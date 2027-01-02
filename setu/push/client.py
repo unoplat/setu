@@ -13,6 +13,7 @@ import re
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from typing import Any, Literal, NamedTuple
 from urllib.parse import urlsplit
 
@@ -25,11 +26,13 @@ from setu.push.keys import PushKeys, b64url_decode, private_key, push_keys
 
 SendResult = Literal["sent", "gone", "retry", "rejected"]
 
-# Chrome and most Chromium browsers, some Chrome test channels, and Firefox.
-PUSH_HOSTS = frozenset({"fcm.googleapis.com", "jmt17.google.com", "updates.push.services.mozilla.com"})
-# Safari, Edge and Firefox's other hosts. The leading dot keeps out evilpush.apple.com.
-PUSH_HOST_SUFFIXES = (".push.apple.com", ".notify.windows.com", ".push.services.mozilla.com")
-EDGE_SUFFIX = ".notify.windows.com"
+# Only trust providers shipped with the app. Subdomain rules require a label
+# boundary and never include the parent itself.
+_PROVIDERS = json.loads(Path(__file__).with_name("providers.json").read_text(encoding="utf-8"))
+PUSH_HOSTS = {host: name for name, rules in _PROVIDERS.items() for host in rules.get("hosts", ())}
+PUSH_DOMAINS = {
+	rules["subdomains_of"]: name for name, rules in _PROVIDERS.items() if "subdomains_of" in rules
+}
 # Matched whole, and on the raw text, so that no URL parser's leniency about
 # userinfo, backslashes or control characters can make the host mean another one.
 # Browsers always give the host in lower case.
@@ -64,6 +67,10 @@ class InvalidSubscriptionError(frappe.ValidationError):
 	"""The browser's subscription is not one this server will send to."""
 
 
+class UnknownPushServiceError(InvalidSubscriptionError):
+	"""The subscription points to a service not in providers.json."""
+
+
 class DeviceKeys(NamedTuple):
 	"""What a browser's ``PushSubscription`` holds."""
 
@@ -72,14 +79,23 @@ class DeviceKeys(NamedTuple):
 	auth: str
 
 
+def _provider(host: str) -> str | None:
+	if host in PUSH_HOSTS:
+		return PUSH_HOSTS[host]
+	for domain, name in PUSH_DOMAINS.items():
+		if host.endswith(f".{domain}"):
+			return name
+	return None
+
+
 def validate_endpoint(url: str) -> str:
 	"""``url`` when it is a known push service's, on save and again on send."""
 	match = ENDPOINT_RE.fullmatch(url) if isinstance(url, str) and len(url) <= MAX_ENDPOINT_LENGTH else None
 	if not match or "#" in url or "\\" in url:
 		raise InvalidSubscriptionError("Invalid push endpoint")
 	host = match[1]
-	if host not in PUSH_HOSTS and not host.endswith(PUSH_HOST_SUFFIXES):
-		raise InvalidSubscriptionError("Unknown push service")
+	if _provider(host) is None:
+		raise UnknownPushServiceError("Unknown push service")
 	return url
 
 
@@ -257,7 +273,7 @@ def _result(host: str, response: requests.Response) -> SendResult:
 		return "gone"
 	_logger().warning("Push refused: host=%s status=%s reason=%s", host, status, reason)
 	# Edge answers 406 when it throttles.
-	temporary = status == 429 or status >= 500 or (status == 406 and host.endswith(EDGE_SUFFIX))
+	temporary = status == 429 or status >= 500 or (status == 406 and _provider(host) == "microsoft")
 	if temporary and _retry_after(response) <= MAX_RETRY_AFTER_SECONDS:
 		return "retry"
 	return "rejected"
