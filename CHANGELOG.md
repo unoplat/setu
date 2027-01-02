@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/unoplat/setu/compare/v0.14.4...v0.15.0) (2027-01-02)
+
+
+### Features
+
+* **push:** offer notifications on signed-in app entry ([5caaf61](https://github.com/unoplat/setu/commit/5caaf61a2cd6af7f45bc0f157d2f0438589b92de))
+
 ## [0.14.4](https://github.com/unoplat/setu/compare/v0.14.3...v0.14.4) (2027-01-02)
 
 
