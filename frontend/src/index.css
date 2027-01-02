@@ -417,10 +417,28 @@
 	background-color: transparent;
 }
 /* A record page's description field (Paper: 06d, 07d, 09, 09b, 09c): an
-   outlined box a few lines tall when empty, then as tall as its text. The
-   package's 180px minimum would leave a tall blank box. */
+   outlined box a few lines tall when empty, which grows with the text up to
+   a point and then scrolls; Expand shows a long one in full. The package's
+   180px minimum would leave a tall blank box. Phones and very short windows
+   get the whole text instead: a swipe there would scroll the box rather than
+   the page, and the on-screen keyboard leaves little of it in view. */
 .envision-rte[data-layout="field"] .envision-rte-content {
 	overflow-y: visible;
+}
+@media (width >= 48rem) and (height >= 30rem) {
+	.envision-rte[data-layout="field"] .envision-rte-content {
+		max-height: min(24rem, 50dvh);
+		overflow-y: auto;
+	}
+	/* Says there is more below, as macOS hides scrollbars. Not while writing,
+	   when the caret's line sits at that edge, and only where the fade can
+	   follow the scroll: elsewhere it would never lift from the last lines. */
+	@supports (animation-timeline: scroll()) {
+		.envision-rte[data-layout="field"]:not(:focus-within)
+			.envision-rte-content {
+			@apply scroll-fade-b;
+		}
+	}
 }
 .envision-rte[data-layout="field"]
 	.reactjs-tiptap-editor
